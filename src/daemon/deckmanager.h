@@ -5,6 +5,7 @@
 
 #include "d200client.h"
 #include "deckstore.h"
+#include "systemstats.h"
 
 #include <QObject>
 #include <QPointer>
@@ -26,6 +27,7 @@ public:
     struct Hooks {
         std::function<QStringList()> scan;                    // device node paths, best first
         std::function<D200Transport *(const QString &)> open; // nullptr or a closed transport = failed
+        std::function<StatsSample()> stats;                   // for the large cell's stats mode; empty = zeros
     };
 
     explicit DeckManager(Hooks hooks, QObject *parent = nullptr);
@@ -33,6 +35,8 @@ public:
     static Hooks systemHooks();
 
     void setScanInterval(int ms);
+    int statsInterval() const { return m_statsTimer.interval(); }
+    void setStatsInterval(int ms); // how often the large cell's numbers are refreshed in stats mode, default 2 s
     void start(); // scans now, then every scan interval while no device is connected
     void stop();
     void scanNow();
@@ -57,12 +61,15 @@ private:
     void connectTo(const QString &path);
     void drop();
     void apply();
+    void sendLargeCell();   // the large cell's mode (and numbers) to the device
+    void updateStatsTimer();
     void setState(State s);
     void onClientConnected(bool connected);
 
     Hooks m_hooks;
     D200Client m_client;
     QTimer m_timer;
+    QTimer m_statsTimer;
     DeckSettings m_settings;
     State m_state = NoDevice;
     QString m_path;

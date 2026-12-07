@@ -152,8 +152,39 @@ bool parseKeys(const QJsonArray &array, QList<DeckKeySpec> *out, QString *err)
 }
 
 // brightness and labelStyle, the same in every version.
-bool parseShared(const QJsonObject &o, int *brightness, D200::LabelStyle *style, QString *err)
+bool parseLargeCell(const QJsonObject &o, D200::SmallWindow::Mode *mode, QString *err)
 {
+    if (!o.contains(QLatin1String("largeCell")))
+        return true;
+    const QJsonValue v = o[QLatin1String("largeCell")];
+    const QString s = v.isString() ? v.toString() : QString();
+    if (s == QLatin1String("background"))
+        *mode = D200::SmallWindow::Background;
+    else if (s == QLatin1String("clock"))
+        *mode = D200::SmallWindow::Clock;
+    else if (s == QLatin1String("stats"))
+        *mode = D200::SmallWindow::Stats;
+    else {
+        *err = QStringLiteral("largeCell must be \"background\", \"clock\" or \"stats\"");
+        return false;
+    }
+    return true;
+}
+
+QString largeCellName(D200::SmallWindow::Mode mode)
+{
+    switch (mode) {
+    case D200::SmallWindow::Clock: return QStringLiteral("clock");
+    case D200::SmallWindow::Stats: return QStringLiteral("stats");
+    case D200::SmallWindow::Background: break;
+    }
+    return QStringLiteral("background");
+}
+
+bool parseShared(const QJsonObject &o, int *brightness, D200::LabelStyle *style, D200::SmallWindow::Mode *largeCell, QString *err)
+{
+    if (!parseLargeCell(o, largeCell, err))
+        return false;
     if (o.contains(QLatin1String("brightness")) && !asInt(o[QLatin1String("brightness")], 0, 100, brightness)) {
         *err = QStringLiteral("brightness must be an integer 0..100");
         return false;
@@ -251,7 +282,7 @@ DeckStore::LoadResult DeckStore::parse(const QByteArray &json)
         return fail(QStringLiteral("unsupported version %1").arg(version));
 
     QString err;
-    if (!parseShared(o, &r.settings.brightness, &r.settings.labelStyle, &err))
+    if (!parseShared(o, &r.settings.brightness, &r.settings.labelStyle, &r.settings.largeCell, &err))
         return fail(err);
 
     if (o.contains(QLatin1String("page"))) {
@@ -269,6 +300,7 @@ QByteArray DeckStore::serialize(const DeckSettings &s)
     root.insert(QStringLiteral("version"), FormatVersion);
     root.insert(QStringLiteral("brightness"), s.brightness);
     root.insert(QStringLiteral("labelStyle"), styleToJson(s.labelStyle));
+    root.insert(QStringLiteral("largeCell"), largeCellName(s.largeCell));
     root.insert(QStringLiteral("page"), keysToJson(s.page));
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }
@@ -394,6 +426,7 @@ DeckSettings DeckProfile::settingsFor(const QString &pageId) const
     DeckSettings s;
     s.brightness = brightness;
     s.labelStyle = labelStyle;
+    s.largeCell = largeCell;
     if (const DeckPage *p = page(pageId))
         s.page = p->keys;
     return s;
@@ -436,6 +469,7 @@ DeckStore::ProfileResult DeckStore::parseProfile(const QByteArray &json)
             return fail(v1.error);
         r.profile.brightness = v1.settings.brightness;
         r.profile.labelStyle = v1.settings.labelStyle;
+        r.profile.largeCell = v1.settings.largeCell;
         DeckPage main;
         main.id = QStringLiteral("main");
         main.keys = v1.settings.page;
@@ -443,7 +477,7 @@ DeckStore::ProfileResult DeckStore::parseProfile(const QByteArray &json)
         r.profile.start = main.id;
     } else if (version == 2) {
         QString err;
-        if (!parseShared(o, &r.profile.brightness, &r.profile.labelStyle, &err))
+        if (!parseShared(o, &r.profile.brightness, &r.profile.labelStyle, &r.profile.largeCell, &err))
             return fail(err);
         for (const char *key : {"name", "description"}) {
             if (!o.contains(QLatin1String(key)))
@@ -519,6 +553,7 @@ QByteArray DeckStore::serializeProfile(const DeckProfile &p)
         root.insert(QStringLiteral("description"), p.description);
     root.insert(QStringLiteral("brightness"), p.brightness);
     root.insert(QStringLiteral("labelStyle"), styleToJson(p.labelStyle));
+    root.insert(QStringLiteral("largeCell"), largeCellName(p.largeCell));
     root.insert(QStringLiteral("start"), p.start);
     root.insert(QStringLiteral("wrap"), p.wrap);
     root.insert(QStringLiteral("pages"), pages);

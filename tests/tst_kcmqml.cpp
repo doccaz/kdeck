@@ -827,6 +827,35 @@ private Q_SLOTS:
         click(item("settingsTab"));
         QVERIFY(item("wrapBox")->property("checked").toBool());
     }
+    void theLargeCellModeIsChosenInTheSettings()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        auto *box = item("largeCellBox");
+        QVERIFY(box);
+        QCOMPARE(box->property("count").toInt(), 3);
+        QCOMPARE(box->property("currentValue").toString(), QString("background")); // the clean one is the default
+        pick(box, "clock");
+        QCOMPARE(m_editor->largeCell(), QString("clock"));
+        pick(box, "stats");
+        QCOMPARE(m_editor->largeCell(), QString("stats"));
+        pick(box, "background");
+        QCOMPARE(m_editor->largeCell(), QString("background"));
+        QVERIFY(!m_editor->dirty());
+        QVERIFY(item("largeCellModeNote")->isVisible());
+        shot("settings_large_cell");
+    }
+    void theLargeCellChoiceFollowsTheProfile()
+    {
+        m_editor->setLargeCell("stats");
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        QCOMPARE(item("largeCellBox")->property("currentValue").toString(), QString("stats"));
+        m_editor->setLargeCell("clock");
+        QTRY_COMPARE(item("largeCellBox")->property("currentValue").toString(), QString("clock"));
+    }
     void wrapAndTitlesAreCheckBoxes()
     {
         m_view = makeView();

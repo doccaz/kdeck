@@ -60,6 +60,8 @@ class ProfileEditor : public QObject
     Q_PROPERTY(QString startPage READ startPage NOTIFY settingsChanged)
     Q_PROPERTY(int brightness READ brightness WRITE setBrightness NOTIFY settingsChanged)
     Q_PROPERTY(bool wrap READ wrap WRITE setWrap NOTIFY settingsChanged)
+    // What the large cell shows: "background" (just the logo), "clock" or "stats".
+    Q_PROPERTY(QString largeCell READ largeCell WRITE setLargeCell NOTIFY settingsChanged)
     Q_PROPERTY(QString fontName READ fontName WRITE setFontName NOTIFY settingsChanged)
     Q_PROPERTY(int fontSize READ fontSize WRITE setFontSize NOTIFY settingsChanged)
     Q_PROPERTY(int fontWeight READ fontWeight WRITE setFontWeight NOTIFY settingsChanged)
@@ -80,6 +82,7 @@ public:
     QString startPage() const { return m_p.start; }
     int brightness() const { return m_p.brightness; }
     bool wrap() const { return m_p.wrap; }
+    QString largeCell() const;
     QString fontName() const { return m_p.labelStyle.fontName; }
     int fontSize() const { return m_p.labelStyle.size; }
     int fontWeight() const { return m_p.labelStyle.weight; }
@@ -116,7 +119,7 @@ public:
     void setIconStore(const IconStore &store) { m_icons = store; }
 
     // Ready-made profiles: a list of {id, name, description}, and loading one. Loading replaces the pages, the start
-    // page and the wrap setting, and keeps the user's brightness and label style; it is an unsaved edit like any other
+    // page and the wrap setting, and keeps the user's brightness, label style and large-cell mode; it is an unsaved edit like any other
     // (Reset takes it back, Apply sends it). Returns an explanation when it cannot.
     void setPresetStore(const PresetStore &store) { m_presets = store; }
     Q_INVOKABLE QVariantList presets() const;
@@ -129,6 +132,7 @@ public:
 
     void setBrightness(int percent);
     void setWrap(bool wrap);
+    void setLargeCell(const QString &mode);
     void setFontName(const QString &name);
     void setFontSize(int size);
     void setFontWeight(int weight);

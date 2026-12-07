@@ -106,6 +106,11 @@ UlanziTechnology/UlanziDeckPlugin-SDK (Apache-2.0). Our implementation is writte
   each press reports `state` = 0xC8, 0xC9, 0xCA, 0xCB, ... (a counter, 4 presses seen, no wrap yet), and the next 0x0006 packet
   resets it (a release after the reset came back as `01`). So treat any index-13 event as "large cell pressed" and ignore
   the first byte; do not rely on it as a mode. Whether the display itself changes per press was not checked.
+- **Large cell modes [V, 2026-12-07, user watching the device]:** `0x0006` with mode 2 ("background") removed the clock and left only the
+  stored logo, cleanly. Mode 0 ("stats", sent as `0|42|63|HH:MM:SS|17`) drew CPU/memory/GPU text over the same logo: the user found it
+  unreadable. Mode 1 (clock) draws the time over the logo and looked jumbled to the user, both on its own and after switching back from
+  stats. So the cell is a logo background with an overlay; "background" is the only clean state. What an overlay needs to be legible (a
+  different background image, other number formats) is unknown.
 - **Keep-alive interval [V, partial]:** a 0x0006 packet every 10 s was enough to keep key events flowing (2 s also worked);
   the real timeout is between 10 s and ~40 s, not measured yet.
 

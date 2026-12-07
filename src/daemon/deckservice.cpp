@@ -95,6 +95,7 @@ bool DeckService::updateSettings(const DeckSettings &settings, QString *error)
     DeckProfile p = m_profile;
     p.brightness = settings.brightness;
     p.labelStyle = settings.labelStyle;
+    p.largeCell = settings.largeCell;
     for (DeckPage &page : p.pages)
         if (page.id == m_nav.current())
             page.keys = settings.page;

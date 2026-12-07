@@ -307,6 +307,21 @@ private Q_SLOTS:
         b.page.removeLast();            QVERIFY(!(a == b));
     }
 
+    // --- the large cell (version 1 settings carry it too, so a round trip never loses it) -----------
+    void theLargeCellModeSurvivesTheVersion1Format()
+    {
+        for (auto mode : {D200::SmallWindow::Background, D200::SmallWindow::Clock, D200::SmallWindow::Stats}) {
+            DeckSettings s;
+            s.largeCell = mode;
+            const auto r = DeckStore::parse(DeckStore::serialize(s));
+            QVERIFY2(r.ok(), qPrintable(r.error));
+            QCOMPARE(int(r.settings.largeCell), int(mode));
+        }
+        QCOMPARE(int(DeckStore::parse(R"({"version":1})").settings.largeCell), int(D200::SmallWindow::Background));
+        QVERIFY(!DeckStore::parse(R"({"version":1,"largeCell":"disco"})").ok());
+        QVERIFY(!DeckStore::parse(R"({"version":1,"largeCell":3})").ok());
+    }
+
     // --- default path ------------------------------------------------------------------
     void defaultPathIsUnderTheUsersConfig()
     {

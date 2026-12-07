@@ -3,6 +3,8 @@
 
 #include "deckmanager.h"
 
+#include <memory>
+
 #include "d200transport.h"
 #include "hidrawtransport.h"
 
@@ -16,6 +18,8 @@ DeckManager::DeckManager(Hooks hooks, QObject *parent)
 {
     m_timer.setInterval(DefaultScanMs);
     connect(&m_timer, &QTimer::timeout, this, &DeckManager::scanNow);
+    m_statsTimer.setInterval(2000);
+    connect(&m_statsTimer, &QTimer::timeout, this, &DeckManager::sendLargeCell);
     connect(&m_client, &D200Client::buttonEvent, this, &DeckManager::buttonEvent);
     connect(&m_client, &D200Client::deviceInfoReceived, this, &DeckManager::deviceInfoReceived);
     connect(&m_client, &D200Client::connectedChanged, this, &DeckManager::onClientConnected);
@@ -23,6 +27,7 @@ DeckManager::DeckManager(Hooks hooks, QObject *parent)
 
 DeckManager::Hooks DeckManager::systemHooks()
 {
+    auto stats = std::make_shared<SystemStats>();
     return {[] { return HidrawTransport::findDevices(); },
             [](const QString &path) -> D200Transport * {
                 auto *t = new HidrawTransport;
@@ -31,7 +36,36 @@ DeckManager::Hooks DeckManager::systemHooks()
                     return nullptr;
                 }
                 return t;
-            }};
+            },
+            [stats] { return stats->sample(); }};
+}
+
+void DeckManager::setStatsInterval(int ms)
+{
+    if (ms > 0)
+        m_statsTimer.setInterval(ms);
+}
+
+void DeckManager::sendLargeCell()
+{
+    D200::SmallWindow w;
+    w.mode = m_settings.largeCell;
+    if (w.mode == D200::SmallWindow::Stats && m_hooks.stats) {
+        const StatsSample s = m_hooks.stats();
+        w.cpu = s.cpu;
+        w.mem = s.mem;
+        w.gpu = s.gpu;
+    }
+    m_client.setSmallWindow(w); // sent at once when a session is running, otherwise kept for the session's start
+}
+
+// The numbers only need refreshing while the deck is there and shows them.
+void DeckManager::updateStatsTimer()
+{
+    if (m_state == Connected && m_settings.largeCell == D200::SmallWindow::Stats)
+        m_statsTimer.start();
+    else
+        m_statsTimer.stop();
 }
 
 void DeckManager::setScanInterval(int ms)
@@ -85,6 +119,7 @@ void DeckManager::connectTo(const QString &path)
     m_path = path;
 
     m_client.setLabelStyle(m_settings.labelStyle); // not started yet: stored, sent by start()
+    sendLargeCell();                               // likewise
     m_client.setTransport(t);
     if (!m_client.start()) {
         drop();
@@ -93,12 +128,14 @@ void DeckManager::connectTo(const QString &path)
     }
     apply();
     setState(Connected);
+    updateStatsTimer(); // after the state change: the timer only runs while connected
 }
 
 void DeckManager::drop()
 {
     const bool wasConnected = m_state == Connected;
     m_state = NoDevice; // before touching the client, so its connectedChanged(false) is ignored
+    m_statsTimer.stop();
     m_path.clear();
     m_client.stop();
     m_client.setTransport(nullptr);
@@ -132,6 +169,11 @@ void DeckManager::setSettings(const DeckSettings &settings)
     m_settings = settings;
     if (old.labelStyle.toJson() != settings.labelStyle.toJson())
         m_client.setLabelStyle(settings.labelStyle); // sent right away when a session is running
+    if (old.largeCell != settings.largeCell) {
+        if (m_state == Connected)
+            sendLargeCell(); // without a device there is nothing to send to; connecting sends it
+        updateStatsTimer();
+    }
     if (m_state != Connected)
         return;
     if (old.brightness != settings.brightness)

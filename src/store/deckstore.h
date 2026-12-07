@@ -36,11 +36,14 @@ struct DeckKeySpec {
 struct DeckSettings {
     int brightness = 86; // the Windows app's default
     D200::LabelStyle labelStyle;
+    // What the large cell shows. Background only is the clean state: the clock and the stats are drawn over the stored logo
+    // and were hard to read on the real device.
+    D200::SmallWindow::Mode largeCell = D200::SmallWindow::Background;
     QList<DeckKeySpec> page;
     // Page order matters (it is the upload order), label style compares by what is sent to the device.
     bool operator==(const DeckSettings &o) const
     {
-        return brightness == o.brightness && labelStyle.toJson() == o.labelStyle.toJson() && page == o.page;
+        return brightness == o.brightness && labelStyle.toJson() == o.labelStyle.toJson() && largeCell == o.largeCell && page == o.page;
     }
 };
 
@@ -56,13 +59,14 @@ struct DeckProfile {
     int brightness = 86;
     D200::LabelStyle labelStyle;
     QList<DeckPage> pages; // never empty once parsed
+    D200::SmallWindow::Mode largeCell = D200::SmallWindow::Background;
     QString start;         // the id of the page shown first
     QString name;          // optional: what a preset is called
     QString description;   // optional: what a preset is for
     bool wrap = false;     // do next/prev go round the ends? (otherwise they stop there)
     bool operator==(const DeckProfile &o) const
     {
-        return brightness == o.brightness && labelStyle.toJson() == o.labelStyle.toJson() && pages == o.pages && start == o.start
+        return brightness == o.brightness && labelStyle.toJson() == o.labelStyle.toJson() && largeCell == o.largeCell && pages == o.pages && start == o.start
             && wrap == o.wrap && name == o.name && description == o.description;
     }
     const DeckPage *page(const QString &id) const;

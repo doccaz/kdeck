@@ -437,6 +437,7 @@ QString ProfileEditor::loadPreset(const QString &id)
     DeckProfile next = *preset;
     next.brightness = m_p.brightness;       // the user's own settings stay
     next.labelStyle = m_p.labelStyle;
+    next.largeCell = m_p.largeCell;
     next.name.clear();                      // and a preset's name is not copied into their file
     next.description.clear();
     m_p = next;
@@ -580,6 +581,32 @@ void ProfileEditor::setWrap(bool wrap)
     if (wrap == m_p.wrap)
         return;
     m_p.wrap = wrap;
+    Q_EMIT settingsChanged();
+    edited(-2);
+}
+QString ProfileEditor::largeCell() const
+{
+    switch (m_p.largeCell) {
+    case D200::SmallWindow::Clock: return QStringLiteral("clock");
+    case D200::SmallWindow::Stats: return QStringLiteral("stats");
+    case D200::SmallWindow::Background: break;
+    }
+    return QStringLiteral("background");
+}
+void ProfileEditor::setLargeCell(const QString &mode)
+{
+    D200::SmallWindow::Mode m;
+    if (mode == QLatin1String("background"))
+        m = D200::SmallWindow::Background;
+    else if (mode == QLatin1String("clock"))
+        m = D200::SmallWindow::Clock;
+    else if (mode == QLatin1String("stats"))
+        m = D200::SmallWindow::Stats;
+    else
+        return;
+    if (m == m_p.largeCell)
+        return;
+    m_p.largeCell = m;
     Q_EMIT settingsChanged();
     edited(-2);
 }

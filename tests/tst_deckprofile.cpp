@@ -318,6 +318,65 @@ private Q_SLOTS:
         QVERIFY(!(p == q));
     }
 
+    // --- what the large cell shows -------------------------------------------------------------------
+    void theLargeCellShowsTheBackgroundUnlessToldOtherwise()
+    {
+        QCOMPARE(int(DeckProfile().largeCell), int(D200::SmallWindow::Background));
+        QCOMPARE(int(DeckStore::defaultProfile().largeCell), int(D200::SmallWindow::Background));
+        QCOMPARE(int(DeckStore::parseProfile(v2(R"([{"id":"a"}])")).profile.largeCell), int(D200::SmallWindow::Background));
+        QCOMPARE(int(DeckStore::parseProfile(R"({"version":1})").profile.largeCell), int(D200::SmallWindow::Background));
+    }
+    void aVersion1FileWithALargeCellModeKeepsItWhenLoadedAsAProfile()
+    {
+        const auto r = DeckStore::parseProfile(R"({"version":1,"largeCell":"clock"})");
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(int(r.profile.largeCell), int(D200::SmallWindow::Clock));
+    }
+    void theLargeCellModeIsReadByName()
+    {
+        const QList<std::pair<const char *, D200::SmallWindow::Mode>> modes = {
+            {"background", D200::SmallWindow::Background}, {"clock", D200::SmallWindow::Clock}, {"stats", D200::SmallWindow::Stats}};
+        for (const auto &m : modes) {
+            const QByteArray extra = QByteArray("\"largeCell\":\"") + m.first + "\",";
+            const auto r = DeckStore::parseProfile(v2(R"([{"id":"a"}])", extra));
+            QVERIFY2(r.ok(), m.first);
+            QCOMPARE(int(r.profile.largeCell), int(m.second));
+        }
+    }
+    void aBadLargeCellModeIsAnErrorNamingIt()
+    {
+        const auto r = DeckStore::parseProfile(v2(R"([{"id":"a"}])", R"("largeCell":"disco",)"));
+        QVERIFY(!r.ok());
+        QVERIFY(r.error.contains("largeCell"));
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a"}])", R"("largeCell":2,)")).ok());
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a"}])", R"("largeCell":"",)")).ok());
+    }
+    void theLargeCellModeRoundTripsAndCountsForEquality()
+    {
+        for (auto mode : {D200::SmallWindow::Background, D200::SmallWindow::Clock, D200::SmallWindow::Stats}) {
+            DeckProfile p = twoPages();
+            p.largeCell = mode;
+            const auto r = DeckStore::parseProfile(DeckStore::serializeProfile(p));
+            QVERIFY2(r.ok(), qPrintable(r.error));
+            QCOMPARE(int(r.profile.largeCell), int(mode));
+            QVERIFY(r.profile == p);
+        }
+        DeckProfile a = twoPages(), b = a;
+        b.largeCell = D200::SmallWindow::Stats;
+        QVERIFY(!(a == b));
+        QVERIFY(QJsonDocument::fromJson(DeckStore::serializeProfile(a)).object().contains("largeCell"));
+    }
+    void theViewOfAPageCarriesTheLargeCellMode()
+    {
+        DeckProfile p = twoPages();
+        p.largeCell = D200::SmallWindow::Clock;
+        QCOMPARE(int(p.settingsFor("main").largeCell), int(D200::SmallWindow::Clock));
+        QCOMPARE(int(p.settingsFor("nope").largeCell), int(D200::SmallWindow::Clock));
+        DeckSettings a, b;
+        b.largeCell = D200::SmallWindow::Stats;
+        QVERIFY(!(a == b));
+    }
+
     // --- wrap ------------------------------------------------------------------------------
     void wrapDefaultsToOffAndIsReadFromVersion2()
     {

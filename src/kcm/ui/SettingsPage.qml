@@ -49,6 +49,35 @@ Kirigami.FormLayout {
         onClicked: sp.editor.wrap = checked
     }
 
+    QQC2.ComboBox {
+        id: largeCellBox
+        objectName: "largeCellBox"
+        Kirigami.FormData.label: i18n("Large cell shows:")
+        Layout.fillWidth: true
+        textRole: "text"
+        valueRole: "value"
+        model: [
+            { value: "background", text: i18n("Just the logo") },
+            { value: "clock", text: i18n("The time") },
+            { value: "stats", text: i18n("CPU, memory and GPU load") }
+        ]
+        // indexOfValue() is not reactive, so the index is set when the control exists and whenever the setting changes
+        function sync() { currentIndex = indexOfValue(sp.editor.largeCell) }
+        Component.onCompleted: sync()
+        Connections {
+            target: sp.editor
+            function onSettingsChanged() { largeCellBox.sync() }
+        }
+        onActivated: sp.editor.largeCell = currentValue
+    }
+    QQC2.Label {
+        objectName: "largeCellModeNote"
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        color: Kirigami.Theme.disabledTextColor
+        text: i18n("The time and the load are drawn over the deck's own logo, which can make them hard to read; \"Just the logo\" is the cleanest.")
+    }
+
     Item { Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Labels") }
 
     QQC2.CheckBox {

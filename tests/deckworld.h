@@ -22,6 +22,16 @@ QList<quint16> commands(const QList<QByteArray> &reports)
     return c;
 }
 
+// The text of every small-window packet ("mode|cpu|mem|HH:MM:SS|gpu"), in order.
+QStringList smallWindows(const QList<QByteArray> &reports)
+{
+    QStringList out;
+    for (const auto &r : reports)
+        if (cmdOf(r) == D200::SmallWindowData)
+            out << QString::fromLatin1(r.mid(8).split('\0').first());
+    return out;
+}
+
 QByteArray keyReport(int index, bool pressed)
 {
     QByteArray body;

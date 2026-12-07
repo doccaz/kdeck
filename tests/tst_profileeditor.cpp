@@ -194,6 +194,64 @@ private Q_SLOTS:
         QCOMPARE(p.labelStyle.align, QString("top"));
         QVERIFY(!p.labelStyle.showTitle);
     }
+    void theLargeCellModeIsChosenByNameAndIsAnUnsavedEdit()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QCOMPARE(e.largeCell(), QString("background"));
+        QSignalSpy changed(&e, &ProfileEditor::settingsChanged);
+        e.setLargeCell("clock");
+        QCOMPARE(e.largeCell(), QString("clock"));
+        QCOMPARE(int(e.profile().largeCell), int(D200::SmallWindow::Clock));
+        QVERIFY(e.dirty());
+        QVERIFY(changed.count() >= 1);
+        e.setLargeCell("stats");
+        QCOMPARE(int(e.profile().largeCell), int(D200::SmallWindow::Stats));
+        e.setLargeCell("background");
+        QCOMPARE(int(e.profile().largeCell), int(D200::SmallWindow::Background));
+        QVERIFY(!e.dirty()); // back to what was saved
+    }
+    void choosingTheModeItAlreadyHasChangesNothing()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QSignalSpy changed(&e, &ProfileEditor::settingsChanged);
+        QSignalSpy profile(&e, &ProfileEditor::profileChanged);
+        e.setLargeCell("background");
+        QCOMPARE(changed.count(), 0);
+        QCOMPARE(profile.count(), 0);
+    }
+    void anUnknownLargeCellModeIsIgnored()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setLargeCell("disco");
+        e.setLargeCell("");
+        QCOMPARE(e.largeCell(), QString("background"));
+        QVERIFY(!e.dirty());
+    }
+    void theLargeCellModeSurvivesTheFileFormatAndRevert()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setLargeCell("stats");
+        const auto r = DeckStore::parseProfile(e.toJson().toUtf8());
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(int(r.profile.largeCell), int(D200::SmallWindow::Stats));
+        e.revert();
+        QCOMPARE(e.largeCell(), QString("background"));
+    }
+    void loadingAPresetKeepsTheUsersLargeCellMode()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "p", R"({"version":2,"largeCell":"stats","pages":[{"id":"only"}]})");
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setLargeCell("clock");
+        e.setPresetStore(PresetStore({d.path()}));
+        QVERIFY(e.loadPreset("p").isEmpty());
+        QCOMPARE(e.largeCell(), QString("clock")); // a personal setting, like brightness
+    }
     void outOfRangeSettingsAreClamped()
     {
         ProfileEditor e;

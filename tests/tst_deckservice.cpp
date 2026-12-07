@@ -464,6 +464,55 @@ private Q_SLOTS:
         QTest::qWait(300);
         QCOMPARE(profile.count(), 1);
     }
+    // --- the large cell ------------------------------------------------------------------------------
+    void theLargeCellModeIsSavedAndReachesTheDevice()
+    {
+        QTemporaryDir d;
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        w.last()->written.clear();
+        DeckProfile p = s.profile();
+        p.largeCell = D200::SmallWindow::Clock;
+        QVERIFY(s.updateProfile(p));
+        QCOMPARE(smallWindows(w.last()->written).size(), 1);
+        QVERIFY(smallWindows(w.last()->written).first().startsWith("1|"));
+        QCOMPARE(int(DeckStore::loadProfile(d.filePath("deck.json")).profile.largeCell), int(D200::SmallWindow::Clock));
+    }
+    void updatingTheViewKeepsTheLargeCellModeItCarries()
+    {
+        QTemporaryDir d;
+        DeckProfile p = threePages();
+        p.largeCell = D200::SmallWindow::Stats;
+        QVERIFY(DeckStore::saveProfile(d.filePath("deck.json"), p));
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        QCOMPARE(int(s.settings().largeCell), int(D200::SmallWindow::Stats)); // the view carries it
+        DeckSettings v = s.settings();
+        v.brightness = 33;
+        QVERIFY(s.updateSettings(v)); // as D-Bus SetSettings does with the file's version 1 form
+        QCOMPARE(int(s.profile().largeCell), int(D200::SmallWindow::Stats));
+        v.largeCell = D200::SmallWindow::Clock;
+        QVERIFY(s.updateSettings(v));
+        QCOMPARE(int(s.profile().largeCell), int(D200::SmallWindow::Clock));
+        QCOMPARE(int(DeckStore::loadProfile(d.filePath("deck.json")).profile.largeCell), int(D200::SmallWindow::Clock));
+    }
+    void brightnessAndPageChangesLeaveTheLargeCellAlone()
+    {
+        QTemporaryDir d;
+        DeckProfile p = threePages();
+        p.largeCell = D200::SmallWindow::Clock;
+        QVERIFY(DeckStore::saveProfile(d.filePath("deck.json"), p));
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        QVERIFY(s.setBrightness(10));
+        s.navigate(navAction(NavAction::Next));
+        QCOMPARE(int(s.profile().largeCell), int(D200::SmallWindow::Clock));
+        QCOMPARE(int(s.settings().largeCell), int(D200::SmallWindow::Clock));
+    }
     void aProfileWithoutPagesIsRejected()
     {
         QTemporaryDir d;

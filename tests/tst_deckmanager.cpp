@@ -4,6 +4,7 @@
 #include "deckmanager.h"
 
 #include <QFile>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -71,6 +72,178 @@ private Q_SLOTS:
         w.paths = {"/dev/hidraw15"};
         m.start();
         QCOMPARE(writtenAtSignal, 4);
+    }
+    // --- the large cell ----------------------------------------------------------------------------
+    void theLargeCellShowsOnlyTheBackgroundByDefault()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        const QStringList sw = smallWindows(w.last()->written);
+        QVERIFY(!sw.isEmpty());
+        for (const QString &s : sw)
+            QVERIFY2(s.startsWith("2|"), qPrintable(s)); // mode 2: the logo, no clock drawn over it
+    }
+    void theChosenModeIsSentWhenTheSessionStarts()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        DeckSettings s;
+        s.largeCell = D200::SmallWindow::Clock;
+        m.setSettings(s);
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        const QStringList sw = smallWindows(w.last()->written);
+        QVERIFY(!sw.isEmpty());
+        QVERIFY2(QRegularExpression("^1\\|0\\|0\\|\\d\\d:\\d\\d:\\d\\d\\|0$").match(sw.first()).hasMatch(), qPrintable(sw.first()));
+    }
+    void statsModeSendsTheLoadFromTheSampler()
+    {
+        World w;
+        auto hooks = w.hooks();
+        hooks.stats = [] { return StatsSample{42, 63, 17}; };
+        DeckManager m(hooks);
+        DeckSettings s;
+        s.largeCell = D200::SmallWindow::Stats;
+        m.setSettings(s);
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        const QStringList sw = smallWindows(w.last()->written);
+        QVERIFY(!sw.isEmpty());
+        QVERIFY2(QRegularExpression("^0\\|42\\|63\\|\\d\\d:\\d\\d:\\d\\d\\|17$").match(sw.last()).hasMatch(), qPrintable(sw.last()));
+    }
+    void changingTheModeWhileConnectedSendsOnlyThat()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        m.setSettings(withPage());
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        auto *f = w.last();
+        f->written.clear();
+        DeckSettings s = withPage();
+        s.largeCell = D200::SmallWindow::Clock;
+        m.setSettings(s);
+        QCOMPARE(commands(f->written), (QList<quint16>{D200::SmallWindowData})); // no page upload, no brightness
+        QVERIFY(smallWindows(f->written).first().startsWith("1|"));
+        f->written.clear();
+        s.brightness = 20;
+        m.setSettings(s);
+        QVERIFY(smallWindows(f->written).isEmpty()); // an unrelated change leaves the cell alone
+    }
+    void statsAreRefreshedWhileTheModeIsStatsAndOnlyThen()
+    {
+        World w;
+        auto hooks = w.hooks();
+        int calls = 0;
+        hooks.stats = [&calls] { ++calls; return StatsSample{calls, calls * 2, 0}; };
+        DeckManager m(hooks);
+        m.setStatsInterval(20);
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        QTest::qWait(150);
+        QCOMPARE(calls, 0); // background: nothing is sampled
+        DeckSettings s;
+        s.largeCell = D200::SmallWindow::Stats;
+        m.setSettings(s);
+        auto *f = w.last();
+        QTRY_VERIFY(calls >= 3);
+        const QStringList sw = smallWindows(f->written);
+        QVERIFY(sw.size() >= 3);
+        QVERIFY(sw.at(sw.size() - 1) != sw.at(sw.size() - 2)); // the numbers move
+        s.largeCell = D200::SmallWindow::Clock;
+        m.setSettings(s);
+        const int calmed = calls;
+        f->written.clear();
+        QTest::qWait(150);
+        QCOMPARE(calls, calmed); // the timer is off again
+        QVERIFY(smallWindows(f->written).isEmpty());
+    }
+    void theStatsRefreshIntervalDefaultsToTwoSecondsAndIgnoresNonsense()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        QCOMPARE(m.statsInterval(), 2000);
+        m.setStatsInterval(500);
+        QCOMPARE(m.statsInterval(), 500);
+        m.setStatsInterval(0);
+        m.setStatsInterval(-5);
+        QCOMPARE(m.statsInterval(), 500);
+    }
+    void theRealHooksIncludeTheSystemSampler()
+    {
+        const auto hooks = DeckManager::systemHooks();
+        QVERIFY(hooks.scan);
+        QVERIFY(hooks.open);
+        QVERIFY(hooks.stats);
+        const StatsSample s = hooks.stats();
+        for (int v : {s.cpu, s.mem, s.gpu}) {
+            QVERIFY(v >= 0);
+            QVERIFY(v <= 100);
+        }
+        QVERIFY(hooks.stats().mem > 0); // a running machine always uses some memory
+    }
+    void noStatsAreSampledWithoutADevice()
+    {
+        World w;
+        auto hooks = w.hooks();
+        int calls = 0;
+        hooks.stats = [&calls] { ++calls; return StatsSample{}; };
+        DeckManager m(hooks);
+        m.setStatsInterval(20);
+        DeckSettings s;
+        s.largeCell = D200::SmallWindow::Stats;
+        m.setSettings(s);
+        m.start();
+        QTest::qWait(150);
+        QCOMPARE(calls, 0);
+    }
+    void statsStopWhenTheDeviceGoesAndResumeWhenItReturns()
+    {
+        World w;
+        auto hooks = w.hooks();
+        int calls = 0;
+        hooks.stats = [&calls] { ++calls; return StatsSample{1, 2, 3}; };
+        DeckManager m(hooks);
+        m.setStatsInterval(20);
+        DeckSettings s;
+        s.largeCell = D200::SmallWindow::Stats;
+        m.setSettings(s);
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        QTRY_VERIFY(calls >= 2);
+        w.last()->unplug();
+        w.paths = {};
+        m.scanNow();
+        QCOMPARE(m.state(), DeckManager::NoDevice);
+        const int atUnplug = calls;
+        QTest::qWait(150);
+        QCOMPARE(calls, atUnplug); // nothing to draw on: no sampling
+        w.paths = {"/dev/hidraw15"};
+        m.scanNow();
+        QCOMPARE(m.state(), DeckManager::Connected);
+        QTRY_VERIFY(calls > atUnplug + 1);
+        QVERIFY(smallWindows(w.last()->written).first().startsWith("0|"));
+    }
+    void stoppingTheManagerStopsTheSampling()
+    {
+        World w;
+        auto hooks = w.hooks();
+        int calls = 0;
+        hooks.stats = [&calls] { ++calls; return StatsSample{}; };
+        DeckManager m(hooks);
+        m.setStatsInterval(20);
+        DeckSettings s;
+        s.largeCell = D200::SmallWindow::Stats;
+        m.setSettings(s);
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        QTRY_VERIFY(calls >= 2);
+        m.stop();
+        const int c = calls;
+        QTest::qWait(150);
+        QCOMPARE(calls, c);
     }
     void anEmptyPageSkipsTheUpload()
     {
