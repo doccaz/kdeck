@@ -29,21 +29,21 @@
         },
         {
           "index": 2,
-          "text": "Chromium",
+          "text": "Okular",
           "action": {
             "type": "run",
-            "program": "chromium"
+            "program": "okular"
           },
-          "icon": "theme:chromium|internet-web-browser"
+          "icon": "theme:okular"
         },
         {
           "index": 3,
-          "text": "Brave",
+          "text": "Gwenview",
           "action": {
             "type": "run",
-            "program": "brave"
+            "program": "gwenview"
           },
-          "icon": "theme:brave-browser|internet-web-browser"
+          "icon": "theme:gwenview"
         },
         {
           "index": 4,
