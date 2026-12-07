@@ -14,7 +14,12 @@
 #include <QAction>
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QDir>
+#include <QFile>
+#include <QIcon>
 #include <QMenu>
+#include <QPalette>
+#include <QTemporaryFile>
 
 #include <csignal>
 
@@ -27,6 +32,26 @@ void updateTray(KStatusNotifierItem *tray, QAction *status, DeckService &service
     status->setText(text);
     tray->setToolTip(QStringLiteral("kulanzi"), i18n("Kulanzi"), text);
     tray->setStatus(connected ? KStatusNotifierItem::Active : KStatusNotifierItem::Passive);
+}
+
+// The tray icon is a symbolic one Plasma recolours to fit the panel. When it is not installed in
+// the icon theme (running from the build tree) use the source file, recoloured with the palette's
+// text colour so a dark glyph does not vanish on a dark panel.
+void setTrayIcon(KStatusNotifierItem *tray, QTemporaryFile &scratch)
+{
+    const QString name = QStringLiteral("kulanzi-symbolic");
+    if (QIcon::hasThemeIcon(name)) {
+        tray->setIconByName(name);
+        return;
+    }
+    QFile src(QStringLiteral(KULANZI_DEV_ICON));
+    if (!src.open(QIODevice::ReadOnly) || !scratch.open())
+        return;
+    QByteArray svg = src.readAll();
+    svg.replace("#232629", QApplication::palette().color(QPalette::WindowText).name().toLatin1());
+    scratch.write(svg);
+    scratch.flush();
+    tray->setIconByPixmap(QIcon(scratch.fileName()));
 }
 
 void notify(const QString &event, const QString &title, const QString &text)
@@ -79,7 +104,8 @@ int main(int argc, char **argv)
     KStatusNotifierItem tray(QStringLiteral("kulanzi"));
     tray.setCategory(KStatusNotifierItem::Hardware);
     tray.setTitle(i18n("Kulanzi"));
-    tray.setIconByName(QStringLiteral("kulanzi"));
+    QTemporaryFile trayIconFile(QDir::tempPath() + QStringLiteral("/kulanzi-tray-XXXXXX.svg"));
+    setTrayIcon(&tray, trayIconFile);
     tray.setStandardActionsEnabled(false);
     // Lambdas that touch the tray hang off this, which dies before the tray (see kspacemouse).
     QObject trayScope;
