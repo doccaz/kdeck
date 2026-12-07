@@ -377,6 +377,77 @@ private Q_SLOTS:
         QVERIFY(!(a == b));
     }
 
+    // --- a picture and a caption for the large cell ---------------------------------------------------------
+    void theLargeCellHasNoPictureOrTextUnlessSet()
+    {
+        QVERIFY(DeckProfile().largeCellPicture.isEmpty());
+        QVERIFY(DeckProfile().largeCellText.isEmpty());
+        const auto r = DeckStore::parseProfile(v2(R"([{"id":"a"}])"));
+        QVERIFY(r.profile.largeCellPicture.isEmpty() && r.profile.largeCellText.isEmpty());
+        QVERIFY(DeckStore::parseProfile(R"({"version":1})").profile.largeCellText.isEmpty());
+        const QJsonObject o = QJsonDocument::fromJson(DeckStore::serializeProfile(twoPages())).object();
+        QVERIFY(!o.contains("largeCellPicture")); // only written when there is something to say
+        QVERIFY(!o.contains("largeCellText"));
+    }
+    void aPictureAndATextAreReadWrittenAndCompared()
+    {
+        const auto r = DeckStore::parseProfile(v2(R"([{"id":"a"}])", R"("largeCell":"background","largeCellPicture":"theme:firefox","largeCellText":"Browse",)"));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(r.profile.largeCellPicture, QString("theme:firefox"));
+        QCOMPARE(r.profile.largeCellText, QString("Browse"));
+        DeckProfile p = twoPages();
+        p.largeCellPicture = "/home/me/pic.png";
+        p.largeCellText = "Caption";
+        const auto again = DeckStore::parseProfile(DeckStore::serializeProfile(p));
+        QVERIFY2(again.ok(), qPrintable(again.error));
+        QVERIFY(again.profile == p);
+        DeckProfile q = p;
+        q.largeCellText = "Other";
+        QVERIFY(!(p == q));
+        q = p;
+        q.largeCellPicture = "theme:x";
+        QVERIFY(!(p == q));
+    }
+    void thePictureAndTextMustBeStringsOfReasonableLength()
+    {
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a"}])", R"("largeCellPicture":5,)")).ok());
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a"}])", R"("largeCellText":[],)")).ok());
+        QVERIFY(DeckStore::parseProfile(v2(R"([{"id":"a"}])", QByteArray("\"largeCellText\":\"") + QByteArray(80, 'x') + "\",")).ok()); // exactly the limit
+        const auto r = DeckStore::parseProfile(v2(R"([{"id":"a"}])", QByteArray("\"largeCellText\":\"") + QByteArray(81, 'x') + "\","));
+        QVERIFY(!r.ok());
+        QVERIFY(r.error.contains("largeCellText"));
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a"}])", QByteArray("\"largeCellPicture\":\"") + QByteArray(1001, 'p') + "\",")).ok());
+    }
+    void theViewOfAPageCarriesThePictureAndText()
+    {
+        DeckProfile p = twoPages();
+        p.largeCellPicture = "theme:firefox";
+        p.largeCellText = "Hi";
+        const DeckSettings s = p.settingsFor("main");
+        QCOMPARE(s.largeCellPicture, QString("theme:firefox"));
+        QCOMPARE(s.largeCellText, QString("Hi"));
+        DeckSettings a, b;
+        b.largeCellText = "x";
+        QVERIFY(!(a == b));
+        b = a;
+        b.largeCellPicture = "x";
+        QVERIFY(!(a == b));
+    }
+    void aVersion1FileWithThemKeepsThemWhenLoadedAsAProfile()
+    {
+        const auto r = DeckStore::parseProfile(R"({"version":1,"largeCellPicture":"theme:a","largeCellText":"t"})");
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(r.profile.largeCellPicture, QString("theme:a"));
+        QCOMPARE(r.profile.largeCellText, QString("t"));
+        DeckSettings s;
+        s.largeCellPicture = "theme:b";
+        s.largeCellText = "u";
+        const auto back = DeckStore::parse(DeckStore::serialize(s)); // the form D-Bus SetSettings uses
+        QVERIFY2(back.ok(), qPrintable(back.error));
+        QCOMPARE(back.settings.largeCellPicture, QString("theme:b"));
+        QCOMPARE(back.settings.largeCellText, QString("u"));
+    }
+
     // --- wrap ------------------------------------------------------------------------------
     void wrapDefaultsToOffAndIsReadFromVersion2()
     {

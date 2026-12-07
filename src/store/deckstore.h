@@ -38,11 +38,16 @@ struct DeckSettings {
     D200::LabelStyle labelStyle;
     // What the large cell shows over its plain black picture (see toPageKeys): the time, the load, or nothing.
     D200::SmallWindow::Mode largeCell = D200::SmallWindow::Clock;
+    // In "background" mode the large cell can show a picture (a file or "theme:name") and a caption the deck cannot draw
+    // itself, so they are drawn into its 458x196 picture. A clock or stats are read over plain black instead.
+    QString largeCellPicture;
+    QString largeCellText;
     QList<DeckKeySpec> page;
     // Page order matters (it is the upload order), label style compares by what is sent to the device.
     bool operator==(const DeckSettings &o) const
     {
-        return brightness == o.brightness && labelStyle.toJson() == o.labelStyle.toJson() && largeCell == o.largeCell && page == o.page;
+        return brightness == o.brightness && labelStyle.toJson() == o.labelStyle.toJson() && largeCell == o.largeCell
+            && largeCellPicture == o.largeCellPicture && largeCellText == o.largeCellText && page == o.page;
     }
 };
 
@@ -59,13 +64,16 @@ struct DeckProfile {
     D200::LabelStyle labelStyle;
     QList<DeckPage> pages; // never empty once parsed
     D200::SmallWindow::Mode largeCell = D200::SmallWindow::Clock;
+    QString largeCellPicture; // see DeckSettings
+    QString largeCellText;
     QString start;         // the id of the page shown first
     QString name;          // optional: what a preset is called
     QString description;   // optional: what a preset is for
     bool wrap = false;     // do next/prev go round the ends? (otherwise they stop there)
     bool operator==(const DeckProfile &o) const
     {
-        return brightness == o.brightness && labelStyle.toJson() == o.labelStyle.toJson() && largeCell == o.largeCell && pages == o.pages && start == o.start
+        return brightness == o.brightness && labelStyle.toJson() == o.labelStyle.toJson() && largeCell == o.largeCell && largeCellPicture == o.largeCellPicture
+            && largeCellText == o.largeCellText && pages == o.pages && start == o.start
             && wrap == o.wrap && name == o.name && description == o.description;
     }
     const DeckPage *page(const QString &id) const;

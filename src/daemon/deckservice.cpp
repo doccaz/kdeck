@@ -96,6 +96,8 @@ bool DeckService::updateSettings(const DeckSettings &settings, QString *error)
     p.brightness = settings.brightness;
     p.labelStyle = settings.labelStyle;
     p.largeCell = settings.largeCell;
+    p.largeCellPicture = settings.largeCellPicture;
+    p.largeCellText = settings.largeCellText;
     for (DeckPage &page : p.pages)
         if (page.id == m_nav.current())
             page.keys = settings.page;

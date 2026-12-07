@@ -476,6 +476,39 @@ private Q_SLOTS:
         QVERIFY(D200::buildPageZip(r.keys).error.isEmpty());
         QVERIFY(DeckStore::hasVisibleContent(s));
     }
+    // The large cell's picture and caption count when the large cell shows its picture (mode "background"); a clock or stats
+    // need the plain black one, since they cannot be read over a picture.
+    void thePictureAndTextOnlyChangeThePageWhenTheyWillBeShown()
+    {
+        DeckSettings a, b;
+        a.largeCell = b.largeCell = D200::SmallWindow::Background;
+        QVERIFY(DeckStore::samePageContent(a, b));
+        b.largeCellText = "Hi";
+        QVERIFY(!DeckStore::samePageContent(a, b)); // shown: a new picture has to be sent
+        b = a;
+        b.largeCellPicture = "theme:x";
+        QVERIFY(!DeckStore::samePageContent(a, b));
+        a.largeCell = b.largeCell = D200::SmallWindow::Clock;
+        QVERIFY(DeckStore::samePageContent(a, b)); // not shown over a clock: nothing to send
+        b.largeCell = D200::SmallWindow::Stats;
+        QVERIFY(DeckStore::samePageContent(a, b)); // clock to stats: both black
+        DeckSettings c = b, d = b;
+        c.largeCell = D200::SmallWindow::Background;
+        c.largeCellText = "Hi";
+        QVERIFY(!DeckStore::samePageContent(c, d)); // switching to the picture mode does need a new picture
+    }
+    void withoutAGraphicalApplicationTheLargeCellFallsBackToPlainBlack()
+    {
+        DeckSettings plain, withText;
+        withText.largeCell = D200::SmallWindow::Background;
+        withText.largeCellText = "Hello";
+        const auto a = DeckStore::toPageKeys(plain);
+        const auto b = DeckStore::toPageKeys(withText); // nothing can draw the text here
+        QVERIFY(b.ok());
+        QCOMPARE(b.keys.last().index, D200::LargeCellIndex);
+        QVERIFY(!b.keys.last().iconData.isEmpty());
+        QCOMPARE(b.keys.last().iconData, a.keys.last().iconData); // the same plain black picture
+    }
     void aThemeIconIsNeverReadAsAFile()
     {
         DeckSettings s;

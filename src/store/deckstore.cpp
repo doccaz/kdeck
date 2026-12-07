@@ -3,6 +3,7 @@
 
 #include "deckstore.h"
 
+#include "largecellpicture.h"
 #include "themeicon.h"
 
 #include <QBuffer>
@@ -173,6 +174,27 @@ bool parseLargeCell(const QJsonObject &o, D200::SmallWindow::Mode *mode, QString
     return true;
 }
 
+// The large cell's optional picture and caption (strings, with sane limits).
+bool parseLargeCellExtras(const QJsonObject &o, QString *picture, QString *text, QString *err)
+{
+    for (const auto &field : {std::make_pair("largeCellPicture", 1000), std::make_pair("largeCellText", 80)}) {
+        const QLatin1String key(field.first);
+        if (!o.contains(key))
+            continue;
+        if (!o[key].isString()) {
+            *err = QStringLiteral("%1 must be a string").arg(key);
+            return false;
+        }
+        const QString v = o[key].toString();
+        if (v.size() > field.second) {
+            *err = QStringLiteral("%1 is too long (at most %2 characters)").arg(key).arg(field.second);
+            return false;
+        }
+        (key == QLatin1String("largeCellPicture") ? *picture : *text) = v;
+    }
+    return true;
+}
+
 QString largeCellName(D200::SmallWindow::Mode mode)
 {
     switch (mode) {
@@ -284,7 +306,8 @@ DeckStore::LoadResult DeckStore::parse(const QByteArray &json)
         return fail(QStringLiteral("unsupported version %1").arg(version));
 
     QString err;
-    if (!parseShared(o, &r.settings.brightness, &r.settings.labelStyle, &r.settings.largeCell, &err))
+    if (!parseShared(o, &r.settings.brightness, &r.settings.labelStyle, &r.settings.largeCell, &err)
+        || !parseLargeCellExtras(o, &r.settings.largeCellPicture, &r.settings.largeCellText, &err))
         return fail(err);
 
     if (o.contains(QLatin1String("page"))) {
@@ -303,6 +326,10 @@ QByteArray DeckStore::serialize(const DeckSettings &s)
     root.insert(QStringLiteral("brightness"), s.brightness);
     root.insert(QStringLiteral("labelStyle"), styleToJson(s.labelStyle));
     root.insert(QStringLiteral("largeCell"), largeCellName(s.largeCell));
+    if (!s.largeCellPicture.isEmpty())
+        root.insert(QStringLiteral("largeCellPicture"), s.largeCellPicture);
+    if (!s.largeCellText.isEmpty())
+        root.insert(QStringLiteral("largeCellText"), s.largeCellText);
     root.insert(QStringLiteral("page"), keysToJson(s.page));
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }
@@ -342,6 +369,9 @@ QList<QStringList> visual(const DeckSettings &s)
     for (const DeckKeySpec &k : s.page)
         if (k.index < D200::ButtonCount && (!k.text.isEmpty() || !k.iconPath.isEmpty()))
             v.append({QString::number(k.index), k.text, k.iconPath});
+    // the large cell's picture: only what will really be drawn (in picture mode); a clock or stats sit on plain black
+    const bool picture = s.largeCell == D200::SmallWindow::Background;
+    v.append({QStringLiteral("large"), picture ? s.largeCellPicture : QString(), picture ? s.largeCellText : QString()});
     return v;
 }
 } // namespace
@@ -378,7 +408,7 @@ const QByteArray &blankIcon()
 }
 
 // Plain black, exactly the cell's size: what goes behind the large cell's clock or stats instead of the deck's stored logo.
-const QByteArray &largeCellPicture()
+const QByteArray &blackLargeCellPicture()
 {
     static const QByteArray png = [] {
         QImage img(D200::LargeCellWidth, D200::LargeCellHeight, QImage::Format_RGB32);
@@ -436,7 +466,10 @@ DeckStore::PageResult DeckStore::toPageKeys(const DeckSettings &s)
     }
     D200::PageKey big;
     big.index = D200::LargeCellIndex;
-    big.iconData = largeCellPicture();
+    if (s.largeCell == D200::SmallWindow::Background && (!s.largeCellPicture.trimmed().isEmpty() || !s.largeCellText.trimmed().isEmpty()))
+        big.iconData = renderLargeCellPicture(s.largeCellPicture, s.largeCellText); // empty when nothing can draw it here
+    if (big.iconData.isEmpty())
+        big.iconData = blackLargeCellPicture();
     big.iconName = contentName(big.iconData);
     r.keys.append(big);
     return r;
@@ -456,6 +489,8 @@ DeckSettings DeckProfile::settingsFor(const QString &pageId) const
     s.brightness = brightness;
     s.labelStyle = labelStyle;
     s.largeCell = largeCell;
+    s.largeCellPicture = largeCellPicture;
+    s.largeCellText = largeCellText;
     if (const DeckPage *p = page(pageId))
         s.page = p->keys;
     return s;
@@ -499,6 +534,8 @@ DeckStore::ProfileResult DeckStore::parseProfile(const QByteArray &json)
         r.profile.brightness = v1.settings.brightness;
         r.profile.labelStyle = v1.settings.labelStyle;
         r.profile.largeCell = v1.settings.largeCell;
+        r.profile.largeCellPicture = v1.settings.largeCellPicture;
+        r.profile.largeCellText = v1.settings.largeCellText;
         DeckPage main;
         main.id = QStringLiteral("main");
         main.keys = v1.settings.page;
@@ -506,7 +543,8 @@ DeckStore::ProfileResult DeckStore::parseProfile(const QByteArray &json)
         r.profile.start = main.id;
     } else if (version == 2) {
         QString err;
-        if (!parseShared(o, &r.profile.brightness, &r.profile.labelStyle, &r.profile.largeCell, &err))
+        if (!parseShared(o, &r.profile.brightness, &r.profile.labelStyle, &r.profile.largeCell, &err)
+            || !parseLargeCellExtras(o, &r.profile.largeCellPicture, &r.profile.largeCellText, &err))
             return fail(err);
         for (const char *key : {"name", "description"}) {
             if (!o.contains(QLatin1String(key)))
@@ -583,6 +621,10 @@ QByteArray DeckStore::serializeProfile(const DeckProfile &p)
     root.insert(QStringLiteral("brightness"), p.brightness);
     root.insert(QStringLiteral("labelStyle"), styleToJson(p.labelStyle));
     root.insert(QStringLiteral("largeCell"), largeCellName(p.largeCell));
+    if (!p.largeCellPicture.isEmpty())
+        root.insert(QStringLiteral("largeCellPicture"), p.largeCellPicture);
+    if (!p.largeCellText.isEmpty())
+        root.insert(QStringLiteral("largeCellText"), p.largeCellText);
     root.insert(QStringLiteral("start"), p.start);
     root.insert(QStringLiteral("wrap"), p.wrap);
     root.insert(QStringLiteral("pages"), pages);
