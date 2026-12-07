@@ -445,6 +445,11 @@ DeckStore::ProfileResult DeckStore::parseProfile(const QByteArray &json)
         QString err;
         if (!parseShared(o, &r.profile.brightness, &r.profile.labelStyle, &err))
             return fail(err);
+        if (o.contains(QLatin1String("wrap"))) {
+            if (!o[QLatin1String("wrap")].isBool())
+                return fail(QStringLiteral("wrap must be true or false"));
+            r.profile.wrap = o[QLatin1String("wrap")].toBool();
+        }
         if (!o[QLatin1String("pages")].isArray() || o[QLatin1String("pages")].toArray().isEmpty())
             return fail(QStringLiteral("pages must be a non-empty array"));
         QSet<QString> ids;
@@ -504,6 +509,7 @@ QByteArray DeckStore::serializeProfile(const DeckProfile &p)
     root.insert(QStringLiteral("brightness"), p.brightness);
     root.insert(QStringLiteral("labelStyle"), styleToJson(p.labelStyle));
     root.insert(QStringLiteral("start"), p.start);
+    root.insert(QStringLiteral("wrap"), p.wrap);
     root.insert(QStringLiteral("pages"), pages);
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }

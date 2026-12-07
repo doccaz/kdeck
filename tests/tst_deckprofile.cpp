@@ -281,6 +281,37 @@ private Q_SLOTS:
         QVERIFY(DeckStore::parseProfile(R"({"version":1,"page":[{"index":0,"action":{"type":"page","op":"goto","page":"main"}}]})").ok());
     }
 
+    // --- wrap ------------------------------------------------------------------------------
+    void wrapDefaultsToOffAndIsReadFromVersion2()
+    {
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a"}])")).profile.wrap);
+        QVERIFY(!DeckStore::parseProfile(R"({"version":1})").profile.wrap);
+        const auto on = DeckStore::parseProfile(v2(R"([{"id":"a"}])", R"("wrap":true,)"));
+        QVERIFY2(on.ok(), qPrintable(on.error));
+        QVERIFY(on.profile.wrap);
+        const auto off = DeckStore::parseProfile(v2(R"([{"id":"a"}])", R"("wrap":false,)"));
+        QVERIFY2(off.ok(), qPrintable(off.error));
+        QVERIFY(!off.profile.wrap);
+    }
+    void wrapMustBeABoolean()
+    {
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a"}])", R"("wrap":1,)")).ok());
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a"}])", R"("wrap":"yes",)")).ok());
+    }
+    void wrapRoundTripsAndCountsForEquality()
+    {
+        DeckProfile p = twoPages();
+        p.wrap = true;
+        const auto r = DeckStore::parseProfile(DeckStore::serializeProfile(p));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(r.profile.wrap);
+        QVERIFY(r.profile == p);
+        DeckProfile q = p;
+        q.wrap = false;
+        QVERIFY(!(p == q));
+        QVERIFY(!DeckStore::parseProfile(DeckStore::serializeProfile(q)).profile.wrap);
+    }
+
     // --- the view of one page ---------------------------------------------------------------
     void settingsForOnePageCarriesTheSharedValuesAndThatPagesKeys()
     {

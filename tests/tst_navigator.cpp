@@ -1,0 +1,275 @@
+// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
+
+#include "navigator.h"
+
+#include <QSignalSpy>
+#include <QtTest>
+
+namespace {
+
+DeckProfile profileOf(const QStringList &ids, const QString &start = {}, bool wrap = false)
+{
+    DeckProfile p;
+    p.wrap = wrap;
+    for (const QString &id : ids) {
+        DeckPage page;
+        page.id = id;
+        p.pages.append(page);
+    }
+    p.start = start.isEmpty() ? ids.first() : start;
+    return p;
+}
+
+NavAction nav(NavAction::Op op, const QString &page = {})
+{
+    NavAction n;
+    n.op = op;
+    n.page = page;
+    return n;
+}
+
+} // namespace
+
+class TstNavigator : public QObject
+{
+    Q_OBJECT
+private Q_SLOTS:
+    void startsOnTheStartPage()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b", "c"}, "b"));
+        QCOMPARE(n.current(), QString("b"));
+        QVERIFY(n.stack().isEmpty());
+    }
+    void withoutAProfileThereIsNoPage()
+    {
+        Navigator n;
+        QVERIFY(n.current().isEmpty());
+        QVERIFY(!n.handle(nav(NavAction::Next)));
+        QVERIFY(!n.handle(nav(NavAction::Goto, "a")));
+    }
+
+    // --- next / prev ---------------------------------------------------------------------
+    void nextAndPrevWalkThePageOrder()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b", "c"}));
+        QVERIFY(n.handle(nav(NavAction::Next)));
+        QCOMPARE(n.current(), QString("b"));
+        QVERIFY(n.handle(nav(NavAction::Next)));
+        QCOMPARE(n.current(), QString("c"));
+        QVERIFY(n.handle(nav(NavAction::Prev)));
+        QCOMPARE(n.current(), QString("b"));
+    }
+    void nextAndPrevStopAtTheEnds()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b"}));
+        QVERIFY(!n.handle(nav(NavAction::Prev)));
+        QCOMPARE(n.current(), QString("a"));
+        n.handle(nav(NavAction::Next));
+        QVERIFY(!n.handle(nav(NavAction::Next)));
+        QCOMPARE(n.current(), QString("b"));
+    }
+    void nextLeavesAFolder()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b", "c"}));
+        n.handle(nav(NavAction::Folder, "c"));
+        QCOMPARE(n.stack(), QStringList{"a"});
+        QVERIFY(!n.handle(nav(NavAction::Next))); // c is last
+        n.handle(nav(NavAction::Prev));
+        QCOMPARE(n.current(), QString("b"));
+        QVERIFY(n.stack().isEmpty());
+    }
+
+    void withWrapNextAndPrevGoRoundTheEnds()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b", "c"}, {}, true));
+        QVERIFY(n.handle(nav(NavAction::Prev)));
+        QCOMPARE(n.current(), QString("c"));
+        QVERIFY(n.handle(nav(NavAction::Next)));
+        QCOMPARE(n.current(), QString("a"));
+        QVERIFY(n.handle(nav(NavAction::Next)));
+        QCOMPARE(n.current(), QString("b"));
+    }
+    void wrapLeavesFoldersToo()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b", "c"}, {}, true));
+        n.handle(nav(NavAction::Folder, "c"));
+        QVERIFY(n.handle(nav(NavAction::Next))); // c -> a
+        QCOMPARE(n.current(), QString("a"));
+        QVERIFY(n.stack().isEmpty());
+    }
+    void wrapWithOnePageStaysPut()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a"}, {}, true));
+        QVERIFY(!n.handle(nav(NavAction::Next)));
+        QVERIFY(!n.handle(nav(NavAction::Prev)));
+        QCOMPARE(n.current(), QString("a"));
+    }
+    void aReloadedProfileChangesTheWrapSetting()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b"}));
+        QVERIFY(!n.handle(nav(NavAction::Prev)));
+        n.setProfile(profileOf({"a", "b"}, {}, true));
+        QVERIFY(n.handle(nav(NavAction::Prev)));
+        QCOMPARE(n.current(), QString("b"));
+    }
+
+    // --- goto ------------------------------------------------------------------------------
+    void gotoJumpsToAPage()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b", "c"}));
+        QVERIFY(n.handle(nav(NavAction::Goto, "c")));
+        QCOMPARE(n.current(), QString("c"));
+        QVERIFY(!n.handle(nav(NavAction::Goto, "c"))); // already there
+        QVERIFY(!n.handle(nav(NavAction::Goto, "zzz"))); // unknown: ignored
+        QCOMPARE(n.current(), QString("c"));
+    }
+    void gotoForgetsTheFolders()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b", "c"}));
+        n.handle(nav(NavAction::Folder, "b"));
+        n.handle(nav(NavAction::Goto, "c"));
+        QVERIFY(n.stack().isEmpty());
+        QVERIFY(!n.handle(nav(NavAction::Back)));
+        QCOMPARE(n.current(), QString("c"));
+    }
+    void gotoTheCurrentPageStillClearsTheStack()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b"}));
+        n.handle(nav(NavAction::Folder, "b"));
+        QVERIFY(!n.handle(nav(NavAction::Goto, "b")));
+        QVERIFY(n.stack().isEmpty());
+    }
+
+    // --- folders and back ------------------------------------------------------------------
+    void folderOpensAPageAndBackReturns()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b", "c"}));
+        QVERIFY(n.handle(nav(NavAction::Folder, "c")));
+        QCOMPARE(n.current(), QString("c"));
+        QCOMPARE(n.stack(), QStringList{"a"});
+        QVERIFY(n.handle(nav(NavAction::Back)));
+        QCOMPARE(n.current(), QString("a"));
+        QVERIFY(n.stack().isEmpty());
+    }
+    void foldersNest()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b", "c"}));
+        n.handle(nav(NavAction::Folder, "b"));
+        n.handle(nav(NavAction::Folder, "c"));
+        QCOMPARE(n.stack(), (QStringList{"a", "b"}));
+        n.handle(nav(NavAction::Back));
+        QCOMPARE(n.current(), QString("b"));
+        n.handle(nav(NavAction::Back));
+        QCOMPARE(n.current(), QString("a"));
+    }
+    void backAtTheTopDoesNothing()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b"}));
+        QVERIFY(!n.handle(nav(NavAction::Back)));
+        QCOMPARE(n.current(), QString("a"));
+    }
+    void aFolderToTheCurrentPageOrAnUnknownOneDoesNothing()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b"}));
+        QVERIFY(!n.handle(nav(NavAction::Folder, "a")));
+        QVERIFY(!n.handle(nav(NavAction::Folder, "nope")));
+        QVERIFY(n.stack().isEmpty());
+    }
+    void folderDepthIsLimited()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b"}));
+        int moved = 0;
+        for (int i = 0; i < Navigator::MaxDepth + 10; ++i)
+            moved += n.handle(nav(NavAction::Folder, n.current() == "a" ? "b" : "a"));
+        QCOMPARE(moved, Navigator::MaxDepth);
+        QCOMPARE(n.stack().size(), Navigator::MaxDepth);
+        // and it can still be unwound
+        for (int i = 0; i < Navigator::MaxDepth; ++i)
+            QVERIFY(n.handle(nav(NavAction::Back)));
+        QVERIFY(!n.handle(nav(NavAction::Back)));
+        QCOMPARE(n.current(), QString("a"));
+    }
+
+    // --- the profile changes underneath ----------------------------------------------------
+    void aReloadedProfileKeepsThePageWhenItStillExists()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b", "c"}));
+        n.handle(nav(NavAction::Next));
+        n.setProfile(profileOf({"x", "b", "c"}, "x"));
+        QCOMPARE(n.current(), QString("b"));
+    }
+    void aReloadedProfileWithoutThePageGoesToItsStart()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b", "c"}));
+        n.handle(nav(NavAction::Folder, "c"));
+        n.setProfile(profileOf({"x", "y"}, "y"));
+        QCOMPARE(n.current(), QString("y"));
+        QVERIFY(n.stack().isEmpty());
+    }
+    void reloadingDropsFoldersThatNoLongerExist()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b", "c", "d"}));
+        n.handle(nav(NavAction::Folder, "b"));
+        n.handle(nav(NavAction::Folder, "c"));
+        n.handle(nav(NavAction::Folder, "d"));
+        QCOMPARE(n.stack(), (QStringList{"a", "b", "c"}));
+        n.setProfile(profileOf({"a", "c", "d"}));
+        QCOMPARE(n.current(), QString("d"));
+        QCOMPARE(n.stack(), (QStringList{"a", "c"}));
+    }
+    void resetGoesBackToTheStartPage()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b", "c"}, "b"));
+        n.handle(nav(NavAction::Folder, "c"));
+        n.reset();
+        QCOMPARE(n.current(), QString("b"));
+        QVERIFY(n.stack().isEmpty());
+    }
+
+    // --- signal ----------------------------------------------------------------------------
+    void pageChangedIsEmittedOnlyWhenThePageChanges()
+    {
+        Navigator n;
+        QSignalSpy spy(&n, &Navigator::pageChanged);
+        n.setProfile(profileOf({"a", "b", "c"}));
+        QCOMPARE(spy.size(), 1); // the first profile selects the start page
+        QCOMPARE(spy.last().at(0).toString(), QString("a"));
+        n.handle(nav(NavAction::Next));
+        QCOMPARE(spy.size(), 2);
+        QCOMPARE(spy.last().at(0).toString(), QString("b"));
+        n.handle(nav(NavAction::Goto, "b")); // no change
+        n.handle(nav(NavAction::Back));      // no change
+        QCOMPARE(spy.size(), 2);
+        n.setProfile(profileOf({"a", "b", "c"})); // same page still there
+        QCOMPARE(spy.size(), 2);
+        n.setProfile(profileOf({"q", "r"}));
+        QCOMPARE(spy.size(), 3);
+        QCOMPARE(spy.last().at(0).toString(), QString("q"));
+        n.reset(); // already on the start page
+        QCOMPARE(spy.size(), 3);
+    }
+};
+
+QTEST_GUILESS_MAIN(TstNavigator)
+#include "tst_navigator.moc"
