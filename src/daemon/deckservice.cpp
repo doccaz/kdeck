@@ -86,7 +86,7 @@ bool DeckService::updateSettings(const DeckSettings &settings, QString *error)
     if (!DeckStore::save(m_path, settings, error))
         return false;
     m_fileBroken = false;
-    m_lastError.clear();
+    setLastError(QString());
     m_manager.setSettings(settings);
     if (m_running && QFileInfo::exists(m_path) && !m_watcher.files().contains(m_path))
         m_watcher.addPath(m_path);
@@ -127,7 +127,7 @@ void DeckService::reload()
         return;
     }
     m_fileBroken = false;
-    m_lastError.clear();
+    setLastError(QString());
     if (r.settings == m_manager.settings())
         return; // our own save, or an edit that changed nothing
     m_manager.setSettings(r.settings);
@@ -136,6 +136,14 @@ void DeckService::reload()
 
 void DeckService::report(const QString &message)
 {
-    m_lastError = message;
+    setLastError(message);
     Q_EMIT errorOccurred(message);
+}
+
+void DeckService::setLastError(const QString &message)
+{
+    if (m_lastError == message)
+        return;
+    m_lastError = message;
+    Q_EMIT lastErrorChanged();
 }

@@ -334,6 +334,24 @@ private Q_SLOTS:
         QVERIFY(s.setBrightness(51));
         QCOMPARE(readFile(d.filePath("deck.json.broken")), QByteArray("{broken while running"));
     }
+    void lastErrorChangedFiresWhenTheErrorIsSetAndWhenItClears()
+    {
+        QTemporaryDir d;
+        writeRaw(d.filePath("deck.json"), "{broken");
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.setReloadDelay(20);
+        QSignalSpy le(&s, &DeckService::lastErrorChanged);
+        s.start();
+        QCOMPARE(le.count(), 1); // set
+        DeckSettings e;
+        e.brightness = 77;
+        QVERIFY(DeckStore::save(d.filePath("deck.json"), e)); // someone fixes the file
+        QTRY_COMPARE(le.count(), 2); // cleared
+        QVERIFY(s.lastError().isEmpty());
+        QVERIFY(s.setBrightness(78));
+        QCOMPARE(le.count(), 2); // nothing to clear any more
+    }
     void aDeletedFileKeepsTheCurrentSettings()
     {
         QTemporaryDir d;

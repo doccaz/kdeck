@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Kulanzi
+GenericName=Stream Controller Daemon
+Comment=Tray icon and background service for the Ulanzi D200 stream controller
+Exec=kulanzi-daemon
+Icon=kulanzi
+Terminal=false
+Categories=Qt;KDE;Settings;HardwareSettings;
+X-KDE-StartupNotify=false
+X-DBUS-StartupType=Unique
+NoDisplay=true

@@ -1,0 +1,125 @@
+// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
+
+#include "deckdbus.h"
+#include "deckservice.h"
+
+#include <KAboutData>
+#include <KDBusService>
+#include <KLocalizedString>
+#include <KNotification>
+#include <KSignalHandler>
+#include <KStatusNotifierItem>
+
+#include <QAction>
+#include <QApplication>
+#include <QCommandLineParser>
+#include <QMenu>
+
+#include <csignal>
+
+namespace {
+
+void updateTray(KStatusNotifierItem *tray, QAction *status, DeckService &service)
+{
+    const bool connected = service.manager()->state() == DeckManager::Connected;
+    const QString text = connected ? i18n("Ulanzi D200 connected") : i18n("No Ulanzi device");
+    status->setText(text);
+    tray->setToolTip(QStringLiteral("kulanzi"), i18n("Kulanzi"), text);
+    tray->setStatus(connected ? KStatusNotifierItem::Active : KStatusNotifierItem::Passive);
+}
+
+void notify(const QString &event, const QString &title, const QString &text)
+{
+    auto *n = new KNotification(event);
+    n->setComponentName(QStringLiteral("kulanzi"));
+    n->setTitle(title);
+    n->setText(text);
+    n->sendEvent();
+}
+
+} // namespace
+
+int main(int argc, char **argv)
+{
+    QApplication app(argc, argv);
+    app.setQuitOnLastWindowClosed(false);
+
+    KLocalizedString::setApplicationDomain("kulanzi");
+    KAboutData about(QStringLiteral("kulanzi"), i18n("Kulanzi"), QStringLiteral(KULANZI_VERSION),
+                     i18n("Background service for the Ulanzi D200 stream controller"), KAboutLicense::GPL_V3);
+    about.setDesktopFileName(QStringLiteral("org.kde.kulanzi"));
+    about.setOrganizationDomain("kde.org");
+    KAboutData::setApplicationData(about);
+
+    QCommandLineParser parser;
+    QCommandLineOption configOpt(QStringLiteral("config"), i18n("settings file (default: ~/.config/kulanzi/deck.json)"),
+                                 QStringLiteral("file"));
+    parser.addOption(configOpt);
+    QCommandLineOption noDeviceOpt(QStringLiteral("no-device"), i18n("do not look for a device (for tests)"));
+    parser.addOption(noDeviceOpt);
+    about.setupCommandLine(&parser);
+    // setupCommandLine() may already have added it (depends on the platform theme); adding twice logs a warning.
+    if (!parser.helpText().contains(QLatin1String("--help")))
+        parser.addHelpOption();
+    parser.process(app);
+    about.processCommandLine(&parser);
+
+    KDBusService dbusService(KDBusService::Unique);
+
+    DeckManager::Hooks hooks = DeckManager::systemHooks();
+    if (parser.isSet(noDeviceOpt))
+        hooks = {[] { return QStringList(); }, [](const QString &) -> D200Transport * { return nullptr; }};
+    DeckService service(hooks,
+                        parser.isSet(configOpt) ? parser.value(configOpt) : DeckStore::defaultPath());
+    DeckDBus dbus(&service);
+    if (!dbus.exportObject(QDBusConnection::sessionBus()))
+        qWarning("could not export /Kulanzi on the session bus");
+
+    KStatusNotifierItem tray(QStringLiteral("kulanzi"));
+    tray.setCategory(KStatusNotifierItem::Hardware);
+    tray.setTitle(i18n("Kulanzi"));
+    tray.setIconByName(QStringLiteral("kulanzi"));
+    tray.setStandardActionsEnabled(false);
+    // Lambdas that touch the tray hang off this, which dies before the tray (see kspacemouse).
+    QObject trayScope;
+
+    auto *menu = new QMenu;
+    QAction *statusAction = menu->addAction(QString());
+    statusAction->setEnabled(false);
+    menu->addSeparator();
+    QMenu *brightnessMenu = menu->addMenu(QIcon::fromTheme(QStringLiteral("brightness-high")), i18n("Brightness"));
+    for (int percent : {100, 75, 50, 25}) {
+        QAction *a = brightnessMenu->addAction(i18nc("brightness preset", "%1%", percent));
+        QObject::connect(a, &QAction::triggered, &service, [&service, percent] { service.setBrightness(percent); });
+    }
+    QAction *resendAction = menu->addAction(QIcon::fromTheme(QStringLiteral("view-refresh")), i18n("Send the settings to the device again"));
+    QObject::connect(resendAction, &QAction::triggered, service.manager(), &DeckManager::applyNow);
+    menu->addSeparator();
+    QAction *quitAction = menu->addAction(QIcon::fromTheme(QStringLiteral("application-exit")), i18n("Quit"));
+    QObject::connect(quitAction, &QAction::triggered, &app, &QApplication::quit);
+    tray.setContextMenu(menu);
+
+    updateTray(&tray, statusAction, service);
+    QObject::connect(&service, &DeckService::stateChanged, &trayScope, [&](DeckManager::State s) {
+        updateTray(&tray, statusAction, service);
+        if (s == DeckManager::Connected)
+            notify(QStringLiteral("deviceconnected"), i18n("Ulanzi D200"), i18n("The device is connected."));
+        else
+            notify(QStringLiteral("devicedisconnected"), i18n("Ulanzi D200"), i18n("The device was removed."));
+    });
+    QObject::connect(&service, &DeckService::errorOccurred, &trayScope, [](const QString &message) {
+        qWarning("kulanzi: %s", qPrintable(message));
+        notify(QStringLiteral("error"), i18n("Ulanzi D200"), message);
+    });
+
+    // Leave the device tidy and the settings file closed when the session ends.
+    KSignalHandler::self()->watchSignal(SIGTERM);
+    KSignalHandler::self()->watchSignal(SIGINT);
+    QObject::connect(KSignalHandler::self(), &KSignalHandler::signalReceived, &app, [&](int) { app.quit(); });
+    QObject::connect(&app, &QApplication::aboutToQuit, &service, &DeckService::stop);
+
+    service.start();
+    updateTray(&tray, statusAction, service);
+    return app.exec();
+}

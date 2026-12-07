@@ -34,6 +34,7 @@ public:
 
 Q_SIGNALS:
     void settingsChanged();
+    void lastErrorChanged(); // set or cleared
     void errorOccurred(const QString &message);
     void stateChanged(DeckManager::State state);
     void buttonEvent(const D200::ButtonEvent &event);
@@ -43,6 +44,7 @@ private:
     void arm();
     void reload();
     void report(const QString &message);
+    void setLastError(const QString &message);
 
     DeckManager m_manager;
     QString m_path;
