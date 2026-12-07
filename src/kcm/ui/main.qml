@@ -11,13 +11,7 @@ KCM.SimpleKCM {
 
     readonly property var editor: kcm.editor
     readonly property var daemon: kcm.daemon
-    property int selectedKey: -1
-
-    // Another page has other keys: forget which one was selected.
-    Connections {
-        target: root.editor
-        function onSelectedPageChanged() { root.selectedKey = -1 }
-    }
+    property alias selectedKey: deckPage.selectedKey
 
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
@@ -80,43 +74,23 @@ KCM.SimpleKCM {
             color: Kirigami.Theme.positiveTextColor
         }
 
-        // The pages
-        Flow {
+        QQC2.TabBar {
+            id: tabs
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
-            Repeater {
-                model: root.editor.pages
-                delegate: QQC2.ToolButton {
-                    objectName: "pageChip"
-                    required property var model
-                    text: model.name !== "" ? model.name : model.pageId
-                    checkable: true
-                    checked: model.isSelected
-                    icon.name: root.daemon.currentPage === model.pageId ? "media-playback-start" : (model.isStart ? "bookmark-new" : "")
-                    onClicked: root.editor.selectPage(model.pageId)
-                    QQC2.ToolTip.visible: hovered
-                    QQC2.ToolTip.text: root.daemon.currentPage === model.pageId ? i18n("Showing on the deck now") : (model.isStart ? i18n("Shown first") : "")
-                }
+            QQC2.TabButton { objectName: "deckTab"; text: i18n("Deck") }
+            QQC2.TabButton { objectName: "settingsTab"; text: i18n("Settings") }
+        }
+        StackLayout {
+            Layout.fillWidth: true
+            currentIndex: tabs.currentIndex
+            DeckPage {
+                id: deckPage
+                editor: root.editor
+                daemon: root.daemon
             }
-        }
-
-        DeckGrid {
-            id: deck
-            Layout.fillWidth: true
-            model: root.editor.keys
-            selectedIndex: root.selectedKey
-            onCellClicked: index => root.selectedKey = index
-        }
-
-        QQC2.Label {
-            objectName: "keySummary"
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            readonly property var cell: root.selectedKey >= 0 ? deck.cellAt(root.selectedKey) : null
-            text: !cell ? i18n("Select a key to see what it does.")
-                  : (cell.isLarge ? i18n("Large cell") : i18n("Key %1", cell.cellIndex + 1))
-                    + (cell.label !== "" ? " · " + cell.label : "")
-                    + "\n" + (cell.summary !== "" ? cell.summary : i18n("Does nothing"))
+            SettingsPage {
+                editor: root.editor
+            }
         }
     }
 }

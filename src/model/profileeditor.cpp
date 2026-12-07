@@ -3,6 +3,7 @@
 
 #include "profileeditor.h"
 
+#include <QUrl>
 #include <QUuid>
 #include <algorithm>
 #include <linux/input-event-codes.h>
@@ -400,6 +401,51 @@ QString ProfileEditor::setKeyIcon(int index, const QString &path)
         k->iconPath = path;
     edited(index);
     return {};
+}
+
+QString ProfileEditor::setKeyIconFromFile(int index, const QUrl &source)
+{
+    if (index < 0 || index > DeckStore::MaxKeyIndex)
+        return QStringLiteral("There is no key %1").arg(index);
+    if (index == DeckStore::MaxKeyIndex)
+        return QStringLiteral("The large cell cannot show an icon yet");
+    if (!source.isLocalFile() && !source.scheme().isEmpty())
+        return QStringLiteral("Only files on this computer can be used");
+    QString err;
+    const QString path = m_icons.import(source.isLocalFile() ? source.toLocalFile() : source.toString(), &err);
+    if (path.isEmpty())
+        return err;
+    return setKeyIcon(index, path);
+}
+
+int ProfileEditor::pageReferences(const QString &id) const
+{
+    int n = 0;
+    for (const DeckPage &p : m_p.pages)
+        for (const DeckKeySpec &k : p.keys)
+            if (k.nav && !k.nav->page.isEmpty() && k.nav->page == id)
+                ++n;
+    return n;
+}
+
+QString ProfileEditor::pageName(const QString &id) const
+{
+    const DeckPage *p = m_p.page(id);
+    return p ? p->name : QString();
+}
+
+int ProfileEditor::pageKeyCount(const QString &id) const
+{
+    const DeckPage *p = m_p.page(id);
+    return p ? int(p->keys.size()) : 0;
+}
+
+int ProfileEditor::selectedPageRow() const
+{
+    for (int i = 0; i < m_p.pages.size(); ++i)
+        if (m_p.pages[i].id == m_selected)
+            return i;
+    return -1;
 }
 
 void ProfileEditor::clearKey(int index)

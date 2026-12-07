@@ -12,15 +12,16 @@ kspacemouse (tests first, mutation checks, KCM verified with offscreen screensho
   against the bundled plugins. Do not commit Ulanzi binaries, images or firmware.
 
 ## Status (2026-12-07)
-Phases 0 to 3 are done and verified on a real D200: the core layer, the settings store, the device manager, the
-settings service, the D-Bus interface and a running tray daemon (commits 5ab6d50 .. df49eca, 10 test targets,
-all mutation-checked). See docs/protocol.md for what is verified on hardware versus reported by third parties.
-Phase 5 (host-side actions) is done and verified live (2026-12-07, commit 432fbb8): Run actions on key 0 and the
-large cell fired from real presses, and the uinput device was created. The F24 key tap was not observed by any
-application (no visible effect), so key delivery is covered by tests only. Environment notes: `notify-send` is not
-installed here (a Run action of it reports through D-Bus `ActionsError`); KNotification events stay silent until
-`kulanzi.notifyrc` is installed, so build-tree runs use `kdialog --passivepopup` for visible feedback.
-Next: phase 4 (page model: several pages, folders, navigation), started 2026-12-07.
+The core, the daemon, key actions, pages (model, navigation, D-Bus) and the control panel's editing UI are built and
+tested; all verified on a real D200 except the control panel, which has only been run offscreen so far. 19 test targets,
+mutation-checked (survivors judged equivalent or defensive and noted in CLAUDE.md). Commits 5ab6d50 .. f251529, then the
+K3 editing work (uncommitted at the time of writing). See docs/protocol.md for what is verified on hardware versus
+reported by third parties.
+Environment notes: `notify-send` is not installed here (a Run action of it reports through D-Bus `ActionsError`);
+KNotification events stay silent until `kulanzi.notifyrc` is installed, so build-tree runs use `kdialog --passivepopup`
+for visible feedback. The F24 key tap was not observed by any application (key delivery is covered by tests only).
+Next: K4, run the panel live (`QT_PLUGIN_PATH=$PWD/build/bin kcmshell6 kcm_kulanzi`) and add "Configure..." to the tray;
+then `.ulanziProfile` import, per-app profiles, the plugin host.
 
 ## Phases
 0. **Repo + findings** (done): `docs/protocol.md`, `tools/extract_installer.py`, udev rule.
@@ -35,8 +36,11 @@ Next: phase 4 (page model: several pages, folders, navigation), started 2026-12-
    the KWin tracker ported from kspacemouse (open), re-upload of the current page after a replug (done).
    Done: DeckStore/DeckManager/DeckService, D-Bus org.kde.kulanzi.Daemon, tray + notifications, install files.
    Open: enable/test the systemd user unit with systemctl, translation catalogs, tray tooltip details.
-4. **Content** `src/deck`: layout model (5x3 + large cell), `.ulanziDeckProfile` import/export, icon pipeline
-   (196x196 PNG), pages and folders.
+4. **Content / pages** (mostly done; verified live): deck.json v2 (`src/store`: DeckProfile, pages with generated ids, navigation
+   actions next/prev/back/goto/folder, optional wrap, v1 files still load), Navigator (runtime page + folder stack), service /
+   action / D-Bus wiring (Profile, CurrentPage, SetProfile, GoToPage, Navigate), blank keys on every upload (uploads merge on the
+   device), icon pipeline (`IconStore`: any picture -> 196x196 PNG). Open: `.ulanziProfile` import/export (format documented
+   below), a page-switch transition (several uploads per switch, slow: not planned).
 5. **Actions** (done: keys, click, scroll, run, macro; open: hotkeys beyond keys, long/double-press, sound, system actions): uinput `InputSender` (port from kspacemouse), hotkeys, run command, multi-action, pages,
    long/double-press, sound, system actions. Host-side only: the device's factory keys type macOS-style chords.
 6. **Plugin host** `src/plugin`: WebSocket server on 127.0.0.1:3906 (QtWebSockets), plugin launcher (system node/python,
@@ -46,8 +50,11 @@ Next: phase 4 (page model: several pages, folders, navigation), started 2026-12-
    (the same code real plugins use) in tests; (c) diff our host's message shapes against `UlanziDeckSimulator` (it is
    "reference only", so differences are questions for a live Windows host, not bugs by definition); (d) check every manifest
    in the installer (`System/Plugins`, `Plugins/Uclock`) loads in our manifest loader. No schema or test suite ships with the SDK.
-7. **KCM**: live 5x3 grid editor, drag-and-drop actions, icon picker, brightness/label style, profiles, plugin
-   manager, device info. Visual checks via offscreen screenshots like kspacemouse's tst_kcmqml.
+7. **KCM** `src/kcm` + `src/model` (in progress): K1 model layer (ProfileEditor, DaemonLink, IconStore) done; K2 plugin, banners,
+   page selector, deck grid done; K3 editing done (key editor: label, picture, action kinds with validation; pages: add, rename,
+   start, move, delete with confirmation; settings: brightness, wrap, label font/size/weight/colour/titles; Apply sends the
+   profile to the daemon); K4 live run + tray "Configure..." entry open. Later: drag-and-drop, profiles per application,
+   plugin manager, device info. Visual checks via offscreen screenshots (tst_kcmqml, KULANZI_SCREENSHOT_DIR).
 8. **Packaging**: udev rule, systemd user unit, OBS (openSUSE), REUSE compliance.
 9. **Later**: OBS plugin, small-window rendering (stats), firmware info (read-only, never flashing), other models.
 

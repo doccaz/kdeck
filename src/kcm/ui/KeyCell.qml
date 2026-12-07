@@ -16,6 +16,10 @@ Rectangle {
     property string iconPath: ""
     property string kind: "none"
     property string summary: ""
+    property string actionText: ""
+    property bool hold: false
+    property int amount: 1
+    property string target: ""
     property bool hasContent: false
     property bool selected: false
     signal clicked()

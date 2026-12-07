@@ -4,6 +4,7 @@
 #pragma once
 
 #include "deckstore.h"
+#include "iconstore.h"
 
 #include <QAbstractListModel>
 #include <QObject>
@@ -100,10 +101,18 @@ public:
     Q_INVOKABLE int removePage(const QString &id);
     Q_INVOKABLE void movePage(int from, int to);
     Q_INVOKABLE bool setStartPage(const QString &id);
+    // How many keys (on any page) jump to or open this page: what removing it would break.
+    Q_INVOKABLE int pageReferences(const QString &id) const;
+    Q_INVOKABLE int selectedPageRow() const;
+    Q_INVOKABLE QString pageName(const QString &id) const;
+    Q_INVOKABLE int pageKeyCount(const QString &id) const; // keys that show or do something
 
     // The setters for keys return an explanation when they refuse, and an empty string when they worked.
     Q_INVOKABLE QString setKeyText(int index, const QString &text);
     Q_INVOKABLE QString setKeyIcon(int index, const QString &path);
+    // Imports a picture the user chose (any format Qt reads) as a 196x196 PNG in the icon store and uses it.
+    Q_INVOKABLE QString setKeyIconFromFile(int index, const QUrl &source);
+    void setIconStore(const IconStore &store) { m_icons = store; }
     // kind: none, keys, click, scroll, run, macro, next, prev, back, goto, folder.
     //   text: the combination (keys), left/middle/right (click), up/down/left/right (scroll), the command (run),
     //   the steps (macro) or the page id (goto, folder). hold: keep it down while the key is held. amount: scroll notches.
@@ -145,6 +154,7 @@ private:
     QString m_selected;
     bool m_external = false;
     bool m_wasDirty = false;
+    IconStore m_icons;
     PagesModel m_pages;
     KeysModel m_keys;
 };

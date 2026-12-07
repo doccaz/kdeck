@@ -38,6 +38,10 @@ Item {
             iconPath: model.iconPath
             kind: model.kind
             summary: model.summary
+            actionText: model.actionText
+            hold: model.hold
+            amount: model.amount
+            target: model.target
             hasContent: model.hasContent
             selected: grid.selectedIndex === model.keyIndex
             x: isLarge ? 3 * (grid.cellSize + grid.gap) : (model.keyIndex % 5) * (grid.cellSize + grid.gap)

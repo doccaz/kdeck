@@ -136,6 +136,51 @@ class TstKcmQml : public QObject
         std::sort(out.begin(), out.end(), [](QQuickItem *a, QQuickItem *b) { return a->property("cellIndex").toInt() < b->property("cellIndex").toInt(); });
         return out;
     }
+    // --- driving the controls like a user -------------------------------------------------------
+    QQuickItem *item(const char *name)
+    {
+        auto *i = qobject_cast<QQuickItem *>(find(name));
+        if (!i)
+            qWarning("no item named %s", name);
+        return i;
+    }
+    void click(QQuickItem *i)
+    {
+        QVERIFY(i);
+        QVERIFY2(i->isVisible() && i->isEnabled(), qPrintable(i->objectName()));
+        QTest::mouseClick(m_view, Qt::LeftButton, {}, i->mapToScene(QPointF(i->width() / 2, i->height() / 2)).toPoint());
+    }
+    void edit(QQuickItem *field, const QString &text)
+    {
+        QVERIFY(field);
+        field->setProperty("text", text);
+        QMetaObject::invokeMethod(field, "editingFinished");
+    }
+    void pick(QQuickItem *combo, const QString &value)
+    {
+        QVERIFY(combo);
+        int idx = -2;
+        QVERIFY(QMetaObject::invokeMethod(combo, "indexOfValue", Q_RETURN_ARG(int, idx), Q_ARG(QVariant, value)));
+        QVERIFY2(idx >= 0, qPrintable(value));
+        combo->setProperty("currentIndex", idx);
+        QMetaObject::invokeMethod(combo, "activated", Q_ARG(int, idx));
+    }
+    void selectKey(int index)
+    {
+        click(cells()[index]);
+        QCOMPARE(m_view->rootObject()->property("selectedKey").toInt(), index);
+    }
+    const DeckKeySpec *keyOn(const QString &page, int index)
+    {
+        const DeckPage *pg = m_editor->profile().page(page);
+        if (!pg)
+            return nullptr;
+        for (const DeckKeySpec &k : pg->keys)
+            if (k.index == index)
+                return &k;
+        return nullptr;
+    }
+
     void shot(const QString &name)
     {
         const QString dir = qEnvironmentVariable("KULANZI_SCREENSHOT_DIR");
@@ -332,6 +377,451 @@ private Q_SLOTS:
         for (auto *i : c)
             QVERIFY2(i->mapToScene(QPointF(i->width(), 0)).x() <= 640.5, "a cell sticks out of a 640 px window");
     }
+
+    // --- the key editor ------------------------------------------------------------------------------
+    void theKeyEditorAppearsWhenAKeyIsSelected()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        auto *ed = item("keyEditor");
+        QVERIFY(ed);
+        QVERIFY(!ed->isVisible());
+        selectKey(3);
+        QVERIFY(ed->isVisible());
+        QCOMPARE(item("keyEditorTitle")->property("text").toString().contains("4"), true);
+        m_editor->selectPage("b");
+        QTRY_VERIFY(!ed->isVisible()); // a page change forgets the selection
+    }
+    void theLabelIsEditedInPlace()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        QCOMPARE(item("labelField")->property("text").toString(), QString());
+        edit(item("labelField"), "Hello");
+        QCOMPARE(keyOn("a", 3)->text, QString("Hello"));
+        QCOMPARE(cells()[3]->property("label").toString(), QString("Hello"));
+        selectKey(0);
+        QCOMPARE(item("labelField")->property("text").toString(), QString("Undo")); // the field follows the selection
+        edit(item("labelField"), "");
+        QVERIFY(keyOn("a", 0)->action.has_value()); // clearing the label keeps the action
+        QVERIFY(keyOn("a", 0)->text.isEmpty());
+    }
+    void theLargeCellHasNoLabelOrPictureControls()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(13);
+        QVERIFY(!item("labelField")->isEnabled());
+        QVERIFY(!item("iconButton")->isEnabled());
+        QVERIFY(item("largeCellNote")->isVisible());
+        selectKey(3);
+        QVERIFY(item("labelField")->isEnabled());
+        QVERIFY(item("iconButton")->isEnabled());
+        QVERIFY(!item("largeCellNote")->isVisible());
+    }
+    void aKeyComboIsTypedAndValidated()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        pick(item("kindBox"), "keys");
+        QVERIFY(!keyOn("a", 3)); // nothing yet: there is no combination to apply
+        QVERIFY(item("keysField")->isVisible());
+        edit(item("keysField"), "ctrl+shift+z");
+        QVERIFY(keyOn("a", 3) && keyOn("a", 3)->action);
+        QCOMPARE(keyOn("a", 3)->action->keyText(), QString("ctrl+shift+z"));
+        QVERIFY(item("actionError")->property("text").toString().isEmpty());
+        edit(item("keysField"), "ctrl+nonsense");
+        QVERIFY(!item("actionError")->property("text").toString().isEmpty());
+        QVERIFY(item("actionError")->isVisible());
+        QCOMPARE(keyOn("a", 3)->action->keyText(), QString("ctrl+shift+z")); // the bad text changed nothing
+        edit(item("keysField"), "space");
+        QVERIFY(item("actionError")->property("text").toString().isEmpty());
+    }
+    void aBlankKeyComboIsExplainedNotIgnored()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        pick(item("kindBox"), "keys");
+        QVERIFY(item("actionError")->property("text").toString().isEmpty()); // nothing was asked of the user yet
+        edit(item("keysField"), "");
+        QVERIFY(!item("actionError")->property("text").toString().isEmpty());
+        QVERIFY(!keyOn("a", 3));
+    }
+    void anErrorIsForgottenWhenAnotherKeyIsSelected()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        pick(item("kindBox"), "keys");
+        edit(item("keysField"), "ctrl+nonsense");
+        QVERIFY(!item("actionError")->property("text").toString().isEmpty());
+        selectKey(4);
+        QVERIFY(item("actionError")->property("text").toString().isEmpty());
+    }
+    void theHoldBoxShowsAndIsSetFromTheKey()
+    {
+        m_editor->selectPage("a");
+        QVERIFY(m_editor->setKeyAction(6, "keys", "f9", true, 1).isEmpty());
+        QVERIFY(m_editor->setKeyAction(8, "keys", "f8", false, 1).isEmpty());
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(6);
+        QVERIFY(item("holdBox")->property("checked").toBool());
+        selectKey(8);
+        QVERIFY(!item("holdBox")->property("checked").toBool());
+        selectKey(3);
+        pick(item("kindBox"), "click");
+        QVERIFY(item("holdBox")->isVisible());
+        pick(item("kindBox"), "scroll");
+        QVERIFY(item("holdBox")->isVisible());
+        pick(item("kindBox"), "run");
+        QVERIFY(!item("holdBox")->isVisible());
+    }
+    void thePageChoiceShowsForGotoAndFolder()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        QVERIFY(!item("pageBox")->isVisible());
+        pick(item("kindBox"), "folder");
+        QVERIFY(item("pageBox")->isVisible());
+        pick(item("kindBox"), "goto");
+        QVERIFY(item("pageBox")->isVisible());
+        pick(item("kindBox"), "next");
+        QVERIFY(!item("pageBox")->isVisible());
+    }
+    void holdIsAChoiceForKeysClicksAndScrolls()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        pick(item("kindBox"), "keys");
+        edit(item("keysField"), "f9");
+        QVERIFY(item("holdBox")->isVisible());
+        QVERIFY(!keyOn("a", 3)->action->hold);
+        click(item("holdBox"));
+        QVERIFY(keyOn("a", 3)->action->hold);
+        pick(item("kindBox"), "next");
+        QVERIFY(!item("holdBox")->isVisible());
+    }
+    void clickAndScrollHaveTheirOwnFields()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        pick(item("kindBox"), "click");
+        QVERIFY(keyOn("a", 3) && keyOn("a", 3)->action && keyOn("a", 3)->action->type == Action::Click); // applied with a default
+        QVERIFY(item("buttonBox")->isVisible());
+        pick(item("buttonBox"), "right");
+        QCOMPARE(keyOn("a", 3)->action->mouseButton, 273);
+        pick(item("kindBox"), "scroll");
+        QVERIFY(item("directionBox")->isVisible());
+        QVERIFY(item("notchesBox")->isVisible());
+        pick(item("directionBox"), "down");
+        QCOMPARE(keyOn("a", 3)->action->scrollDirection, int(Action::ScrollDown));
+        item("notchesBox")->setProperty("value", 4);
+        QMetaObject::invokeMethod(item("notchesBox"), "valueModified");
+        QCOMPARE(keyOn("a", 3)->action->notches, 4);
+    }
+    void aCommandAndAMacroAreTyped()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        pick(item("kindBox"), "run");
+        edit(item("runField"), "firefox --new-window \"a b\"");
+        QCOMPARE(keyOn("a", 3)->action->program, QString("firefox"));
+        edit(item("runField"), "   ");
+        QVERIFY(!item("actionError")->property("text").toString().isEmpty());
+        QCOMPARE(keyOn("a", 3)->action->program, QString("firefox"));
+        pick(item("kindBox"), "macro");
+        edit(item("macroField"), "ctrl+a; wait 100; click left");
+        QCOMPARE(keyOn("a", 3)->action->steps.size(), 3);
+    }
+    void pageActionsChooseATargetPage()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        pick(item("kindBox"), "next");
+        QVERIFY(keyOn("a", 3)->nav && !keyOn("a", 3)->action);
+        QCOMPARE(keyOn("a", 3)->nav->op, NavAction::Next);
+        pick(item("kindBox"), "goto");
+        QVERIFY(item("pageBox")->isVisible());
+        QVERIFY(keyOn("a", 3)->nav);
+        QCOMPARE(keyOn("a", 3)->nav->op, NavAction::Goto);
+        pick(item("pageBox"), "c");
+        QCOMPARE(keyOn("a", 3)->nav->page, QString("c"));
+        pick(item("kindBox"), "folder");
+        QCOMPARE(keyOn("a", 3)->nav->op, NavAction::Folder);
+        QCOMPARE(keyOn("a", 3)->nav->page, QString("c")); // keeps the chosen page
+        pick(item("kindBox"), "none");
+        QVERIFY(!keyOn("a", 3));
+    }
+    void theEditorShowsWhatTheKeyAlreadyDoes()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(0); // Undo = ctrl+z
+        QCOMPARE(item("kindBox")->property("currentValue").toString(), QString("keys"));
+        QCOMPARE(item("keysField")->property("text").toString(), QString("ctrl+z"));
+        selectKey(1); // Terminal = run konsole
+        QCOMPARE(item("kindBox")->property("currentValue").toString(), QString("run"));
+        QCOMPARE(item("runField")->property("text").toString(), QString("konsole"));
+        selectKey(2); // Docs = folder -> page c
+        QCOMPARE(item("kindBox")->property("currentValue").toString(), QString("folder"));
+        QCOMPARE(item("pageBox")->property("currentValue").toString(), QString("c"));
+        selectKey(5); // nothing
+        QCOMPARE(item("kindBox")->property("currentValue").toString(), QString("none"));
+        shot("key_editor");
+    }
+    void theLargeCellTakesAnActionAndNavigation()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(13);
+        QCOMPARE(item("kindBox")->property("currentValue").toString(), QString("keys")); // F5 in the demo
+        pick(item("kindBox"), "next");
+        QVERIFY(keyOn("a", 13)->nav);
+        shot("large_cell_selected");
+    }
+    void clearingAKeyRemovesItsLabelPictureAndAction()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(1);
+        click(item("clearKeyButton"));
+        QVERIFY(!keyOn("a", 1)); // the selected key, not just the first one
+        QVERIFY(keyOn("a", 0));
+        QCOMPARE(cells()[1]->property("label").toString(), QString());
+    }
+    void aPickedPictureGoesThroughTheIconStore()
+    {
+        QTemporaryDir src, store;
+        QImage img(120, 60, QImage::Format_RGB32);
+        img.fill(Qt::magenta);
+        QVERIFY(img.save(src.filePath("p.png")));
+        m_editor->setIconStore(IconStore(store.path()));
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        QVERIFY(QMetaObject::invokeMethod(item("keyEditor"), "useIcon", Q_ARG(QVariant, QUrl::fromLocalFile(src.filePath("p.png")))));
+        QVERIFY(keyOn("a", 3));
+        QVERIFY(keyOn("a", 3)->iconPath.startsWith(store.path()));
+        QTRY_VERIFY(!cells()[3]->property("iconPath").toString().isEmpty());
+        QVERIFY(item("removeIconButton")->isEnabled());
+        selectKey(4);
+        QVERIFY(!item("removeIconButton")->isEnabled()); // nothing to remove on a key without a picture
+        selectKey(3);
+        click(item("removeIconButton"));
+        QVERIFY(!keyOn("a", 3));
+        QVERIFY(QMetaObject::invokeMethod(item("keyEditor"), "useIcon", Q_ARG(QVariant, QUrl::fromLocalFile(src.filePath("missing.png")))));
+        QVERIFY(!item("iconError")->property("text").toString().isEmpty());
+        QVERIFY(!keyOn("a", 3));
+    }
+
+    // --- pages ------------------------------------------------------------------------------------
+    void aPageCanBeAddedAndRenamed()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        QCOMPARE(all("pageChip").size(), 3);
+        click(item("addPageButton"));
+        QCOMPARE(all("pageChip").size(), 4);
+        QCOMPARE(m_editor->profile().pages.size(), 4);
+        const QString id = m_editor->selectedPage();
+        QCOMPARE(item("pageNameField")->property("text").toString(), m_editor->profile().page(id)->name);
+        edit(item("pageNameField"), "Games");
+        QCOMPARE(m_editor->profile().page(id)->name, QString("Games"));
+        QTRY_VERIFY(std::any_of(all("pageChip").cbegin(), all("pageChip").cend(), [](QQuickItem *i) { return i->property("text").toString() == "Games"; }));
+    }
+    void aNewPageIsNamedByNumberUntilRenamed()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("addPageButton"));
+        QCOMPARE(item("pageNameField")->property("text").toString(), QString("Page 4"));
+    }
+    void deletingAskedForEitherReason()
+    {
+        // b has keys but nothing points at it; a spare page is empty but a key points at it
+        m_editor->selectPage("b");
+        m_view = makeView();
+        QVERIFY(m_view);
+        QCOMPARE(m_editor->pageReferences("b"), 0);
+        click(item("deletePageButton"));
+        auto *dialog = m_view->rootObject()->findChild<QObject *>(QStringLiteral("deleteDialog"));
+        QVERIFY(dialog->property("visible").toBool());
+        QCOMPARE(m_editor->profile().pages.size(), 3);
+        QMetaObject::invokeMethod(dialog, "reject");
+        QCOMPARE(m_editor->profile().pages.size(), 3); // cancelling keeps it
+        QTRY_VERIFY(!dialog->property("visible").toBool()); // wait for it to close, or the next check proves nothing
+        const QString spare = m_editor->addPage("Spare");
+        m_editor->selectPage("a");
+        QVERIFY(m_editor->setKeyAction(9, "goto", spare, false, 1).isEmpty());
+        m_editor->selectPage(spare);
+        QCOMPARE(m_editor->pageKeyCount(spare), 0);
+        QCOMPARE(m_editor->pageReferences(spare), 1);
+        click(item("deletePageButton"));
+        QVERIFY(dialog->property("visible").toBool());
+        QCOMPARE(m_editor->profile().pages.size(), 4);
+    }
+    void thePageNameFieldFollowsThePageSelection()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        QCOMPARE(item("pageNameField")->property("text").toString(), QString("Work"));
+        m_editor->selectPage("b");
+        QTRY_COMPARE(item("pageNameField")->property("text").toString(), QString("Media"));
+    }
+    void theStartPageCanBeChosen()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        QVERIFY(item("startBox")->property("checked").toBool());
+        QVERIFY(!item("startBox")->isEnabled()); // it is already the start page: pick another one to change it
+        m_editor->selectPage("b");
+        QTRY_VERIFY(!item("startBox")->property("checked").toBool());
+        QVERIFY(item("startBox")->isEnabled());
+        click(item("startBox"));
+        QCOMPARE(m_editor->profile().start, QString("b"));
+    }
+    void pagesCanBeMovedAlongTheRow()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        QVERIFY(!item("pageLeftButton")->isEnabled()); // first page
+        m_editor->selectPage("b");
+        QTRY_VERIFY(item("pageLeftButton")->isEnabled());
+        click(item("pageLeftButton"));
+        QCOMPARE(m_editor->profile().pages[0].id, QString("b"));
+        QTRY_VERIFY(!item("pageLeftButton")->isEnabled());
+        click(item("pageRightButton"));
+        QCOMPARE(m_editor->profile().pages[0].id, QString("a"));
+        m_editor->selectPage("c");
+        QTRY_VERIFY(!item("pageRightButton")->isEnabled()); // last page
+    }
+    void deletingAnEmptyUnreferencedPageIsImmediate()
+    {
+        m_editor->addPage("Spare");
+        m_view = makeView();
+        QVERIFY(m_view);
+        const int before = int(m_editor->profile().pages.size());
+        click(item("deletePageButton"));
+        QCOMPARE(int(m_editor->profile().pages.size()), before - 1);
+    }
+    void deletingAPageWithKeysOrLinksAsksFirst()
+    {
+        m_editor->selectPage("c"); // "Docs": has a Back key, and key 2 on page a opens it
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("deletePageButton"));
+        QCOMPARE(m_editor->profile().pages.size(), 3); // not yet
+        auto *dialog = m_view->rootObject()->findChild<QObject *>(QStringLiteral("deleteDialog")); // a popup, not an item
+        QVERIFY(dialog);
+        QVERIFY(dialog->property("visible").toBool());
+        QVERIFY(dialog->property("subtitle").toString().contains("1")); // the one key that opens it
+        QMetaObject::invokeMethod(dialog, "accept");
+        QCOMPARE(m_editor->profile().pages.size(), 2);
+        QVERIFY(!keyOn("a", 2) || !keyOn("a", 2)->nav); // the folder key lost its target
+    }
+    void theLastPageCannotBeDeleted()
+    {
+        m_editor->setBase(DeckStore::defaultProfile());
+        m_view = makeView();
+        QVERIFY(m_view);
+        QVERIFY(!item("deletePageButton")->isEnabled());
+    }
+
+    // --- settings ---------------------------------------------------------------------------------
+    void brightnessIsASliderThatEditsTheProfile()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        auto *slider = item("brightnessSlider");
+        QVERIFY(slider);
+        QCOMPARE(slider->property("value").toInt(), 86);
+        slider->setProperty("value", 30);
+        QMetaObject::invokeMethod(slider, "moved");
+        QCOMPARE(m_editor->brightness(), 30);
+        m_editor->setBrightness(70); // and it follows changes made elsewhere
+        QTRY_COMPARE(slider->property("value").toInt(), 70);
+    }
+    void theWrapBoxStartsAsTheProfileHasIt()
+    {
+        m_editor->setWrap(true);
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        QVERIFY(item("wrapBox")->property("checked").toBool());
+    }
+    void wrapAndTitlesAreCheckBoxes()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        QVERIFY(!m_editor->wrap());
+        click(item("wrapBox"));
+        QVERIFY(m_editor->wrap());
+        QVERIFY(m_editor->showTitle());
+        click(item("showTitleBox"));
+        QVERIFY(!m_editor->showTitle());
+    }
+    void fontSizeAndWeightAreSpinBoxes()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        auto *size = item("fontSizeBox");
+        QCOMPARE(size->property("value").toInt(), m_editor->fontSize());
+        size->setProperty("value", 14);
+        QMetaObject::invokeMethod(size, "valueModified");
+        QCOMPARE(m_editor->fontSize(), 14);
+        auto *weight = item("fontWeightBox");
+        weight->setProperty("value", 60);
+        QMetaObject::invokeMethod(weight, "valueModified");
+        QCOMPARE(m_editor->profile().labelStyle.weight, 60);
+    }
+    void theFontIsChosenFromTheInstalledFamilies()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        auto *box = item("fontBox");
+        QVERIFY(box);
+        QVERIFY(box->property("count").toInt() > 0);
+        const QString family = box->property("model").toStringList().first();
+        pick(box, family);
+        QCOMPARE(m_editor->fontName(), family);
+        shot("settings");
+    }
+    void aChosenColourBecomesTheLabelColour()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        QVERIFY(QMetaObject::invokeMethod(item("settingsPage"), "useColor", Q_ARG(QVariant, QColor(0x12, 0x34, 0x56))));
+        QCOMPARE(m_editor->fontColor(), 0x123456);
+        QVERIFY(QMetaObject::invokeMethod(item("settingsPage"), "useColor", Q_ARG(QVariant, QColor(255, 255, 255))));
+        QCOMPARE(m_editor->fontColor(), 0xFFFFFF);
+    }
+    void theTabsSwitchBetweenTheDeckAndTheSettings()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        QVERIFY(item("deckPage")->isVisible());
+        QVERIFY(!item("settingsPage")->isVisible());
+        click(item("settingsTab"));
+        QVERIFY(item("settingsPage")->isVisible());
+        QVERIFY(!item("deckPage")->isVisible());
+        click(item("deckTab"));
+        QVERIFY(item("deckPage")->isVisible());
+    }
+
     void emptyPagesAndTheLargeCellShowHints()
     {
         m_editor->selectPage("c");

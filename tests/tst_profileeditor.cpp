@@ -4,7 +4,11 @@
 #include "profileeditor.h"
 
 #include <QAbstractItemModel>
+#include <QDir>
+#include <QImage>
 #include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QUrl>
 #include <QtTest>
 #include <linux/input-event-codes.h>
 
@@ -495,6 +499,123 @@ private Q_SLOTS:
         e.setKeyAction(0, "keys", "ctrl+z", false, 1);
         e.clearKey(0);
         QVERIFY(keyOf(e.profile(), "a", 0) == nullptr);
+    }
+
+    // --- icons from files ------------------------------------------------------------------
+    void aPickedPictureBecomesTheKeysIconInTheStore()
+    {
+        QTemporaryDir src, store;
+        QImage img(300, 200, QImage::Format_RGB32);
+        img.fill(Qt::red);
+        QVERIFY(img.save(src.filePath("pic.jpg"), "JPG"));
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setIconStore(IconStore(store.filePath("icons")));
+        QVERIFY2(e.setKeyIconFromFile(2, QUrl::fromLocalFile(src.filePath("pic.jpg"))).isEmpty(), "import");
+        const QString path = keyOf(e.profile(), "a", 2)->iconPath;
+        QVERIFY(path.startsWith(store.filePath("icons")));
+        QVERIFY(path.endsWith(".png"));
+        QCOMPARE(QImage(path).size(), QSize(196, 196));
+        QCOMPARE(role(e.keys(), 2, "iconPath").toString(), path);
+        QVERIFY(e.dirty());
+    }
+    void anUnusablePictureLeavesTheKeyAloneAndSaysWhy()
+    {
+        QTemporaryDir src, store;
+        QFile f(src.filePath("junk.png"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("not an image");
+        f.close();
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setIconStore(IconStore(store.path()));
+        const QString err = e.setKeyIconFromFile(2, QUrl::fromLocalFile(src.filePath("junk.png")));
+        QVERIFY(!err.isEmpty());
+        QVERIFY(keyOf(e.profile(), "a", 2) == nullptr);
+        QVERIFY(!e.dirty());
+        QVERIFY(!e.setKeyIconFromFile(2, QUrl::fromLocalFile(src.filePath("missing.png"))).isEmpty());
+        QVERIFY(!e.setKeyIconFromFile(2, QUrl("https://example.com/x.png")).isEmpty()); // only local files
+    }
+    void theLargeCellAndBadIndexesNeverImportAnything()
+    {
+        QTemporaryDir src, store;
+        QImage img(10, 10, QImage::Format_RGB32);
+        img.fill(Qt::red);
+        QVERIFY(img.save(src.filePath("p.png")));
+        ProfileEditor e;
+        e.setIconStore(IconStore(store.path()));
+        QVERIFY(!e.setKeyIconFromFile(13, QUrl::fromLocalFile(src.filePath("p.png"))).isEmpty());
+        QVERIFY(!e.setKeyIconFromFile(14, QUrl::fromLocalFile(src.filePath("p.png"))).isEmpty());
+        QVERIFY(!e.setKeyIconFromFile(-1, QUrl::fromLocalFile(src.filePath("p.png"))).isEmpty());
+        QVERIFY(QDir(store.path()).entryList(QDir::Files).isEmpty()); // refused before touching the store
+    }
+    void aPlainPathAlsoWorksForScripts()
+    {
+        QTemporaryDir src, store;
+        QImage img(10, 10, QImage::Format_RGB32);
+        img.fill(Qt::blue);
+        QVERIFY(img.save(src.filePath("p.png")));
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setIconStore(IconStore(store.path()));
+        QVERIFY(e.setKeyIconFromFile(1, QUrl(src.filePath("p.png"))).isEmpty());
+        QVERIFY(keyOf(e.profile(), "a", 1)->iconPath.startsWith(store.path()));
+    }
+
+    // --- pages: helpers for the page controls ----------------------------------------------------
+    void pageReferencesCountsTheKeysThatPointAtAPage()
+    {
+        DeckProfile p = baseProfile();
+        NavAction go;
+        go.op = NavAction::Goto;
+        go.page = "c";
+        NavAction folder = go;
+        folder.op = NavAction::Folder;
+        NavAction next;
+        next.op = NavAction::Next;
+        DeckKeySpec k1, k2, k3;
+        k1.index = 1;
+        k1.nav = go;
+        k2.index = 2;
+        k2.nav = folder;
+        k3.index = 3;
+        k3.nav = next;
+        p.pages[0].keys += {k1, k2, k3};
+        p.pages[1].keys += k1; // another page's key also points at c
+        ProfileEditor e;
+        e.setBase(p);
+        QCOMPARE(e.pageReferences("c"), 3);
+        QCOMPARE(e.pageReferences("b"), 0); // "next" has no target
+        QCOMPARE(e.pageReferences("zzz"), 0);
+        QCOMPARE(e.pageReferences(""), 0); // keys without a target do not point at "no page"
+    }
+    void pageNameLooksAPageUp()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QCOMPARE(e.pageName("b"), QString("B page"));
+        QCOMPARE(e.pageName("zzz"), QString());
+    }
+    void pageKeyCountCountsWhatIsOnAPage()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QCOMPARE(e.pageKeyCount("a"), 1);
+        e.selectPage("a");
+        e.setKeyText(5, "x");
+        QCOMPARE(e.pageKeyCount("a"), 2);
+        QCOMPARE(e.pageKeyCount("b"), 1);
+        QCOMPARE(e.pageKeyCount("zzz"), 0);
+    }
+    void theSelectedPagesRowIsKnown()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QCOMPARE(e.selectedPageRow(), 0);
+        e.selectPage("c");
+        QCOMPARE(e.selectedPageRow(), 2);
+        e.movePage(2, 0);
+        QCOMPARE(e.selectedPageRow(), 0);
     }
 
     // --- key actions -----------------------------------------------------------------------
