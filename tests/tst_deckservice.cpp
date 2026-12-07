@@ -1,0 +1,418 @@
+// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
+
+#include "deckservice.h"
+#include "deckworld.h"
+
+#include <QFile>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QtTest>
+
+namespace {
+
+QByteArray readFile(const QString &p)
+{
+    QFile f(p);
+    return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+}
+void writeRaw(const QString &p, const QByteArray &d)
+{
+    QFile f(p);
+    QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    f.write(d);
+}
+// What the written brightness packets say, in order.
+QStringList brightnesses(const QList<QByteArray> &written)
+{
+    QStringList b;
+    for (const auto &r : written)
+        if (cmdOf(r) == D200::SetBrightness)
+            b << QString::fromLatin1(r.mid(8, 3).split('\0').first());
+    return b;
+}
+
+} // namespace
+
+class TstDeckService : public QObject
+{
+    Q_OBJECT
+private Q_SLOTS:
+    void initTestCase()
+    {
+        qRegisterMetaType<DeckManager::State>();
+        qRegisterMetaType<D200::ButtonEvent>();
+    }
+
+    // --- start -------------------------------------------------------------------
+    void withoutAFileTheDefaultsGoToTheDevice()
+    {
+        QTemporaryDir d;
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        QCOMPARE(s.settings().brightness, 86);
+        QCOMPARE(brightnesses(w.last()->written), QStringList{"86"});
+        QVERIFY(!QFile::exists(d.filePath("deck.json"))); // nothing is written until something changes
+        QVERIFY(s.lastError().isEmpty());
+    }
+    void startCreatesTheDirectory()
+    {
+        QTemporaryDir d;
+        World w;
+        DeckService s(w.hooks(), d.filePath("a/b/deck.json"));
+        s.start();
+        QVERIFY(QDir(d.filePath("a/b")).exists());
+    }
+    void theFileIsLoadedAndSentToTheDevice()
+    {
+        QTemporaryDir d;
+        DeckSettings f;
+        f.brightness = 40;
+        f.page = {{0, "Mute", {}}};
+        QVERIFY(DeckStore::save(d.filePath("deck.json"), f));
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        QVERIFY(s.settings() == f);
+        QCOMPARE(brightnesses(w.last()->written), QStringList{"40"});
+        QVERIFY(commands(w.last()->written).contains(D200::SetButtons));
+    }
+    void aBrokenFileStartsWithDefaultsAndIsLeftAlone()
+    {
+        QTemporaryDir d;
+        writeRaw(d.filePath("deck.json"), "{broken");
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        QSignalSpy err(&s, &DeckService::errorOccurred);
+        s.start();
+        QCOMPARE(err.count(), 1);
+        QVERIFY(err[0][0].toString().contains("deck.json"));
+        QVERIFY(!s.lastError().isEmpty());
+        QCOMPARE(s.settings().brightness, 86);
+        QCOMPARE(s.manager()->state(), DeckManager::Connected); // the daemon still works
+        QCOMPARE(readFile(d.filePath("deck.json")), QByteArray("{broken"));
+    }
+    void overwritingABrokenFileKeepsACopy()
+    {
+        QTemporaryDir d;
+        writeRaw(d.filePath("deck.json"), "{broken");
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        DeckSettings n;
+        n.brightness = 20;
+        QVERIFY(s.updateSettings(n));
+        QCOMPARE(readFile(d.filePath("deck.json.broken")), QByteArray("{broken"));
+        QVERIFY(DeckStore::load(d.filePath("deck.json")).ok());
+        QVERIFY(s.lastError().isEmpty());
+        // a later save does not touch the copy again
+        writeRaw(d.filePath("deck.json.broken"), "kept");
+        n.brightness = 21;
+        QVERIFY(s.updateSettings(n));
+        QCOMPARE(readFile(d.filePath("deck.json.broken")), QByteArray("kept"));
+    }
+    void aStaleBrokenCopyIsReplaced()
+    {
+        QTemporaryDir d;
+        writeRaw(d.filePath("deck.json.broken"), "stale");
+        writeRaw(d.filePath("deck.json"), "{new-breakage");
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        DeckSettings n;
+        n.brightness = 5;
+        QVERIFY(s.updateSettings(n));
+        QCOMPARE(readFile(d.filePath("deck.json.broken")), QByteArray("{new-breakage"));
+    }
+    void startingTwiceIsHarmless()
+    {
+        QTemporaryDir d;
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        s.start();
+        QCOMPARE(w.opens, 1);
+    }
+
+    // --- updates ---------------------------------------------------------------------
+    void anUpdateIsSavedSentAndAnnounced()
+    {
+        QTemporaryDir d;
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        QSignalSpy changed(&s, &DeckService::settingsChanged);
+        DeckSettings n;
+        n.brightness = 20;
+        n.page = {{1, "Cam", {}}};
+        QString err;
+        QVERIFY2(s.updateSettings(n, &err), qPrintable(err));
+        QCOMPARE(changed.count(), 1);
+        QVERIFY(s.settings() == n);
+        QVERIFY(DeckStore::load(d.filePath("deck.json")).settings == n);
+        QCOMPARE(brightnesses(w.last()->written), (QStringList{"86", "20"}));
+    }
+    void anIdenticalUpdateDoesNothing()
+    {
+        QTemporaryDir d;
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        QSignalSpy changed(&s, &DeckService::settingsChanged);
+        QVERIFY(s.updateSettings(s.settings()));
+        QCOMPARE(changed.count(), 0);
+        QVERIFY(!QFile::exists(d.filePath("deck.json")));
+    }
+    void anInvalidUpdateIsRefusedWholesale()
+    {
+        QTemporaryDir d;
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        QSignalSpy changed(&s, &DeckService::settingsChanged);
+        const int writes = int(w.last()->written.size());
+        DeckSettings bad;
+        bad.brightness = 101;
+        QString err;
+        QVERIFY(!s.updateSettings(bad, &err));
+        QVERIFY(!err.isEmpty());
+        bad.brightness = 50;
+        bad.page = {{1, "a", {}}, {1, "b", {}}}; // duplicate key
+        QVERIFY(!s.updateSettings(bad));
+        bad.page = {{13, "a", {}}};
+        QVERIFY(!s.updateSettings(bad));
+        QCOMPARE(changed.count(), 0);
+        QCOMPARE(s.settings().brightness, 86);
+        QCOMPARE(int(w.last()->written.size()), writes);
+        QVERIFY(!QFile::exists(d.filePath("deck.json")));
+    }
+    void setBrightnessValidatesAndPersists()
+    {
+        QTemporaryDir d;
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        QVERIFY(!s.setBrightness(-1));
+        QVERIFY(!s.setBrightness(101));
+        QVERIFY(s.setBrightness(35));
+        QCOMPARE(DeckStore::load(d.filePath("deck.json")).settings.brightness, 35);
+        QCOMPARE(brightnesses(w.last()->written), (QStringList{"86", "35"}));
+        QVERIFY(s.setBrightness(0));
+        QVERIFY(s.setBrightness(100));
+    }
+    void anUnwritableFileIsReportedAndNothingChanges()
+    {
+        World w;
+        DeckService s(w.hooks(), "/proc/nonexistent/deck.json");
+        s.start();
+        DeckSettings n;
+        n.brightness = 10;
+        QString err;
+        QVERIFY(!s.updateSettings(n, &err));
+        QVERIFY(!err.isEmpty());
+        QCOMPARE(s.settings().brightness, 86);
+    }
+
+    // --- following the file -----------------------------------------------------------
+    void anExternalEditIsAppliedToTheDevice()
+    {
+        QTemporaryDir d;
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.setReloadDelay(20);
+        s.start();
+        QSignalSpy changed(&s, &DeckService::settingsChanged);
+        DeckSettings e;
+        e.brightness = 33;
+        QVERIFY(DeckStore::save(d.filePath("deck.json"), e)); // as another process would
+        QTRY_COMPARE(s.settings().brightness, 33);
+        QCOMPARE(changed.count(), 1);
+        QCOMPARE(brightnesses(w.last()->written), (QStringList{"86", "33"}));
+    }
+    void ourOwnSavesDoNotEcho()
+    {
+        QTemporaryDir d;
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.setReloadDelay(20);
+        s.start();
+        QSignalSpy changed(&s, &DeckService::settingsChanged);
+        QVERIFY(s.setBrightness(25));
+        QTest::qWait(200);
+        QCOMPARE(changed.count(), 1);
+        QCOMPARE(brightnesses(w.last()->written), (QStringList{"86", "25"}));
+    }
+    void severalExternalEditsInARowAreAllSeen()
+    {
+        QTemporaryDir d;
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.setReloadDelay(20);
+        s.start();
+        for (int b : {10, 20, 30}) {
+            DeckSettings e;
+            e.brightness = b;
+            QVERIFY(DeckStore::save(d.filePath("deck.json"), e)); // atomic replace each time
+            QTRY_COMPARE(s.settings().brightness, b);
+        }
+        QCOMPARE(brightnesses(w.last()->written), (QStringList{"86", "10", "20", "30"}));
+    }
+    void aFileCreatedLaterIsPickedUp()
+    {
+        QTemporaryDir d;
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("sub/deck.json"));
+        s.setReloadDelay(20);
+        s.start();
+        DeckSettings e;
+        e.brightness = 44;
+        QVERIFY(DeckStore::save(d.filePath("sub/deck.json"), e));
+        QTRY_COMPARE(s.settings().brightness, 44);
+    }
+    void anInvalidExternalEditKeepsTheCurrentSettings()
+    {
+        QTemporaryDir d;
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.setReloadDelay(20);
+        s.start();
+        QVERIFY(s.setBrightness(50));
+        QSignalSpy err(&s, &DeckService::errorOccurred);
+        const int writes = int(w.last()->written.size());
+        writeRaw(d.filePath("deck.json"), R"({"version":1,"brightness":900})");
+        QTRY_COMPARE(err.count(), 1);
+        QCOMPARE(s.settings().brightness, 50);
+        QCOMPARE(int(w.last()->written.size()), writes);
+        QVERIFY(!s.lastError().isEmpty());
+        // fixing the file clears the error and applies it
+        DeckSettings e;
+        e.brightness = 60;
+        QVERIFY(DeckStore::save(d.filePath("deck.json"), e));
+        QTRY_COMPARE(s.settings().brightness, 60);
+        QVERIFY(s.lastError().isEmpty());
+    }
+    void theSameProblemIsReportedOnlyOnce()
+    {
+        QTemporaryDir d;
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.setReloadDelay(20);
+        s.start();
+        QSignalSpy err(&s, &DeckService::errorOccurred);
+        writeRaw(d.filePath("deck.json"), R"({"version":1,"brightness":900})");
+        QTRY_COMPARE(err.count(), 1);
+        writeRaw(d.filePath("deck.json"), R"({"version":1,"brightness":900})"); // touched again, same problem
+        QTest::qWait(250);
+        QCOMPARE(err.count(), 1);
+        writeRaw(d.filePath("deck.json"), "{not json at all"); // a different problem
+        QTRY_COMPARE(err.count(), 2);
+    }
+    void aFileBrokenWhileRunningIsAlsoBackedUpWhenOverwritten()
+    {
+        QTemporaryDir d;
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.setReloadDelay(20);
+        s.start();
+        QVERIFY(s.setBrightness(50));
+        QSignalSpy err(&s, &DeckService::errorOccurred);
+        writeRaw(d.filePath("deck.json"), "{broken while running");
+        QTRY_COMPARE(err.count(), 1);
+        QVERIFY(s.setBrightness(51));
+        QCOMPARE(readFile(d.filePath("deck.json.broken")), QByteArray("{broken while running"));
+    }
+    void aDeletedFileKeepsTheCurrentSettings()
+    {
+        QTemporaryDir d;
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.setReloadDelay(20);
+        s.start();
+        QVERIFY(s.setBrightness(42));
+        QSignalSpy err(&s, &DeckService::errorOccurred);
+        QVERIFY(QFile::remove(d.filePath("deck.json")));
+        QTest::qWait(200);
+        QCOMPARE(s.settings().brightness, 42);
+        QCOMPARE(err.count(), 0);
+    }
+    void stopDisconnectsTheDevice()
+    {
+        QTemporaryDir d;
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        QCOMPARE(s.manager()->state(), DeckManager::Connected);
+        s.stop();
+        QCOMPARE(s.manager()->state(), DeckManager::NoDevice);
+    }
+    void stoppingStopsFollowingTheFile()
+    {
+        QTemporaryDir d;
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.setReloadDelay(20);
+        s.start();
+        s.stop();
+        DeckSettings e;
+        e.brightness = 11;
+        QVERIFY(DeckStore::save(d.filePath("deck.json"), e));
+        QTest::qWait(200);
+        QCOMPARE(s.settings().brightness, 86);
+    }
+    void startAfterStopLoadsTheFileAgain()
+    {
+        QTemporaryDir d;
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.setReloadDelay(20);
+        s.start();
+        s.stop();
+        DeckSettings e;
+        e.brightness = 12;
+        QVERIFY(DeckStore::save(d.filePath("deck.json"), e));
+        s.start();
+        QCOMPARE(s.settings().brightness, 12);
+    }
+
+    // --- forwarding ---------------------------------------------------------------------
+    void managerSignalsAreForwarded()
+    {
+        QTemporaryDir d;
+        DeckSettings f;
+        f.page = {{0, "x", "/nonexistent/icon.png"}}; // makes the manager report an error on connect
+        QVERIFY(DeckStore::save(d.filePath("deck.json"), f));
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        QSignalSpy st(&s, &DeckService::stateChanged);
+        QSignalSpy err(&s, &DeckService::errorOccurred);
+        QSignalSpy keys(&s, &DeckService::buttonEvent);
+        QSignalSpy info(&s, &DeckService::deviceInfoReceived);
+        s.start();
+        w.paths = {"/dev/hidraw15"};
+        s.manager()->scanNow();
+        QCOMPARE(st.count(), 1);
+        QCOMPARE(err.count(), 1);
+        QVERIFY(err[0][0].toString().contains("icon.png"));
+        w.last()->inject(keyReport(2, true));
+        QCOMPARE(keys.count(), 1);
+        w.last()->inject(QByteArray(QByteArray::fromHex("7c7c0303f6030000") + "{}").leftJustified(1024, '\0', true));
+        QCOMPARE(info.count(), 1);
+    }
+};
+
+QTEST_MAIN(TstDeckService)
+#include "tst_deckservice.moc"

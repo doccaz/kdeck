@@ -22,6 +22,11 @@ struct DeckSettings {
     int brightness = 86; // the Windows app's default
     D200::LabelStyle labelStyle;
     QList<DeckKeySpec> page;
+    // Page order matters (it is the upload order), label style compares by what is sent to the device.
+    bool operator==(const DeckSettings &o) const
+    {
+        return brightness == o.brightness && labelStyle.toJson() == o.labelStyle.toJson() && page == o.page;
+    }
 };
 
 namespace DeckStore {
@@ -33,6 +38,9 @@ struct LoadResult {
 };
 
 QString defaultPath();
+// The same JSON as the file, for D-Bus and tests. `error` is empty on success.
+LoadResult parse(const QByteArray &json);
+QByteArray serialize(const DeckSettings &settings);
 LoadResult load(const QString &path);
 // Atomic (write to a temporary file, then rename).
 bool save(const QString &path, const DeckSettings &settings, QString *error = nullptr);

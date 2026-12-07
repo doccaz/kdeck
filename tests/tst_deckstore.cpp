@@ -158,6 +158,48 @@ private Q_SLOTS:
         QVERIFY(!DeckStore::load(d.path()).ok()); // a directory
     }
 
+    // --- bytes in, bytes out ---------------------------------------------------------------
+    void parseAndSerializeRoundTrip()
+    {
+        DeckSettings s;
+        s.brightness = 12;
+        s.labelStyle.size = 20;
+        s.page = {{4, "A", "/x.png"}, {2, "B", {}}};
+        const auto r = DeckStore::parse(DeckStore::serialize(s));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(r.settings == s);
+        QCOMPARE(r.settings.page[0].index, 4); // order kept
+    }
+    void parseReportsErrorsWithoutAFileName()
+    {
+        const auto r = DeckStore::parse("{nope");
+        QVERIFY(!r.ok());
+        QVERIFY(!DeckStore::parse(R"({"version":1,"brightness":500})").ok());
+    }
+    void fileAndBytesAgree()
+    {
+        QTemporaryDir d;
+        DeckSettings s;
+        s.brightness = 33;
+        QVERIFY(DeckStore::save(d.filePath("deck.json"), s));
+        QCOMPARE(readFile(d.filePath("deck.json")), DeckStore::serialize(s));
+    }
+    void settingsEqualityLooksAtEveryField()
+    {
+        DeckSettings a;
+        a.page = {{0, "x", "/i.png"}, {1, "y", {}}};
+        DeckSettings b = a;
+        QVERIFY(a == b);
+        b.brightness = 1;               QVERIFY(!(a == b)); b = a;
+        b.labelStyle.size = 11;         QVERIFY(!(a == b)); b = a;
+        b.labelStyle.fontName = "Q";    QVERIFY(!(a == b)); b = a;
+        b.page[0].text = "z";           QVERIFY(!(a == b)); b = a;
+        b.page[0].iconPath = "/j.png";  QVERIFY(!(a == b)); b = a;
+        b.page[0].index = 5;            QVERIFY(!(a == b)); b = a;
+        b.page.swapItemsAt(0, 1);       QVERIFY(!(a == b)); b = a;
+        b.page.removeLast();            QVERIFY(!(a == b));
+    }
+
     // --- default path ------------------------------------------------------------------
     void defaultPathIsUnderTheUsersConfig()
     {

@@ -62,19 +62,25 @@ QString DeckStore::defaultPath()
 
 DeckStore::LoadResult DeckStore::load(const QString &path)
 {
-    LoadResult r;
     if (!QFileInfo::exists(path))
-        return r;
+        return {};
     QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) {
-        r.error = QStringLiteral("%1: %2").arg(path, f.errorString());
-        return r;
-    }
+    if (!f.open(QIODevice::ReadOnly))
+        return {{}, QStringLiteral("%1: %2").arg(path, f.errorString())};
+    LoadResult r = parse(f.readAll());
+    if (!r.ok())
+        r.error = QStringLiteral("%1: %2").arg(path, r.error);
+    return r;
+}
+
+DeckStore::LoadResult DeckStore::parse(const QByteArray &json)
+{
+    LoadResult r;
     QJsonParseError pe;
-    const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &pe);
+    const QJsonDocument doc = QJsonDocument::fromJson(json, &pe);
     auto fail = [&](const QString &why) {
         r.settings = {};
-        r.error = QStringLiteral("%1: %2").arg(path, why);
+        r.error = why;
         return r;
     };
     if (pe.error != QJsonParseError::NoError)
@@ -130,16 +136,8 @@ DeckStore::LoadResult DeckStore::load(const QString &path)
     return r;
 }
 
-bool DeckStore::save(const QString &path, const DeckSettings &s, QString *error)
+QByteArray DeckStore::serialize(const DeckSettings &s)
 {
-    auto fail = [&](const QString &why) {
-        if (error)
-            *error = why;
-        return false;
-    };
-    if (!QDir().mkpath(QFileInfo(path).absolutePath()))
-        return fail(QStringLiteral("cannot create the directory for %1").arg(path));
-
     // The file uses lower camel case; LabelStyle::toJson() has the device's own key names.
     QJsonObject st;
     st.insert(QStringLiteral("align"), s.labelStyle.align);
@@ -165,10 +163,22 @@ bool DeckStore::save(const QString &path, const DeckSettings &s, QString *error)
     root.insert(QStringLiteral("labelStyle"), st);
     root.insert(QStringLiteral("page"), page);
 
+    return QJsonDocument(root).toJson(QJsonDocument::Indented);
+}
+
+bool DeckStore::save(const QString &path, const DeckSettings &s, QString *error)
+{
+    auto fail = [&](const QString &why) {
+        if (error)
+            *error = why;
+        return false;
+    };
+    if (!QDir().mkpath(QFileInfo(path).absolutePath()))
+        return fail(QStringLiteral("cannot create the directory for %1").arg(path));
     QSaveFile f(path);
     if (!f.open(QIODevice::WriteOnly))
         return fail(QStringLiteral("%1: %2").arg(path, f.errorString()));
-    f.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+    f.write(serialize(s));
     if (!f.commit())
         return fail(QStringLiteral("%1: %2").arg(path, f.errorString()));
     return true;
