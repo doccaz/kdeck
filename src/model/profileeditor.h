@@ -19,14 +19,15 @@ public:
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
-    void refresh(); // anything about the pages changed
+    void refresh(); // what the rows say changed (name, selection, key count): the rows themselves stay
+    void reset();   // pages were added, removed or moved
 
 private:
     ProfileEditor *m_editor;
 };
 
 // The 14 cells of the selected page (0..12 = keys, 13 = the large cell), always all of them, in index order:
-// index, text, iconPath, kind, actionText, summary, hold, amount, target, isLarge, hasContent.
+// keyIndex, text, iconPath, kind, actionText, summary, hold, amount, target, isLarge, hasContent.
 class KeysModel : public QAbstractListModel
 {
     Q_OBJECT
@@ -132,7 +133,10 @@ private:
     DeckPage *selectedPageData();
     DeckKeySpec *keyForEdit(int index); // creates an empty entry when there is none
     void tidy();
-    void edited(int keyIndex = -1);     // after a change: models, signals
+    // After a change: models and signals. keyIndex: >= 0 one cell changed; -1 the cells of the selected page changed;
+    // -2 only shared settings changed; -3 only page rows changed (a name, the start page).
+    // pagesStructure: pages were added, removed or moved.
+    void edited(int keyIndex = -1, bool pagesStructure = false);
     void follow(const DeckProfile &p);  // m_p = p, fix the selection, refresh everything
     void setExternal(bool on);
 

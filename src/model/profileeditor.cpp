@@ -92,6 +92,12 @@ QVariant PagesModel::data(const QModelIndex &index, int role) const
 }
 void PagesModel::refresh()
 {
+    const int n = rowCount();
+    if (n > 0)
+        Q_EMIT dataChanged(index(0), index(n - 1));
+}
+void PagesModel::reset()
+{
     beginResetModel();
     endResetModel();
 }
@@ -105,7 +111,7 @@ KeysModel::KeysModel(ProfileEditor *editor)
 int KeysModel::rowCount(const QModelIndex &parent) const { return parent.isValid() ? 0 : DeckStore::MaxKeyIndex + 1; }
 QHash<int, QByteArray> KeysModel::roleNames() const
 {
-    return {{IndexRole, "index"}, {TextRole, "text"}, {IconPathRole, "iconPath"}, {KindRole, "kind"}, {ActionTextRole, "actionText"},
+    return {{IndexRole, "keyIndex"}, {TextRole, "text"}, {IconPathRole, "iconPath"}, {KindRole, "kind"}, {ActionTextRole, "actionText"},
             {SummaryRole, "summary"}, {HoldRole, "hold"}, {AmountRole, "amount"}, {TargetRole, "target"}, {IsLargeRole, "isLarge"},
             {HasContentRole, "hasContent"}};
 }
@@ -227,18 +233,19 @@ void ProfileEditor::setExternal(bool on)
     Q_EMIT externalChangeChanged();
 }
 
-void ProfileEditor::edited(int keyIndex)
+void ProfileEditor::edited(int keyIndex, bool pagesStructure)
 {
     tidy();
     if (!dirty())
         setExternal(false); // our copy now equals the daemon's: nothing is in conflict
-    if (keyIndex >= 0) {
+    if (keyIndex >= 0)
         m_keys.refreshKey(keyIndex);
-        m_pages.refresh();
-    } else {
+    else if (keyIndex == -1)
         m_keys.refresh();
+    if (pagesStructure)
+        m_pages.reset();
+    else if (keyIndex != -2)
         m_pages.refresh();
-    }
     Q_EMIT profileChanged();
     const bool now = dirty();
     if (now != m_wasDirty) {
@@ -255,7 +262,7 @@ void ProfileEditor::follow(const DeckProfile &p)
         Q_EMIT selectedPageChanged();
     }
     Q_EMIT settingsChanged();
-    edited();
+    edited(-1, true);
 }
 
 void ProfileEditor::setBase(const DeckProfile &base)
@@ -268,7 +275,7 @@ void ProfileEditor::setBase(const DeckProfile &base)
         follow(base);
     } else {
         setExternal(true);
-        edited(); // dirty is measured against the new base; this also clears the flag when we already agree
+        edited(-3); // dirty is measured against the new base; this also clears the flag when we already agree
     }
 }
 
@@ -276,7 +283,7 @@ void ProfileEditor::markSaved()
 {
     m_base = m_p;
     setExternal(false);
-    edited();
+    edited(-2);
 }
 
 void ProfileEditor::revert()
@@ -307,7 +314,7 @@ QString ProfileEditor::addPage(const QString &name)
     m_p.pages.append(page);
     m_selected = id;
     Q_EMIT selectedPageChanged();
-    edited();
+    edited(-1, true);
     return id;
 }
 
@@ -316,7 +323,7 @@ bool ProfileEditor::renamePage(const QString &id, const QString &name)
     for (DeckPage &p : m_p.pages) {
         if (p.id == id) {
             p.name = name.trimmed();
-            edited(-1);
+            edited(-3);
             return true;
         }
     }
@@ -346,7 +353,7 @@ int ProfileEditor::removePage(const QString &id)
         Q_EMIT selectedPageChanged();
     }
     Q_EMIT settingsChanged();
-    edited();
+    edited(-1, true);
     return cleared;
 }
 
@@ -356,7 +363,7 @@ void ProfileEditor::movePage(int from, int to)
     if (from < 0 || from >= n || to < 0 || to >= n || from == to)
         return;
     m_p.pages.move(from, to);
-    edited(-1);
+    edited(-3, true);
 }
 
 bool ProfileEditor::setStartPage(const QString &id)
@@ -366,7 +373,7 @@ bool ProfileEditor::setStartPage(const QString &id)
     if (m_p.start != id) {
         m_p.start = id;
         Q_EMIT settingsChanged();
-        edited(-1);
+        edited(-3);
     }
     return true;
 }

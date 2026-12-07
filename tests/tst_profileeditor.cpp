@@ -353,6 +353,60 @@ private Q_SLOTS:
         QCOMPARE(role(m, 0, "keyCount").toInt(), 2);
     }
 
+    // A reset destroys the rows a view is showing (flicker, lost focus, dangling items), so it is only for real structure changes.
+    void selectingRenamingAndRestartingDoNotResetThePagesModel()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QSignalSpy reset(e.pages(), &QAbstractItemModel::modelReset);
+        QSignalSpy changed(e.pages(), &QAbstractItemModel::dataChanged);
+        e.selectPage("c");
+        QVERIFY(changed.count() >= 1);
+        e.renamePage("b", "Bee");
+        e.setStartPage("b");
+        e.setKeyText(4, "x");
+        e.setBrightness(3);
+        QCOMPARE(reset.count(), 0);
+        QCOMPARE(role(e.pages(), 1, "name").toString(), QString("Bee"));
+        QCOMPARE(role(e.pages(), 2, "isSelected").toBool(), true);
+    }
+    void addingRemovingAndMovingPagesResetThePagesModel()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QSignalSpy reset(e.pages(), &QAbstractItemModel::modelReset);
+        e.addPage("x");
+        QCOMPARE(reset.count(), 1);
+        e.movePage(0, 1);
+        QCOMPARE(reset.count(), 2);
+        e.removePage("b");
+        QCOMPARE(reset.count(), 3);
+        QCOMPARE(e.pages()->rowCount(), 3);
+    }
+    void editingSharedSettingsLeavesBothModelsAlone()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QSignalSpy kr(e.keys(), &QAbstractItemModel::modelReset);
+        QSignalSpy kc(e.keys(), &QAbstractItemModel::dataChanged);
+        QSignalSpy pc(e.pages(), &QAbstractItemModel::dataChanged);
+        e.setBrightness(7);
+        e.setWrap(true);
+        e.setFontSize(12);
+        QCOMPARE(kr.count() + kc.count() + pc.count(), 0);
+    }
+    void editingOneKeyOnlyChangesThatCell()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QSignalSpy kr(e.keys(), &QAbstractItemModel::modelReset);
+        QSignalSpy kc(e.keys(), &QAbstractItemModel::dataChanged);
+        e.setKeyText(6, "x");
+        QCOMPARE(kr.count(), 0);
+        QCOMPARE(kc.count(), 1);
+        QCOMPARE(kc[0][0].value<QModelIndex>().row(), 6);
+    }
+
     // --- keys model ------------------------------------------------------------------------
     void theKeysModelHasFourteenCellsInOrder()
     {
@@ -361,7 +415,7 @@ private Q_SLOTS:
         auto *m = e.keys();
         QCOMPARE(m->rowCount(), 14);
         for (int i = 0; i < 14; ++i)
-            QCOMPARE(role(m, i, "index").toInt(), i);
+            QCOMPARE(role(m, i, "keyIndex").toInt(), i);
         QCOMPARE(role(m, 0, "text").toString(), QString("a"));
         QCOMPARE(role(m, 1, "text").toString(), QString());
         QCOMPARE(role(m, 13, "isLarge").toBool(), true);
