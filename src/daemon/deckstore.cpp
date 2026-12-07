@@ -513,3 +513,44 @@ QByteArray DeckStore::serializeProfile(const DeckProfile &p)
     root.insert(QStringLiteral("pages"), pages);
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }
+
+DeckProfile DeckStore::defaultProfile()
+{
+    DeckProfile p;
+    DeckPage main;
+    main.id = QStringLiteral("main");
+    p.pages = {main};
+    p.start = main.id;
+    return p;
+}
+
+DeckStore::ProfileResult DeckStore::loadProfile(const QString &path)
+{
+    if (!QFileInfo::exists(path))
+        return {defaultProfile(), {}};
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly))
+        return {{}, QStringLiteral("%1: %2").arg(path, f.errorString())};
+    ProfileResult r = parseProfile(f.readAll());
+    if (!r.ok())
+        r.error = QStringLiteral("%1: %2").arg(path, r.error);
+    return r;
+}
+
+bool DeckStore::saveProfile(const QString &path, const DeckProfile &profile, QString *error)
+{
+    auto fail = [&](const QString &why) {
+        if (error)
+            *error = why;
+        return false;
+    };
+    if (!QDir().mkpath(QFileInfo(path).absolutePath()))
+        return fail(QStringLiteral("cannot create the directory for %1").arg(path));
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly))
+        return fail(QStringLiteral("%1: %2").arg(path, f.errorString()));
+    f.write(serializeProfile(profile));
+    if (!f.commit())
+        return fail(QStringLiteral("%1: %2").arg(path, f.errorString()));
+    return true;
+}

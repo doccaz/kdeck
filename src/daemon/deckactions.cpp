@@ -8,7 +8,7 @@ DeckActions::DeckActions(DeckService *service, InputSender *sender, QObject *par
     , m_service(service)
     , m_engine(sender)
 {
-    connect(service, &DeckService::buttonEvent, this, [this](const D200::ButtonEvent &e) { m_engine.onKey(e.index, e.pressed); });
+    connect(service, &DeckService::buttonEvent, this, &DeckActions::onKey);
     connect(service, &DeckService::settingsChanged, this, &DeckActions::refreshBindings);
     connect(service, &DeckService::stateChanged, this, [this](DeckManager::State s) {
         if (s == DeckManager::Connected)
@@ -18,6 +18,21 @@ DeckActions::DeckActions(DeckService *service, InputSender *sender, QObject *par
     });
     connect(&m_engine, &ActionEngine::errorChanged, this, &DeckActions::errorChanged);
     refreshBindings();
+}
+
+void DeckActions::onKey(const D200::ButtonEvent &e)
+{
+    // Only a press moves the deck. The release of a page key needs no care: by then the page may have changed,
+    // but the engine ignores a release for a key it never saw pressed.
+    if (e.pressed) {
+        for (const DeckKeySpec &k : m_service->settings().page) {
+            if (k.index == e.index && k.nav) {
+                m_service->navigate(*k.nav);
+                return;
+            }
+        }
+    }
+    m_engine.onKey(e.index, e.pressed);
 }
 
 void DeckActions::refreshBindings()

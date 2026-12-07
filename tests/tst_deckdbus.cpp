@@ -52,6 +52,23 @@ public Q_SLOTS:
     void onKey(int index, bool pressed) { got.append({index, pressed}); }
 };
 
+DeckProfile threePages()
+{
+    DeckProfile p = DeckStore::defaultProfile();
+    p.pages.clear();
+    for (const QString &id : {QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")}) {
+        DeckPage page;
+        page.id = id;
+        DeckKeySpec k;
+        k.index = 0;
+        k.text = id.toUpper();
+        page.keys = {k};
+        p.pages.append(page);
+    }
+    p.start = "a";
+    return p;
+}
+
 } // namespace
 
 class TstDeckDBus : public QObject
@@ -221,6 +238,9 @@ private Q_SLOTS:
         const auto r = method("SetBrightness", {10});
         QCOMPARE(r.type(), QDBusMessage::ErrorMessage);
         QCOMPARE(r.errorName(), QString("org.freedesktop.DBus.Error.Failed"));
+        const auto p = method("SetProfile", {QString::fromUtf8(DeckStore::serializeProfile(threePages()))});
+        QCOMPARE(p.type(), QDBusMessage::ErrorMessage);
+        QCOMPARE(p.errorName(), QString("org.freedesktop.DBus.Error.Failed"));
         QDBusConnection::sessionBus().unregisterService(Service);
         delete svc;
     }
@@ -315,6 +335,125 @@ private Q_SLOTS:
         QVERIFY(m_world.last()->written.size() > before);
     }
 
+    // --- pages ----------------------------------------------------------------------------------
+    void theProfileAndTheCurrentPageAreProperties()
+    {
+        QVERIFY(DeckStore::saveProfile(m_dir.filePath("dtheProfileAndTheCurrentPageAreProperties/deck.json"), threePages()));
+        m_svc->start();
+        QCOMPARE(prop("CurrentPage").toString(), QString("a"));
+        const auto r = DeckStore::parseProfile(prop("Profile").toString().toUtf8());
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(r.profile == threePages());
+        QCOMPARE(prop("Settings").toString().contains("\"A\""), true); // Settings = the current page
+    }
+    void goToPageChangesThePageAndAnnouncesIt()
+    {
+        QVERIFY(DeckStore::saveProfile(m_dir.filePath("dgoToPageChangesThePageAndAnnouncesIt/deck.json"), threePages()));
+        m_svc->start();
+        const auto r = method("GoToPage", {QString("c")});
+        QCOMPARE(r.type(), QDBusMessage::ReplyMessage);
+        QCOMPARE(r.arguments().value(0).toBool(), true);
+        QCOMPARE(m_svc->currentPage(), QString("c"));
+        QCOMPARE(prop("CurrentPage").toString(), QString("c"));
+        QTRY_VERIFY(m_changes.names.contains("CurrentPage"));
+        QTRY_VERIFY(m_changes.names.contains("Settings")); // what the deck shows changed too
+        // goto forgets folders: there is nothing to go back to
+        QVERIFY(!method("Navigate", {QString("back"), QString()}).arguments().value(0).toBool());
+        QCOMPARE(m_svc->currentPage(), QString("c"));
+    }
+    void goToPageRefusesAnUnknownPage()
+    {
+        m_svc->start();
+        const auto r = method("GoToPage", {QString("ghost")});
+        QCOMPARE(r.type(), QDBusMessage::ErrorMessage);
+        QCOMPARE(r.errorName(), QString("org.freedesktop.DBus.Error.InvalidArgs"));
+        QVERIFY(r.errorMessage().contains("ghost"));
+    }
+    void goToThePageWeAreOnIsFine()
+    {
+        m_svc->start();
+        const auto r = method("GoToPage", {QString("main")});
+        QCOMPARE(r.type(), QDBusMessage::ReplyMessage);
+        QCOMPARE(r.arguments().value(0).toBool(), true); // nothing moved, and that is fine
+    }
+    void navigateRunsPageActions()
+    {
+        QVERIFY(DeckStore::saveProfile(m_dir.filePath("dnavigateRunsPageActions/deck.json"), threePages()));
+        m_svc->start();
+        auto moved = [&](const char *op, const QString &page = {}) {
+            const auto r = method("Navigate", {QString(op), page});
+            [&] { QCOMPARE(r.type(), QDBusMessage::ReplyMessage); }();
+            return r.arguments().value(0).toBool();
+        };
+        QVERIFY(moved("next"));
+        QCOMPARE(m_svc->currentPage(), QString("b"));
+        QVERIFY(moved("prev"));
+        QCOMPARE(m_svc->currentPage(), QString("a"));
+        QVERIFY(!moved("prev")); // already on the first page: nothing moved
+        QVERIFY(moved("folder", "c"));
+        QCOMPARE(m_svc->currentPage(), QString("c"));
+        QVERIFY(moved("back"));
+        QCOMPARE(m_svc->currentPage(), QString("a")); // where the folder was opened, not the page before c
+        QVERIFY(!moved("back"));
+        QVERIFY(moved("goto", "c"));
+        QCOMPARE(m_svc->currentPage(), QString("c"));
+    }
+    void navigateRefusesWhatItCannotUse()
+    {
+        QVERIFY(DeckStore::saveProfile(m_dir.filePath("dnavigateRefusesWhatItCannotUse/deck.json"), threePages()));
+        m_svc->start();
+        for (const QVariantList &args : {QVariantList{QString("teleport"), QString()}, QVariantList{QString("goto"), QString()},
+                                         QVariantList{QString("folder"), QString("ghost")}, QVariantList{QString("next"), QString("a")}}) {
+            const auto r = method("Navigate", args);
+            QCOMPARE(r.type(), QDBusMessage::ErrorMessage);
+            QCOMPARE(r.errorName(), QString("org.freedesktop.DBus.Error.InvalidArgs"));
+        }
+        QCOMPARE(m_svc->currentPage(), QString("a"));
+    }
+    void setProfileTakesTheFileFormat()
+    {
+        m_world.paths = {"/dev/hidraw15"};
+        m_svc->start();
+        QTRY_COMPARE(prop("Connected").toBool(), true);
+        const auto r = method("SetProfile", {QString::fromUtf8(DeckStore::serializeProfile(threePages()))});
+        QCOMPARE(r.type(), QDBusMessage::ReplyMessage);
+        QVERIFY(m_svc->profile() == threePages());
+        QTRY_VERIFY(m_changes.names.contains("Profile"));
+    }
+    void setProfileRefusesBadInputWithAnExplanation()
+    {
+        m_svc->start();
+        const auto bad = method("SetProfile", {QString("{nope")});
+        QCOMPARE(bad.type(), QDBusMessage::ErrorMessage);
+        QCOMPARE(bad.errorName(), QString("org.freedesktop.DBus.Error.InvalidArgs"));
+        const auto dangling = method("SetProfile", {QString(R"({"version":2,"pages":[{"id":"a","keys":[{"index":0,"action":{"type":"page","op":"goto","page":"zz"}}]}]})")});
+        QCOMPARE(dangling.type(), QDBusMessage::ErrorMessage);
+        QVERIFY(dangling.errorMessage().contains("zz"));
+        QVERIFY(m_svc->profile() == DeckStore::defaultProfile());
+    }
+    void setSettingsEditsTheCurrentPageOnly()
+    {
+        QVERIFY(DeckStore::saveProfile(m_dir.filePath("dsetSettingsEditsTheCurrentPageOnly/deck.json"), threePages()));
+        m_svc->start();
+        method("GoToPage", {QString("b")});
+        DeckSettings s = m_svc->settings();
+        s.page = {{4, "New", {}}};
+        const auto r = method("SetSettings", {QString::fromUtf8(DeckStore::serialize(s))});
+        QCOMPARE(r.type(), QDBusMessage::ReplyMessage);
+        QCOMPARE(m_svc->profile().pages[1].keys[0].text, QString("New"));
+        QCOMPARE(m_svc->profile().pages[0].keys[0].text, QString("A"));
+    }
+    void profileChangesAreAnnouncedWhenAnotherPageIsEdited()
+    {
+        QVERIFY(DeckStore::saveProfile(m_dir.filePath("dprofileChangesAreAnnouncedWhenAnotherPageIsEdited/deck.json"), threePages()));
+        m_svc->start();
+        DeckProfile p = threePages();
+        p.pages[2].keys[0].text = "Sea";
+        QVERIFY(m_svc->updateProfile(p));
+        QTRY_VERIFY(m_changes.names.contains("Profile"));
+        QVERIFY(!m_changes.names.contains("CurrentPage"));
+    }
+
     // --- key events -----------------------------------------------------------------------------
     void keyEventsBecomeSignals()
     {
@@ -322,6 +461,7 @@ private Q_SLOTS:
         m_svc->start();
         Keys keys;
         QVERIFY(m_client.connect(Service, Path, Iface, "KeyEvent", &keys, SLOT(onKey(int, bool))));
+        prop("Connected"); // a round trip on the same connection: the bus has the match rule before we inject
         m_world.last()->inject(keyReport(4, true));
         m_world.last()->inject(keyReport(4, false));
         m_world.last()->inject(keyReport(13, true));

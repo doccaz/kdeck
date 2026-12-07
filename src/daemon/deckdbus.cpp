@@ -24,6 +24,8 @@ DeckDBus::DeckDBus(DeckService *service, QObject *parent)
     connect(service, &DeckService::settingsChanged, this, [this] {
         notify({{QStringLiteral("Brightness"), brightness()}, {QStringLiteral("Settings"), settingsJson()}});
     });
+    connect(service, &DeckService::profileChanged, this, [this] { notify({{QStringLiteral("Profile"), profileJson()}}); });
+    connect(service, &DeckService::currentPageChanged, this, [this] { notify({{QStringLiteral("CurrentPage"), currentPage()}}); });
     connect(service, &DeckService::lastErrorChanged, this, [this] { notify({{QStringLiteral("LastError"), lastError()}}); });
     connect(service, &DeckService::buttonEvent, this, [this](const D200::ButtonEvent &e) { Q_EMIT KeyEvent(e.index, e.pressed); });
 }
@@ -51,6 +53,11 @@ bool DeckDBus::registerOn(const QDBusConnection &bus, const QString &service)
 QString DeckDBus::settingsJson() const
 {
     return QString::fromUtf8(DeckStore::serialize(m_service->settings()));
+}
+
+QString DeckDBus::profileJson() const
+{
+    return QString::fromUtf8(DeckStore::serializeProfile(m_service->profile()));
 }
 
 QString DeckDBus::actionsError() const
@@ -96,6 +103,65 @@ bool DeckDBus::SetSettings(const QString &json)
         return false;
     }
     return true;
+}
+
+bool DeckDBus::SetProfile(const QString &json)
+{
+    const auto parsed = DeckStore::parseProfile(json.toUtf8());
+    if (!parsed.ok()) {
+        sendErrorReply(QDBusError::InvalidArgs, parsed.error);
+        return false;
+    }
+    QString err;
+    if (!m_service->updateProfile(parsed.profile, &err)) {
+        sendErrorReply(QDBusError::Failed, err);
+        return false;
+    }
+    return true;
+}
+
+bool DeckDBus::GoToPage(const QString &id)
+{
+    if (!m_service->profile().page(id)) {
+        sendErrorReply(QDBusError::InvalidArgs, QStringLiteral("there is no page \"%1\"").arg(id));
+        return false;
+    }
+    NavAction action;
+    action.op = NavAction::Goto;
+    action.page = id;
+    m_service->navigate(action); // being on that page already is not a failure
+    return true;
+}
+
+bool DeckDBus::Navigate(const QString &op, const QString &page)
+{
+    NavAction action;
+    const bool needsPage = op == QLatin1String("goto") || op == QLatin1String("folder");
+    if (op == QLatin1String("next"))
+        action.op = NavAction::Next;
+    else if (op == QLatin1String("prev"))
+        action.op = NavAction::Prev;
+    else if (op == QLatin1String("back"))
+        action.op = NavAction::Back;
+    else if (op == QLatin1String("goto"))
+        action.op = NavAction::Goto;
+    else if (op == QLatin1String("folder"))
+        action.op = NavAction::Folder;
+    else {
+        sendErrorReply(QDBusError::InvalidArgs, QStringLiteral("unknown operation \"%1\" (next, prev, back, goto, folder)").arg(op));
+        return false;
+    }
+    if (needsPage) {
+        if (!m_service->profile().page(page)) {
+            sendErrorReply(QDBusError::InvalidArgs, QStringLiteral("there is no page \"%1\"").arg(page));
+            return false;
+        }
+        action.page = page;
+    } else if (!page.isEmpty()) {
+        sendErrorReply(QDBusError::InvalidArgs, QStringLiteral("\"%1\" takes no page").arg(op));
+        return false;
+    }
+    return m_service->navigate(action);
 }
 
 void DeckDBus::ApplyNow()

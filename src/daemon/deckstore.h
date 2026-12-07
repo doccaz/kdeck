@@ -88,6 +88,12 @@ struct ProfileResult {
 // Always written as version 2.
 ProfileResult parseProfile(const QByteArray &json);
 QByteArray serializeProfile(const DeckProfile &profile);
+// One empty page with the id "main".
+DeckProfile defaultProfile();
+// A missing file is not an error (the default profile is returned); an error names the file.
+ProfileResult loadProfile(const QString &path);
+// Atomic, creates the directory.
+bool saveProfile(const QString &path, const DeckProfile &profile, QString *error = nullptr);
 
 QString defaultPath();
 // The same JSON as the file, for D-Bus and tests. `error` is empty on success.

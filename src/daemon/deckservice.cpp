@@ -10,8 +10,10 @@
 DeckService::DeckService(DeckManager::Hooks hooks, const QString &path, QObject *parent)
     : QObject(parent)
     , m_manager(std::move(hooks))
+    , m_profile(DeckStore::defaultProfile())
     , m_path(path)
 {
+    m_nav.setProfile(m_profile);
     m_reload.setSingleShot(true);
     m_reload.setInterval(150);
     connect(&m_reload, &QTimer::timeout, this, &DeckService::reload);
@@ -40,10 +42,12 @@ void DeckService::start()
     QDir().mkpath(dir);
 
     if (QFileInfo::exists(m_path)) {
-        const auto r = DeckStore::load(m_path);
+        const auto r = DeckStore::loadProfile(m_path);
         if (r.ok()) {
             m_fileBroken = false;
-            m_manager.setSettings(r.settings);
+            m_profile = r.profile;
+            m_nav.setProfile(m_profile);
+            showCurrent();
         } else {
             m_fileBroken = true;
             report(r.error); // the defaults stay in force
@@ -76,31 +80,77 @@ bool DeckService::updateSettings(const DeckSettings &settings, QString *error)
             *error = check.error;
         return false;
     }
-    if (settings == m_manager.settings())
+    DeckProfile p = m_profile;
+    p.brightness = settings.brightness;
+    p.labelStyle = settings.labelStyle;
+    for (DeckPage &page : p.pages)
+        if (page.id == m_nav.current())
+            page.keys = settings.page;
+    return updateProfile(p, error);
+}
+
+bool DeckService::updateProfile(const DeckProfile &profile, QString *error)
+{
+    const auto check = DeckStore::parseProfile(DeckStore::serializeProfile(profile));
+    if (!check.ok()) {
+        if (error)
+            *error = check.error;
+        return false;
+    }
+    if (profile == m_profile)
         return true;
 
     if (m_fileBroken && QFile::exists(m_path)) {
         QFile::remove(m_path + QStringLiteral(".broken"));
         QFile::copy(m_path, m_path + QStringLiteral(".broken"));
     }
-    if (!DeckStore::save(m_path, settings, error))
+    if (!DeckStore::saveProfile(m_path, profile, error))
         return false;
     m_fileBroken = false;
     setLastError(QString());
-    m_manager.setSettings(settings);
+    applyProfile(profile);
     if (m_running && QFileInfo::exists(m_path) && !m_watcher.files().contains(m_path))
         m_watcher.addPath(m_path);
+    return true;
+}
+
+bool DeckService::navigate(const NavAction &action)
+{
+    if (!m_nav.handle(action))
+        return false;
+    showCurrent();
+    Q_EMIT currentPageChanged();
     Q_EMIT settingsChanged();
     return true;
+}
+
+// Takes a new profile (already validated, and saved when it came from us) and tells everyone what changed.
+void DeckService::applyProfile(const DeckProfile &profile)
+{
+    const QString pageBefore = m_nav.current();
+    const DeckSettings viewBefore = m_manager.settings();
+    m_profile = profile;
+    m_nav.setProfile(m_profile);
+    showCurrent();
+    if (m_nav.current() != pageBefore)
+        Q_EMIT currentPageChanged();
+    Q_EMIT profileChanged();
+    if (!(m_manager.settings() == viewBefore))
+        Q_EMIT settingsChanged();
+}
+
+void DeckService::showCurrent()
+{
+    m_manager.setSettings(m_profile.settingsFor(m_nav.current()));
 }
 
 bool DeckService::setBrightness(int percent)
 {
     if (percent < 0 || percent > 100)
         return false;
-    DeckSettings s = m_manager.settings();
-    s.brightness = percent;
-    return updateSettings(s);
+    DeckProfile p = m_profile;
+    p.brightness = percent;
+    return updateProfile(p);
 }
 
 void DeckService::arm()
@@ -119,7 +169,7 @@ void DeckService::reload()
     if (!QFileInfo::exists(m_path))
         return; // deleted: keep what we have
 
-    const auto r = DeckStore::load(m_path);
+    const auto r = DeckStore::loadProfile(m_path);
     if (!r.ok()) {
         m_fileBroken = true;
         if (r.error != m_lastError)
@@ -128,10 +178,9 @@ void DeckService::reload()
     }
     m_fileBroken = false;
     setLastError(QString());
-    if (r.settings == m_manager.settings())
+    if (r.profile == m_profile)
         return; // our own save, or an edit that changed nothing
-    m_manager.setSettings(r.settings);
-    Q_EMIT settingsChanged();
+    applyProfile(r.profile);
 }
 
 void DeckService::report(const QString &message)

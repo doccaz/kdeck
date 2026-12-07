@@ -32,6 +32,55 @@ QStringList brightnesses(const QList<QByteArray> &written)
     return b;
 }
 
+
+DeckKeySpec textKey(int index, const QString &text)
+{
+    DeckKeySpec k;
+    k.index = index;
+    k.text = text;
+    return k;
+}
+DeckKeySpec navKey(int index, NavAction::Op op, const QString &page = {}, const QString &text = {})
+{
+    DeckKeySpec k;
+    k.index = index;
+    k.text = text;
+    NavAction n;
+    n.op = op;
+    n.page = page;
+    k.nav = n;
+    return k;
+}
+NavAction navAction(NavAction::Op op, const QString &page = {})
+{
+    NavAction n;
+    n.op = op;
+    n.page = page;
+    return n;
+}
+// Three pages a, b, c; each shows its own letter on key 0.
+DeckProfile threePages()
+{
+    DeckProfile p = DeckStore::defaultProfile();
+    p.pages.clear();
+    for (const QString &id : {QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")}) {
+        DeckPage page;
+        page.id = id;
+        page.keys = {textKey(0, id.toUpper())};
+        p.pages.append(page);
+    }
+    p.start = QStringLiteral("a");
+    return p;
+}
+int uploads(const QList<QByteArray> &written)
+{
+    int n = 0;
+    for (const auto &r : written)
+        if (cmdOf(r) == D200::SetButtons)
+            ++n;
+    return n;
+}
+
 } // namespace
 
 class TstDeckService : public QObject
@@ -107,7 +156,7 @@ private Q_SLOTS:
         n.brightness = 20;
         QVERIFY(s.updateSettings(n));
         QCOMPARE(readFile(d.filePath("deck.json.broken")), QByteArray("{broken"));
-        QVERIFY(DeckStore::load(d.filePath("deck.json")).ok());
+        QVERIFY(DeckStore::loadProfile(d.filePath("deck.json")).ok());
         QVERIFY(s.lastError().isEmpty());
         // a later save does not touch the copy again
         writeRaw(d.filePath("deck.json.broken"), "kept");
@@ -139,6 +188,290 @@ private Q_SLOTS:
         QCOMPARE(w.opens, 1);
     }
 
+
+    // --- pages -----------------------------------------------------------------------------
+    void aVersion1FileIsOnePageCalledMain()
+    {
+        QTemporaryDir d;
+        DeckSettings f;
+        f.page = {{0, "x", {}}};
+        QVERIFY(DeckStore::save(d.filePath("deck.json"), f));
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        QCOMPARE(s.profile().pages.size(), 1);
+        QCOMPARE(s.currentPage(), QString("main"));
+        QVERIFY(s.settings() == f);
+    }
+    void noFileMeansTheDefaultProfile()
+    {
+        QTemporaryDir d;
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        QVERIFY(s.profile() == DeckStore::defaultProfile());
+        QCOMPARE(s.currentPage(), QString("main"));
+    }
+    void theStartPageIsWhatTheDeviceShows()
+    {
+        QTemporaryDir d;
+        DeckProfile p = threePages();
+        p.start = "b";
+        QVERIFY(DeckStore::saveProfile(d.filePath("deck.json"), p));
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        QCOMPARE(s.currentPage(), QString("b"));
+        QCOMPARE(s.settings().page[0].text, QString("B"));
+        QCOMPARE(uploads(w.last()->written), 1);
+    }
+    void navigatingSwitchesThePageOnTheDeviceWithoutTouchingTheFile()
+    {
+        QTemporaryDir d;
+        QVERIFY(DeckStore::saveProfile(d.filePath("deck.json"), threePages()));
+        const QByteArray before = readFile(d.filePath("deck.json"));
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        w.last()->written.clear();
+        QSignalSpy page(&s, &DeckService::currentPageChanged);
+        QSignalSpy changed(&s, &DeckService::settingsChanged);
+        QSignalSpy profile(&s, &DeckService::profileChanged);
+        QVERIFY(s.navigate(navAction(NavAction::Next)));
+        QCOMPARE(s.currentPage(), QString("b"));
+        QCOMPARE(s.settings().page[0].text, QString("B"));
+        QCOMPARE(uploads(w.last()->written), 1);
+        QCOMPARE(page.count(), 1);
+        QCOMPARE(changed.count(), 1);
+        QCOMPARE(profile.count(), 0); // the profile itself did not change
+        QCOMPARE(readFile(d.filePath("deck.json")), before);
+        QTest::qWait(400); // and the file watcher has nothing to react to
+        QCOMPARE(readFile(d.filePath("deck.json")), before);
+        QCOMPARE(uploads(w.last()->written), 1);
+    }
+    void navigationThatGoesNowhereDoesNothing()
+    {
+        QTemporaryDir d;
+        QVERIFY(DeckStore::saveProfile(d.filePath("deck.json"), threePages()));
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        w.last()->written.clear();
+        QSignalSpy page(&s, &DeckService::currentPageChanged);
+        QSignalSpy changed(&s, &DeckService::settingsChanged);
+        QVERIFY(!s.navigate(navAction(NavAction::Prev))); // already on the first page
+        QVERIFY(!s.navigate(navAction(NavAction::Back)));
+        QVERIFY(!s.navigate(navAction(NavAction::Goto, "nope")));
+        QCOMPARE(page.count(), 0);
+        QCOMPARE(changed.count(), 0);
+        QVERIFY(w.last()->written.isEmpty());
+    }
+    void aPageWithTheSameLabelsButOtherActionsChangesBindingsNotTheScreen()
+    {
+        QTemporaryDir d;
+        DeckProfile p = threePages();
+        Action act;
+        act.type = Action::Keys;
+        act.keys = {30};
+        p.pages[1].keys = p.pages[0].keys; // same label on key 0
+        p.pages[1].keys[0].action = act;
+        QVERIFY(DeckStore::saveProfile(d.filePath("deck.json"), p));
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        w.last()->written.clear();
+        QSignalSpy changed(&s, &DeckService::settingsChanged);
+        QVERIFY(s.navigate(navAction(NavAction::Next)));
+        QCOMPARE(uploads(w.last()->written), 0); // the display already shows this
+        QCOMPARE(changed.count(), 1);            // but what the keys do changed
+        QVERIFY(s.settings().page[0].action.has_value());
+    }
+    void foldersAndBackWorkThroughTheService()
+    {
+        QTemporaryDir d;
+        QVERIFY(DeckStore::saveProfile(d.filePath("deck.json"), threePages()));
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        QVERIFY(s.navigate(navAction(NavAction::Folder, "c")));
+        QCOMPARE(s.currentPage(), QString("c"));
+        QVERIFY(s.navigate(navAction(NavAction::Back)));
+        QCOMPARE(s.currentPage(), QString("a"));
+    }
+    void anUpdateEditsOnlyTheCurrentPage()
+    {
+        QTemporaryDir d;
+        QVERIFY(DeckStore::saveProfile(d.filePath("deck.json"), threePages()));
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        s.navigate(navAction(NavAction::Next)); // page b
+        DeckSettings v = s.settings();
+        v.brightness = 20;
+        v.page = {textKey(2, "New")};
+        QString err;
+        QVERIFY2(s.updateSettings(v, &err), qPrintable(err));
+        const auto saved = DeckStore::loadProfile(d.filePath("deck.json"));
+        QVERIFY2(saved.ok(), qPrintable(saved.error));
+        QCOMPARE(saved.profile.brightness, 20);
+        QCOMPARE(saved.profile.pages[1].keys.size(), 1);
+        QCOMPARE(saved.profile.pages[1].keys[0].text, QString("New"));
+        QCOMPARE(saved.profile.pages[0].keys[0].text, QString("A")); // untouched
+        QCOMPARE(saved.profile.pages[2].keys[0].text, QString("C"));
+        QCOMPARE(s.currentPage(), QString("b")); // and we are still on it
+        QVERIFY(s.settings() == v);
+    }
+    void brightnessAppliesToEveryPage()
+    {
+        QTemporaryDir d;
+        QVERIFY(DeckStore::saveProfile(d.filePath("deck.json"), threePages()));
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        QVERIFY(s.setBrightness(30));
+        s.navigate(navAction(NavAction::Next));
+        QCOMPARE(s.settings().brightness, 30);
+        QCOMPARE(s.profile().brightness, 30);
+    }
+    void updateProfileValidatesSavesAndAnnounces()
+    {
+        QTemporaryDir d;
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        QSignalSpy profile(&s, &DeckService::profileChanged);
+        QSignalSpy changed(&s, &DeckService::settingsChanged);
+
+        DeckProfile bad = threePages();
+        bad.pages[0].keys.append(navKey(5, NavAction::Goto, "ghost"));
+        QString err;
+        QVERIFY(!s.updateProfile(bad, &err));
+        QVERIFY(err.contains("ghost"));
+        QVERIFY(!QFile::exists(d.filePath("deck.json")));
+        QCOMPARE(profile.count(), 0);
+
+        const DeckProfile good = threePages();
+        QVERIFY2(s.updateProfile(good, &err), qPrintable(err));
+        QVERIFY(s.profile() == good);
+        QCOMPARE(profile.count(), 1);
+        QCOMPARE(changed.count(), 1);
+        QVERIFY(DeckStore::loadProfile(d.filePath("deck.json")).profile == good);
+        QCOMPARE(uploads(w.last()->written), 1);
+
+        QVERIFY(s.updateProfile(good)); // identical: nothing more
+        QCOMPARE(profile.count(), 1);
+    }
+    void editingAnotherPageChangesTheProfileButNotWhatTheDeviceShows()
+    {
+        QTemporaryDir d;
+        QVERIFY(DeckStore::saveProfile(d.filePath("deck.json"), threePages()));
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        w.last()->written.clear();
+        QSignalSpy profile(&s, &DeckService::profileChanged);
+        QSignalSpy changed(&s, &DeckService::settingsChanged);
+        QSignalSpy page(&s, &DeckService::currentPageChanged);
+        DeckProfile p = threePages();
+        p.pages[2].keys[0].text = "Sea"; // page c; we are on a
+        QVERIFY(s.updateProfile(p));
+        QCOMPARE(profile.count(), 1);
+        QCOMPARE(changed.count(), 0);
+        QCOMPARE(page.count(), 0);
+        QCOMPARE(uploads(w.last()->written), 0);
+    }
+    void ourOwnSaveIsNotAnnouncedAgainWhenTheWatcherSeesIt()
+    {
+        QTemporaryDir d;
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.setReloadDelay(20);
+        s.start();
+        QSignalSpy profile(&s, &DeckService::profileChanged);
+        QVERIFY(s.updateProfile(threePages()));
+        QTest::qWait(300);
+        QCOMPARE(profile.count(), 1);
+    }
+    void aProfileWithoutPagesIsRejected()
+    {
+        QTemporaryDir d;
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        DeckProfile none;
+        QString err;
+        QVERIFY(!s.updateProfile(none, &err));
+        QVERIFY(!err.isEmpty());
+        QVERIFY(s.profile() == DeckStore::defaultProfile());
+    }
+    void anEditToTheCurrentPagesOwnFileEntryKeepsThePosition()
+    {
+        QTemporaryDir d;
+        QVERIFY(DeckStore::saveProfile(d.filePath("deck.json"), threePages()));
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.setReloadDelay(20);
+        s.start();
+        s.navigate(navAction(NavAction::Next)); // b
+        DeckProfile edited = threePages();
+        edited.pages[1].keys[0].text = "Bee";
+        QSignalSpy profile(&s, &DeckService::profileChanged);
+        QVERIFY(DeckStore::saveProfile(d.filePath("deck.json"), edited)); // as another process would
+        QVERIFY(profile.wait(2000));
+        QCOMPARE(s.currentPage(), QString("b"));
+        QCOMPARE(s.settings().page[0].text, QString("Bee"));
+    }
+    void anEditThatRemovesTheCurrentPageGoesToTheStartPage()
+    {
+        QTemporaryDir d;
+        QVERIFY(DeckStore::saveProfile(d.filePath("deck.json"), threePages()));
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.setReloadDelay(20);
+        s.start();
+        s.navigate(navAction(NavAction::Goto, "c"));
+        DeckProfile edited = threePages();
+        edited.pages.removeLast();
+        QSignalSpy page(&s, &DeckService::currentPageChanged);
+        QVERIFY(DeckStore::saveProfile(d.filePath("deck.json"), edited));
+        QVERIFY(page.wait(2000));
+        QCOMPARE(s.currentPage(), QString("a"));
+    }
+    void aReplugShowsTheCurrentPageNotTheFirst()
+    {
+        QTemporaryDir d;
+        QVERIFY(DeckStore::saveProfile(d.filePath("deck.json"), threePages()));
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.start();
+        s.navigate(navAction(NavAction::Goto, "c"));
+        w.last()->unplug();
+        w.paths = {};
+        s.manager()->scanNow();
+        w.paths = {"/dev/hidraw15"};
+        s.manager()->scanNow();
+        QCOMPARE(s.manager()->state(), DeckManager::Connected);
+        QCOMPARE(uploads(w.last()->written), 1);
+        QCOMPARE(s.manager()->settings().page[0].text, QString("C"));
+        QCOMPARE(s.currentPage(), QString("c"));
+    }
+    void navigatingBeforeStartIsHarmless()
+    {
+        QTemporaryDir d;
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        QVERIFY(!s.navigate(navAction(NavAction::Next)));
+    }
+
     // --- updates ---------------------------------------------------------------------
     void anUpdateIsSavedSentAndAnnounced()
     {
@@ -155,7 +488,10 @@ private Q_SLOTS:
         QVERIFY2(s.updateSettings(n, &err), qPrintable(err));
         QCOMPARE(changed.count(), 1);
         QVERIFY(s.settings() == n);
-        QVERIFY(DeckStore::load(d.filePath("deck.json")).settings == n);
+        {
+            const auto saved = DeckStore::loadProfile(d.filePath("deck.json"));
+            QVERIFY(saved.ok() && saved.profile.settingsFor(saved.profile.start) == n);
+        }
         QCOMPARE(brightnesses(w.last()->written), (QStringList{"86", "20"}));
     }
     void anIdenticalUpdateDoesNothing()
@@ -203,7 +539,7 @@ private Q_SLOTS:
         QVERIFY(!s.setBrightness(-1));
         QVERIFY(!s.setBrightness(101));
         QVERIFY(s.setBrightness(35));
-        QCOMPARE(DeckStore::load(d.filePath("deck.json")).settings.brightness, 35);
+        QCOMPARE(DeckStore::loadProfile(d.filePath("deck.json")).profile.brightness, 35);
         QCOMPARE(brightnesses(w.last()->written), (QStringList{"86", "35"}));
         QVERIFY(s.setBrightness(0));
         QVERIFY(s.setBrightness(100));

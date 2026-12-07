@@ -49,6 +49,38 @@ DeckSettings withActions(std::initializer_list<std::pair<int, Action>> list)
     return s;
 }
 
+DeckKeySpec navKey(int index, NavAction::Op op, const QString &page = {})
+{
+    DeckKeySpec k;
+    k.index = index;
+    NavAction n;
+    n.op = op;
+    n.page = page;
+    k.nav = n;
+    return k;
+}
+DeckKeySpec actionKey(int index, const Action &a)
+{
+    DeckKeySpec k;
+    k.index = index;
+    k.action = a;
+    return k;
+}
+// Page a: key 0 = next, key 3 = hold F9.  Page b: key 0 = F5, key 1 = prev, key 13 = goto a.
+DeckProfile twoPageProfile()
+{
+    DeckProfile p = DeckStore::defaultProfile();
+    DeckPage a;
+    a.id = "a";
+    a.keys = {navKey(0, NavAction::Next), actionKey(3, keysAction({KEY_F9}, true))};
+    DeckPage b;
+    b.id = "b";
+    b.keys = {actionKey(0, keysAction({KEY_F5})), navKey(1, NavAction::Prev), navKey(13, NavAction::Goto, "a")};
+    p.pages = {a, b};
+    p.start = "a";
+    return p;
+}
+
 } // namespace
 
 class TstDeckActions : public QObject
@@ -89,6 +121,92 @@ private Q_SLOTS:
         delete svc;
         actions = nullptr;
         svc = nullptr;
+    }
+
+
+    // --- pages -----------------------------------------------------------------------------
+    void aNavigationKeyChangesThePageAndDoesNotTypeAnything()
+    {
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), twoPageProfile()));
+        connectDevice();
+        world.last()->inject(keyReport(0, true));
+        QCOMPARE(svc->currentPage(), QString("b"));
+        QVERIFY(sender.events.isEmpty());
+    }
+    void theReleaseOfANavigationKeyDoesNotTriggerTheNewPagesKey()
+    {
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), twoPageProfile()));
+        connectDevice();
+        world.last()->inject(keyReport(0, true));  // page a, key 0 = next -> now on b
+        world.last()->inject(keyReport(0, false)); // arrives on b, where key 0 = F5
+        QVERIFY(sender.events.isEmpty());
+        QCOMPARE(svc->currentPage(), QString("b"));
+    }
+    // A hold action would be released by a stray release, so this shows the release really was taken.
+    void theReleaseOfANavigationKeyIsNotPassedToAHoldActionOnTheNewPage()
+    {
+        DeckProfile p = twoPageProfile();
+        p.pages[1].keys[0].action = keysAction({KEY_F5}, true);
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), p));
+        connectDevice();
+        world.last()->inject(keyReport(0, true));
+        world.last()->inject(keyReport(0, false));
+        QVERIFY(sender.events.isEmpty()); // no F5 up without an F5 down
+    }
+    void anActionOnTheNewPageWorksAtOnce()
+    {
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), twoPageProfile()));
+        connectDevice();
+        world.last()->inject(keyReport(0, true));
+        world.last()->inject(keyReport(0, false));
+        world.last()->inject(keyReport(0, true)); // key 0 on page b
+        world.last()->inject(keyReport(0, false));
+        QCOMPARE(sender.events, (Events{{KEY_F5, true}, {KEY_F5, false}}));
+    }
+    void theOldPagesActionsStopWorking()
+    {
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), twoPageProfile()));
+        connectDevice();
+        world.last()->inject(keyReport(0, true));
+        world.last()->inject(keyReport(0, false));
+        world.last()->inject(keyReport(3, true)); // page a had F9 here
+        world.last()->inject(keyReport(3, false));
+        QVERIFY(sender.events.isEmpty());
+    }
+    void navigationKeysWorkOnPressOnlyAndOnTheLargeCell()
+    {
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), twoPageProfile()));
+        connectDevice();
+        world.last()->inject(keyReport(0, false)); // a stray release
+        QCOMPARE(svc->currentPage(), QString("a"));
+        world.last()->inject(keyReport(0, true));
+        QCOMPARE(svc->currentPage(), QString("b"));
+        world.last()->inject(keyReport(13, true)); // goto a
+        QCOMPARE(svc->currentPage(), QString("a"));
+        world.last()->inject(keyReport(0, true));
+        world.last()->inject(keyReport(1, true)); // prev
+        QCOMPARE(svc->currentPage(), QString("a"));
+    }
+    void aHeldKeyIsLetGoWhenThePageChanges()
+    {
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), twoPageProfile()));
+        connectDevice();
+        world.last()->inject(keyReport(3, true)); // hold F9
+        QVERIFY(sender.down().contains(KEY_F9));
+        world.last()->inject(keyReport(0, true)); // next page while it is held
+        QVERIFY(sender.down().isEmpty());
+    }
+    void aKeyThatIsHeldAcrossAPageChangeIsNotRepeatedByTheNewPage()
+    {
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), twoPageProfile()));
+        connectDevice();
+        world.last()->inject(keyReport(0, true));
+        world.last()->inject(keyReport(0, false));
+        const auto before = sender.events.size();
+        world.last()->inject(keyReport(1, true)); // prev: back to a
+        world.last()->inject(keyReport(1, false));
+        QCOMPARE(sender.events.size(), before);
+        QCOMPARE(svc->currentPage(), QString("a"));
     }
 
     void aKeyPressRunsTheActionFromTheSavedFile()

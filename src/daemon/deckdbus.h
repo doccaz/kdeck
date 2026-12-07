@@ -21,7 +21,9 @@ class DeckDBus : public QObject, public QDBusContext
     Q_PROPERTY(QString DevicePath READ devicePath)
     Q_PROPERTY(QString LastError READ lastError)
     Q_PROPERTY(int Brightness READ brightness)
-    Q_PROPERTY(QString Settings READ settingsJson) // the same JSON as deck.json
+    Q_PROPERTY(QString Settings READ settingsJson) // what the deck shows now: shared values + the current page's keys (version 1 JSON)
+    Q_PROPERTY(QString Profile READ profileJson)   // the whole of deck.json (version 2: all the pages)
+    Q_PROPERTY(QString CurrentPage READ currentPage) // the id of the page the deck is showing
     Q_PROPERTY(QString ActionsError READ actionsError) // why key actions cannot run (empty when they can)
 public:
     explicit DeckDBus(DeckService *service, QObject *parent = nullptr);
@@ -35,13 +37,19 @@ public:
     QString lastError() const { return m_service->lastError(); }
     int brightness() const { return m_service->settings().brightness; }
     QString settingsJson() const;
+    QString profileJson() const;
+    QString currentPage() const { return m_service->currentPage(); }
     QString actionsError() const;
     // The engine behind the keys' actions, for ActionsError. Not owned; pass nullptr to detach.
     void setActions(DeckActions *actions);
 
 public Q_SLOTS:
     Q_SCRIPTABLE bool SetBrightness(int percent);
-    Q_SCRIPTABLE bool SetSettings(const QString &json);
+    Q_SCRIPTABLE bool SetSettings(const QString &json); // edits the shared values and the CURRENT page
+    Q_SCRIPTABLE bool SetProfile(const QString &json);  // replaces the whole file
+    Q_SCRIPTABLE bool GoToPage(const QString &id);
+    // op: next, prev, back, goto, folder (the last two need a page id). True when the page changed.
+    Q_SCRIPTABLE bool Navigate(const QString &op, const QString &page);
     Q_SCRIPTABLE void ApplyNow();
 
 Q_SIGNALS:

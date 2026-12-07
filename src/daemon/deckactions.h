@@ -8,6 +8,7 @@
 
 // Makes the keys of the deck do things: key events from the service go to the ActionEngine, the engine's
 // bindings follow the settings, and whatever is held is let go when the device goes away or the daemon stops.
+// Page keys (next, prev, folder...) are handled here too: they move the deck and never reach the engine.
 class DeckActions : public QObject
 {
     Q_OBJECT
@@ -22,6 +23,7 @@ Q_SIGNALS:
 
 private:
     void refreshBindings();
+    void onKey(const D200::ButtonEvent &event);
 
     DeckService *m_service;
     ActionEngine m_engine;

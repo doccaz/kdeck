@@ -62,7 +62,7 @@ Decisions: (1) every content upload addresses all 13 keys, empty keys as blanks 
 stack is runtime state in the daemon, never written to deck.json (avoids a save + watcher + re-apply per press); (3) navigation
 actions are handled by the daemon, not by InputSender; (4) deck.json v2 = `pages[]` with ids, v1 (`page`) still loads as one page;
 (5) the manager and engine keep seeing one effective page, so navigation does not touch them.
-Step 1 of deck.json v2 done: `DeckProfile` + `parseProfile/serializeProfile` + `NavAction` (see CLAUDE.md); not wired into the service yet.
+Steps 1-3 of deck.json v2 done (model, navigator + wrap, service/actions/D-Bus wiring; verified on the device with next/prev/folder/back keys):  `DeckProfile` + `parseProfile/serializeProfile` + `NavAction` (see CLAUDE.md); not wired into the service yet.
 Done: blank keys. `DeckStore::toPageKeys` always returns the 13 keys in index order, keys that show nothing are a black 196x196 PNG with
 no text (a shared zip entry), `hasVisibleContent()` decides whether a page is uploaded at all (a page that never showed anything is
 left alone so the factory theme survives; emptying a page that did show something uploads blanks). Verified on hardware (2026-12-07): with A and B shown, removing B from the config made that key go black while A stayed, so the black

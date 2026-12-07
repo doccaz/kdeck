@@ -6,6 +6,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QTemporaryDir>
 #include <QtTest>
 #include <linux/input-event-codes.h>
 
@@ -310,6 +311,65 @@ private Q_SLOTS:
         q.wrap = false;
         QVERIFY(!(p == q));
         QVERIFY(!DeckStore::parseProfile(DeckStore::serializeProfile(q)).profile.wrap);
+    }
+
+    // --- files -----------------------------------------------------------------------------
+    void theDefaultProfileIsOneEmptyPage()
+    {
+        const DeckProfile p = DeckStore::defaultProfile();
+        QCOMPARE(p.pages.size(), 1);
+        QCOMPARE(p.pages[0].id, QString("main"));
+        QCOMPARE(p.start, QString("main"));
+        QVERIFY(p.pages[0].keys.isEmpty());
+        QCOMPARE(p.brightness, DeckSettings{}.brightness);
+        QVERIFY(!p.wrap);
+        QVERIFY(DeckStore::parseProfile(DeckStore::serializeProfile(p)).ok());
+    }
+    void aMissingFileGivesTheDefaultProfile()
+    {
+        QTemporaryDir d;
+        const auto r = DeckStore::loadProfile(d.filePath("nope.json"));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(r.profile == DeckStore::defaultProfile());
+    }
+    void saveAndLoadRoundTripAndCreateTheDirectory()
+    {
+        QTemporaryDir d;
+        const QString path = d.filePath("sub/dir/deck.json");
+        const DeckProfile p = twoPages();
+        QString err;
+        QVERIFY2(DeckStore::saveProfile(path, p, &err), qPrintable(err));
+        const auto r = DeckStore::loadProfile(path);
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(r.profile == p);
+    }
+    void aBrokenFileIsAnErrorNamingIt()
+    {
+        QTemporaryDir d;
+        QFile f(d.filePath("deck.json"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("{oops");
+        f.close();
+        const auto r = DeckStore::loadProfile(d.filePath("deck.json"));
+        QVERIFY(!r.ok());
+        QVERIFY(r.error.contains("deck.json"));
+    }
+    void aVersion1FileOnDiskLoadsAsOnePage()
+    {
+        QTemporaryDir d;
+        DeckSettings s;
+        s.brightness = 12;
+        s.page = {{4, "x", {}}};
+        QVERIFY(DeckStore::save(d.filePath("deck.json"), s));
+        const auto r = DeckStore::loadProfile(d.filePath("deck.json"));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(r.profile.settingsFor(r.profile.start) == s);
+    }
+    void savingToAnUnwritablePlaceFailsWithAMessage()
+    {
+        QString err;
+        QVERIFY(!DeckStore::saveProfile("/proc/nonexistent/deck.json", DeckStore::defaultProfile(), &err));
+        QVERIFY(!err.isEmpty());
     }
 
     // --- the view of one page ---------------------------------------------------------------
