@@ -1,0 +1,133 @@
+# Ulanzi D200: what we know
+
+Source: static analysis of `Win_Ulanzi_Studio_V3.4.16.20261117.exe` (`tools/extract_installer.py`) and the
+real device. Confidence: **[V]** verified on hardware, **[D]** read in the disassembly, **[S]** inferred from
+strings or names only, **[?]** unknown.
+
+## Packaging of the Windows app
+- Modified NSIS installer (64-bit length fields, per-file LZMA), 2669 files. 7-Zip cannot open it.
+- `UlanziDeck.exe`: Qt 6 C++ (Widgets + QML + QtWebEngine), MSVC, hidapi statically linked. [D]
+- `Ulanzi_Studio.dll`: generic "Kehwin" multi-device SDK (mice, mics, dials, LEDs). Probably not the D200 path. [S]
+- `UlanziTCBle.dll` BLE, `countly.dll` analytics, `vac*`/`wdmdrvmgr.exe` virtual audio cable (Windows-only driver).
+- Plugin runtimes shipped: Node (`nodejs/node.exe`), Python 3.14 + `websockets`. [S]
+- `ustudio-cli` (+ `hooks/`, `installers/`): installs hooks for AI coding agents and drives the indicator light by state. [S]
+- Cloud: `api.ulanzistudio.com` (`/deck/firmware?pid=d200&ver=`, `/deck/software?os=`), `countly.ulanzistudio.com`.
+
+## Device and transport
+- USB `2207:0019`, product "ulanzi" (Zkswe / Rockchip VID). [V]
+- Interface 0 (`hidraw`): vendor channel, 1024-byte Input and Output reports, **no report ID**. [V]
+- Interface 1: standard boot keyboard (the device can type by itself). [V]
+- Needs a udev rule (`TAG+="uaccess"`); see `data/70-ulanzi-d200.rules`.
+- Idle device sends nothing unprompted (6 s passive read). [V]
+- **Standalone mode [V]:** with no host software, pressing the keys produces *no* traffic on interface 0 (120 s
+  capture, every key pressed). The keys instead type their stored shortcuts through interface 1 (the boot
+  keyboard); one of them sent ESC. So key events on the control channel (cmd 0x0101) are probably only emitted
+  after the host configures the device (button manifest / "report to host" mode). Needs the outbound command table.
+- Factory standalone profile [V, capture on interface 1, boot-keyboard reports `[mod, 0, key, 0...]`]: macOS-style
+  chords (Meta = Cmd): Cmd+Z, C, V, X, A, F, R, Shift+Cmd+Z, Shift+Cmd+3, Shift+Cmd+4, and one key that types
+  `www.ulanzistudio.com<Enter>`. Interface 0 stayed silent through all of it (0 packets). On Linux, Meta is the Super
+  key, so the factory keys do the wrong thing until a profile is uploaded.
+- Both interfaces are also bound by the kernel as input devices (`event256`, `event257`). Our daemon must not grab
+  the keyboard interface blindly: while a profile is not uploaded, key presses reach the desktop as real keystrokes.
+
+## Frame (both directions) [D]
+```
+off 0   2  magic 0x7C 0x7C
+off 2   2  command (hi, lo)   -- byte order of the pair as the app stores them; see below
+off 4   4  payload length (little-endian) -- [?] endianness not yet confirmed on the wire
+off 8   .. payload
+```
+Writer (`0x14057ec20`) pads the whole message to a multiple of 0x400 and sends it in 1024-byte HID writes.
+Receiver (`UlanziDeck::OnDeckFrameReceived(DeckFrame, QString serial)`, `0x1401a8640`) reads `[2]`, `[3]`, `[4..]`.
+
+## Third-party reference ([R] = reported, then cross-checked with our disassembly where noted)
+Public prior art, read as claims, not copied: redphx/strmdck (MIT, source only, empty README) and the official
+UlanziTechnology/UlanziDeckPlugin-SDK (Apache-2.0). Our implementation is written from scratch.
+- Framing [R, matches D]: 1024-byte packets, `7C 7C`, command big-endian u16, length little-endian u32, payload zero-padded.
+- Commands [R]:
+  - out 0x0001 SET_BUTTONS (zip), 0x000D PARTIAL_UPDATE (same zip format), 0x0006 SET_SMALL_WINDOW_DATA,
+    0x000A SET_BRIGHTNESS (ASCII decimal), 0x000B SET_LABEL_STYLE (JSON: Align, Color(int), FontName, ShowTitle, Size, Weight)
+  - in 0x0101 BUTTON (payload `[state, index 0..12, 0x01, pressed]`) [matches D], 0x0303 DEVICE_INFO (NUL-terminated ASCII) [0x03 matches D]
+  - small window payload: ASCII `mode|cpu|mem|HH:MM:SS|gpu`, mode 0 stats, 1 clock, 2 background. The app sends it
+    periodically (strmdck's `keep_alive` is a 0x0006 packet), so the device likely reverts without it. Interval unknown.
+- Button zip [R]: folder `page/` with `manifest.json` (keys `"<col>_<row>"` -> `{"State":0,"ViewParam":[{"Text","Icon":"icons/x.png"}]}`),
+  `icons/*` (196x196). First packet: header + first 1016 zip bytes; each continuation packet is a raw 1024 bytes of zip with
+  no header. **Device bug [R]:** a continuation packet whose first byte is 0x00 or 0x7C breaks the transfer; strmdck rebuilds
+  the zip with a random `dummy.txt` until no such byte lands at offsets 1016 + 1024*n. Must be handled and tested.
+- Not documented anywhere we found: which HID interface (ours: interface 0), whether anything must be sent before key events
+  are reported (probably the first SET_BUTTONS), knob/dial events (D200 has none; D200X/Dial do).
+- Our own 0x0E / 0x0F sends (loops over 0x78-byte records, from the disassembly) are not in strmdck: unknown, other devices.
+
+### Official plugin WebSocket protocol [R, Apache-2.0 SDK; host = server]
+- Host listens on `ws://127.0.0.1:3906`; plugin is launched with `argv[2]=address, argv[3]=port, argv[4]=language`
+  (`.js` via Node 20, `.html` in a QWebEngineView). First plugin message: `{"code":0,"cmd":"connected","uuid":"<plugin uuid>"}`.
+- Messages are JSON `{cmd, uuid, key, actionid, ...}`. UUID with 4 segments = main service, more = action.
+- Host to plugin: add, run, keydown, keyup, setactive, clear, paramfromapp, paramfromplugin, dialdown, dialup, dialrotate,
+  didReceiveSettings, didReceiveGlobalSettings, sendToPlugin, sendToPropertyInspector, selectdialog.
+- Plugin to host: paramfromplugin, toast, openurl, openview, selectdialog, logMessage, hotkey, showAlert, sendToPlugin,
+  sendToPropertyInspector, get/setSettings, get/setGlobalSettings, state (statelist, icon types 0..4), setState, setImage,
+  setTitle, setFeedbackLayout, setFeedback.
+- Manifest: Author, Name, Icon, Version, CodePath, Type "JavaScript", UUID (4 segments), Actions[] (Name, Icon, UUID,
+  PropertyInspectorPath, States[], Controllers Keypad|Encoder, Devices, SupportedInMultiActions), OS, Software.
+- The written protocol document (V2.1.2 / V3.1.0) was not found; verify message details against the bundled
+  plugins and a live host before relying on them.
+
+## Hardware tests
+- 2026-12-07: wrote one 1024-byte frame `7C 7C 00 0A | 02 00 00 00 | "50"` + zero padding to `hidraw15` (no report ID):
+  accepted, no reply packet; the buttons went off and came back on. The identical frame again: no visible effect.
+  Consistent with SET_BRIGHTNESS applying (50 already current) or with a one-time wake. Not yet distinguished.
+- Same day: `"20"` dimmed the screens, 6 s later `"90"` brightened them; no replies. **0x000A SET_BRIGHTNESS [V]**: ASCII decimal
+  payload, no reply, no handshake needed. Device left at 90 (Windows default is 86).
+  First entry for the daemon's outbound whitelist.
+- Small window `0x0006` payload `1|0|0|12:34:56|0` [V]: the large bottom-right cell showed the clock, drawn over the stored
+  ulanzistudio.com background image (clock mode overlays the cell's background; mode 2 "background" is presumably the image
+  alone). First send got one reply: `7C 7C 03 03`, length 0x3F6, JSON text starting `"SerialNumber"`
+  (contains the device serial: never commit captured replies). An identical resend got no reply, so DEVICE_INFO is
+  probably sent once on first host contact; trigger condition not yet known.
+
+- **0x0001 SET_BUTTONS [V]** (zip, 504 bytes, one packet): files at the zip root (`manifest.json`, `icons/test.png`), deflate
+  level 1, no directory entries. Keys "0_0" (Text + 196x196 PNG icon) and "1_0" (Text only) appeared as sent; **the other
+  keys kept their previous contents** (upload merges). The device replied with one frame, cmd 0x010B, length field 1014,
+  all-zero payload (looks like an ack; unconfirmed).
+- **Host session / keep-alive [V]:** with no host packets for roughly 40 to 60 s after the upload, every key reverted to the
+  factory abstract theme. While a 0x0006 clock packet was sent every 2 s, key events flowed on interface 0. The real timeout
+  and the minimum keep-alive interval are not measured yet.
+- **0x0101 key events [V]:** payload `[01, index, 01, pressed]`, index 0..12 = row*5+col, pressed 1/0; reported only while the
+  host session is alive (keep-alive running). The length field of incoming frames is always 1014 (padding), not the payload size.
+- **Index 13 = the large cell [V]:** payload `[state, 0d, 01, pressed]`. The device cycles the cell's small-window state locally:
+  each press reports `state` = 0xC8, 0xC9, 0xCA, 0xCB, ... (a counter, 4 presses seen, no wrap yet), and the next 0x0006 packet
+  resets it (a release after the reset came back as `01`). So treat any index-13 event as "large cell pressed" and ignore
+  the first byte; do not rely on it as a mode. Whether the display itself changes per press was not checked.
+- **Keep-alive interval [V, partial]:** a 0x0006 packet every 10 s was enough to keep key events flowing (2 s also worked);
+  the real timeout is between 10 s and ~40 s, not measured yet.
+
+- **0x000B SET_LABEL_STYLE [V]:** text labels from a SET_BUTTONS upload were invisible (both Python-built and our own zip)
+  until the host sent `{"Align":"bottom","Color":16777215,"FontName":"Source Han Sans SC","ShowTitle":true,"Size":10,"Weight":80}`
+  (the Windows app's own `Font` setting). Sent right before the page upload; afterwards both labels appeared. Not yet
+  tested: whether the style alone updates an already uploaded page, and other fonts. This second upload got no 0x010B reply.
+- **Our own page builder [V]:** `buildPageZip` output (482 bytes, compact JSON) was accepted and showed the same blue and black
+  keys as the Python-built zip, with labels once the style was set.
+
+- **Keep-alive 5 s [V]:** `D200Client` held a session for 30 s with a 0x0006 packet every 5 s; all 13 keys and the large cell
+  reported press/release in order throughout.
+
+## Commands seen
+| cmd | dir | meaning | confidence |
+|---|---|---|---|
+| 0x0101 (hi=lo=1) | in | key event; payload 4 bytes logged as key/position/type/status; row = pos / columns, col = pos % columns | [D], not yet seen on wire |
+| 0x?003 | in | base info reply: brightness, sleep time | [D] |
+| 0x?00B | in | lock status | [S] |
+| 0x000E, 0x000F | out | sent in loops over 0x78-byte records | [D], meaning unknown |
+| others | out | button images via `SendZip/TempFiles.zip`, small-window data, brightness | [?] |
+
+The dispatcher special-cases position 13 (col 3, row 2): the large 2x1 cell from `device_type_source.json`.
+
+## Plugin system [S]
+- Folder `*.ulanziPlugin/`: `manifest.json` (Name, Icon, Author, Version, UUID, CodePath, PrivateAPI, Actions[]),
+  locale JSON files, `Images/`, optional property-inspector page.
+- Action: UUID, Name, Tooltip, Icon, States[] (Image, MultiActionImage), SupportedInMultiActions,
+  `Devices` filters (`"~AU05"`), `Controllers: ["Encoder"]` for knobs.
+- The app hosts a `QWebSocketServer` (`core/plugin/websocketserver.cpp`); plugins connect to it. JSON keys seen:
+  `uuid`, `actionid`, `pluginUuid`, `sendToPropertyInspector`, `protocolID`. Handshake and port: [?].
+- Profiles: `*.ulanziDeckProfile` = zip of `Profiles/<uuid>/{Images,Files}` plus JSON, `Version` 1.0 / 2.0.
+- Config: `device_type_source.json` (D200: 5x3, LargeItem 3_2 = [2,1]), `setting.json` (brightness, font).
