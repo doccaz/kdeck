@@ -209,6 +209,26 @@ private Q_SLOTS:
         QCOMPARE(svc->currentPage(), QString("a"));
     }
 
+    void aNotificationKeyReachesTheNotifierAndNothingIsTyped()
+    {
+        QList<std::pair<QString, QString>> shown;
+        actions->engine()->setNotifier([&shown](const QString &title, const QString &body) {
+            shown.append({title, body});
+            return true;
+        }); // never the real service from a test
+        DeckSettings s;
+        DeckKeySpec k;
+        k.index = 6;
+        k.action = *Action::fromNotifyText(QStringLiteral("Build done | passed"));
+        s.page = {k};
+        saveFile(s);
+        connectDevice();
+        world.last()->inject(keyReport(6, true));
+        world.last()->inject(keyReport(6, false));
+        QCOMPARE(shown, (QList<std::pair<QString, QString>>{{QStringLiteral("Build done"), QStringLiteral("passed")}}));
+        QVERIFY(sender.events.isEmpty());
+        QVERIFY(actions->error().isEmpty());
+    }
     void aKeyPressRunsTheActionFromTheSavedFile()
     {
         saveFile(withActions({{2, keysAction({KEY_LEFTCTRL, KEY_Z})}}));

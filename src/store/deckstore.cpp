@@ -445,6 +445,13 @@ DeckStore::ProfileResult DeckStore::parseProfile(const QByteArray &json)
         QString err;
         if (!parseShared(o, &r.profile.brightness, &r.profile.labelStyle, &err))
             return fail(err);
+        for (const char *key : {"name", "description"}) {
+            if (!o.contains(QLatin1String(key)))
+                continue;
+            if (!o[QLatin1String(key)].isString())
+                return fail(QStringLiteral("%1 must be a string").arg(QLatin1String(key)));
+            (QLatin1String(key) == QLatin1String("name") ? r.profile.name : r.profile.description) = o[QLatin1String(key)].toString();
+        }
         if (o.contains(QLatin1String("wrap"))) {
             if (!o[QLatin1String("wrap")].isBool())
                 return fail(QStringLiteral("wrap must be true or false"));
@@ -506,6 +513,10 @@ QByteArray DeckStore::serializeProfile(const DeckProfile &p)
     }
     QJsonObject root;
     root.insert(QStringLiteral("version"), 2);
+    if (!p.name.isEmpty())
+        root.insert(QStringLiteral("name"), p.name);
+    if (!p.description.isEmpty())
+        root.insert(QStringLiteral("description"), p.description);
     root.insert(QStringLiteral("brightness"), p.brightness);
     root.insert(QStringLiteral("labelStyle"), styleToJson(p.labelStyle));
     root.insert(QStringLiteral("start"), p.start);

@@ -4,6 +4,9 @@ After=graphical-session.target
 PartOf=graphical-session.target
 
 [Service]
+# The daemon owns org.kde.kulanzi on the session bus; systemd counts it as started once the name is taken.
+Type=dbus
+BusName=org.kde.kulanzi
 ExecStart=@KDE_INSTALL_FULL_BINDIR@/kulanzi-daemon
 Restart=on-failure
 RestartSec=3

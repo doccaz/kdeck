@@ -28,6 +28,7 @@ ColumnLayout {
         { value: "scroll", text: i18n("Scroll") },
         { value: "run", text: i18n("Run a command") },
         { value: "macro", text: i18n("Macro") },
+        { value: "notify", text: i18n("Show a notification") },
         { value: "next", text: i18n("Next page") },
         { value: "prev", text: i18n("Previous page") },
         { value: "back", text: i18n("Back (leave a folder)") },
@@ -45,6 +46,7 @@ ColumnLayout {
         keysField.text = c && c.kind === "keys" ? c.actionText : ""
         runField.text = c && c.kind === "run" ? c.actionText : ""
         macroField.text = c && c.kind === "macro" ? c.actionText : ""
+        notifyField.text = c && c.kind === "notify" ? c.actionText : ""
         buttonBox.currentIndex = buttonBox.indexOfValue(c && c.kind === "click" ? c.actionText : "left")
         directionBox.currentIndex = directionBox.indexOfValue(c && c.kind === "scroll" ? c.actionText : "up")
         notchesBox.value = c && c.kind === "scroll" ? c.amount : 1
@@ -64,6 +66,7 @@ ColumnLayout {
         case "scroll": text = directionBox.currentValue; break
         case "run": text = runField.text; break
         case "macro": text = macroField.text; break
+        case "notify": text = notifyField.text; break
         case "goto": case "folder": text = pageBox.currentValue; break
         }
         error = editor.setKeyAction(keyIndex, draftKind, text, holdBox.checked, notchesBox.value)
@@ -230,6 +233,15 @@ ColumnLayout {
             Layout.fillWidth: true
             visible: ed.draftKind === "macro"
             placeholderText: i18n("ctrl+a; wait 100; click left; scroll down 2")
+            onEditingFinished: ed.apply()
+        }
+        QQC2.TextField {
+            id: notifyField
+            objectName: "notifyField"
+            Kirigami.FormData.label: i18n("Notification:")
+            Layout.fillWidth: true
+            visible: ed.draftKind === "notify"
+            placeholderText: i18n("Title | text (the text is optional)")
             onEditingFinished: ed.apply()
         }
         QQC2.ComboBox {

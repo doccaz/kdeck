@@ -32,6 +32,10 @@ public:
     /// How programs are started (a Run action). The default starts them detached, with no shell; tests replace it.
     using Launcher = std::function<bool(const QString &program, const QStringList &args)>;
     void setLauncher(Launcher launcher) { m_launcher = std::move(launcher); }
+    /// How a Notify action is shown. The default fails (the daemon installs the desktop's notification service);
+    /// tests replace it. Returns whether the notification could be shown.
+    using Notifier = std::function<bool(const QString &title, const QString &body)>;
+    void setNotifier(Notifier notifier) { m_notifier = std::move(notifier); }
     /// How often a held scroll action repeats, in milliseconds.
     void setScrollRepeatInterval(int ms) { m_scrollTimer.setInterval(ms); }
 
@@ -64,6 +68,7 @@ private:
     QHash<int, Action> m_scrolling; ///< key -> the scroll it repeats while held
     QTimer m_scrollTimer;
     Launcher m_launcher;
+    Notifier m_notifier;
     struct MacroRun {
         Action action;
         int next = 0;

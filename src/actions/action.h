@@ -36,7 +36,7 @@ struct MacroStep {
 /// short macro. For keys, clicks and scrolls a "tap" happens when the button goes down, and a "hold" keeps the keys or
 /// the mouse button down (or keeps scrolling) until the button comes up.
 struct Action {
-    enum Type { Keys, Click, Scroll, Run, Macro };
+    enum Type { Keys, Click, Scroll, Run, Macro, Notify };
     enum ScrollDirection { ScrollUp, ScrollDown, ScrollLeft, ScrollRight };
     static int maxKeys() { return 6; }
     static int maxNotches() { return 20; }
@@ -52,6 +52,8 @@ struct Action {
     int notches = 1;                ///< Scroll: wheel notches per step (a hold repeats the step)
     QString program;       ///< Run: never passed through a shell
     QStringList args;
+    QString title;         ///< Notify: the notification's title (required)
+    QString message;       ///< Notify: its body (optional)
     QList<MacroStep> steps; ///< Macro
 
     bool isValid() const;
@@ -71,6 +73,10 @@ struct Action {
     static std::optional<Action> fromMacroText(const QString &text);
     static QString macroTextProblem(const QString &text);
     QString macroText() const; ///< empty unless this is a Macro
+    /// A notification typed as "Title | body" (only the first | splits; the body is optional).
+    static std::optional<Action> fromNotifyText(const QString &text);
+    static QString notifyTextProblem(const QString &text); ///< empty when the text is a valid notification
+    QString notifyText() const;                            ///< empty unless this is a Notify action
     /// "Ctrl+Shift+Z", "Hold Space", "Middle click", "Scroll down x3", "Run firefox", "Macro: ctrl+a; wait 100"
     QString summary() const;
     bool operator==(const Action &o) const;

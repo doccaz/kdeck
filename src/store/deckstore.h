@@ -57,11 +57,13 @@ struct DeckProfile {
     D200::LabelStyle labelStyle;
     QList<DeckPage> pages; // never empty once parsed
     QString start;         // the id of the page shown first
+    QString name;          // optional: what a preset is called
+    QString description;   // optional: what a preset is for
     bool wrap = false;     // do next/prev go round the ends? (otherwise they stop there)
     bool operator==(const DeckProfile &o) const
     {
         return brightness == o.brightness && labelStyle.toJson() == o.labelStyle.toJson() && pages == o.pages && start == o.start
-            && wrap == o.wrap;
+            && wrap == o.wrap && name == o.name && description == o.description;
     }
     const DeckPage *page(const QString &id) const;
     // The shared values plus one page's keys: what the manager and the action engine work with. An unknown id gives no keys.

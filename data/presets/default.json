@@ -1,0 +1,707 @@
+{
+  "version": 2,
+  "name": "Everyday",
+  "description": "Common KDE apps, browser, media, editing and desktop shortcuts. The big clock button turns to the next page.",
+  "start": "apps",
+  "wrap": true,
+  "pages": [
+    {
+      "id": "apps",
+      "name": "Apps",
+      "keys": [
+        {
+          "index": 0,
+          "text": "Firefox",
+          "action": {
+            "type": "run",
+            "program": "firefox"
+          }
+        },
+        {
+          "index": 1,
+          "text": "Chrome",
+          "action": {
+            "type": "run",
+            "program": "google-chrome-stable"
+          }
+        },
+        {
+          "index": 2,
+          "text": "Chromium",
+          "action": {
+            "type": "run",
+            "program": "chromium"
+          }
+        },
+        {
+          "index": 3,
+          "text": "Brave",
+          "action": {
+            "type": "run",
+            "program": "brave"
+          }
+        },
+        {
+          "index": 4,
+          "text": "Files",
+          "action": {
+            "type": "run",
+            "program": "dolphin"
+          }
+        },
+        {
+          "index": 5,
+          "text": "Terminal",
+          "action": {
+            "type": "run",
+            "program": "konsole"
+          }
+        },
+        {
+          "index": 6,
+          "text": "Kate",
+          "action": {
+            "type": "run",
+            "program": "kate"
+          }
+        },
+        {
+          "index": 7,
+          "text": "Settings",
+          "action": {
+            "type": "run",
+            "program": "systemsettings"
+          }
+        },
+        {
+          "index": 8,
+          "text": "Discover",
+          "action": {
+            "type": "run",
+            "program": "plasma-discover"
+          }
+        },
+        {
+          "index": 9,
+          "text": "Monitor",
+          "action": {
+            "type": "run",
+            "program": "plasma-systemmonitor"
+          }
+        },
+        {
+          "index": 10,
+          "text": "‹ Prev",
+          "action": {
+            "type": "page",
+            "op": "prev"
+          }
+        },
+        {
+          "index": 11,
+          "text": "Capture",
+          "action": {
+            "type": "run",
+            "program": "spectacle"
+          }
+        },
+        {
+          "index": 12,
+          "text": "Calc",
+          "action": {
+            "type": "run",
+            "program": "kcalc"
+          }
+        },
+        {
+          "index": 13,
+          "action": {
+            "type": "page",
+            "op": "next"
+          }
+        }
+      ]
+    },
+    {
+      "id": "browser",
+      "name": "Browser",
+      "keys": [
+        {
+          "index": 0,
+          "text": "New tab",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "t"
+            ]
+          }
+        },
+        {
+          "index": 1,
+          "text": "Close tab",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "w"
+            ]
+          }
+        },
+        {
+          "index": 2,
+          "text": "Reopen",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "shift",
+              "t"
+            ]
+          }
+        },
+        {
+          "index": 3,
+          "text": "Prev tab",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "pageup"
+            ]
+          }
+        },
+        {
+          "index": 4,
+          "text": "Next tab",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "pagedown"
+            ]
+          }
+        },
+        {
+          "index": 5,
+          "text": "Back",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "alt",
+              "left"
+            ]
+          }
+        },
+        {
+          "index": 6,
+          "text": "Forward",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "alt",
+              "right"
+            ]
+          }
+        },
+        {
+          "index": 7,
+          "text": "Reload",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "f5"
+            ]
+          }
+        },
+        {
+          "index": 8,
+          "text": "Address",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "l"
+            ]
+          }
+        },
+        {
+          "index": 9,
+          "text": "Find",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "f"
+            ]
+          }
+        },
+        {
+          "index": 10,
+          "text": "‹ Prev",
+          "action": {
+            "type": "page",
+            "op": "prev"
+          }
+        },
+        {
+          "index": 11,
+          "text": "Zoom -",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "minus"
+            ]
+          }
+        },
+        {
+          "index": 12,
+          "text": "Zoom +",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "equal"
+            ]
+          }
+        },
+        {
+          "index": 13,
+          "action": {
+            "type": "page",
+            "op": "next"
+          }
+        }
+      ]
+    },
+    {
+      "id": "media",
+      "name": "Media",
+      "keys": [
+        {
+          "index": 0,
+          "text": "Play/Pause",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "playpause"
+            ]
+          }
+        },
+        {
+          "index": 1,
+          "text": "Previous",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "previoussong"
+            ]
+          }
+        },
+        {
+          "index": 2,
+          "text": "Next",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "nextsong"
+            ]
+          }
+        },
+        {
+          "index": 3,
+          "text": "Stop",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "stopcd"
+            ]
+          }
+        },
+        {
+          "index": 4,
+          "text": "Mute",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "mute"
+            ]
+          }
+        },
+        {
+          "index": 5,
+          "text": "Vol -",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "volumedown"
+            ]
+          }
+        },
+        {
+          "index": 6,
+          "text": "Vol +",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "volumeup"
+            ]
+          }
+        },
+        {
+          "index": 7,
+          "text": "Mic mute",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "micmute"
+            ]
+          }
+        },
+        {
+          "index": 8,
+          "text": "Dimmer",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "brightnessdown"
+            ]
+          }
+        },
+        {
+          "index": 9,
+          "text": "Brighter",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "brightnessup"
+            ]
+          }
+        },
+        {
+          "index": 10,
+          "text": "‹ Prev",
+          "action": {
+            "type": "page",
+            "op": "prev"
+          }
+        },
+        {
+          "index": 13,
+          "action": {
+            "type": "page",
+            "op": "next"
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit",
+      "name": "Edit",
+      "keys": [
+        {
+          "index": 0,
+          "text": "Copy",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "c"
+            ]
+          }
+        },
+        {
+          "index": 1,
+          "text": "Cut",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "x"
+            ]
+          }
+        },
+        {
+          "index": 2,
+          "text": "Paste",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "v"
+            ]
+          }
+        },
+        {
+          "index": 3,
+          "text": "Undo",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "z"
+            ]
+          }
+        },
+        {
+          "index": 4,
+          "text": "Redo",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "shift",
+              "z"
+            ]
+          }
+        },
+        {
+          "index": 5,
+          "text": "Select all",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "a"
+            ]
+          }
+        },
+        {
+          "index": 6,
+          "text": "Save",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "s"
+            ]
+          }
+        },
+        {
+          "index": 7,
+          "text": "Find",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "f"
+            ]
+          }
+        },
+        {
+          "index": 8,
+          "text": "Replace",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "r"
+            ]
+          }
+        },
+        {
+          "index": 9,
+          "text": "Print",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "p"
+            ]
+          }
+        },
+        {
+          "index": 10,
+          "text": "‹ Prev",
+          "action": {
+            "type": "page",
+            "op": "prev"
+          }
+        },
+        {
+          "index": 11,
+          "text": "New",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "n"
+            ]
+          }
+        },
+        {
+          "index": 12,
+          "text": "Open",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "o"
+            ]
+          }
+        },
+        {
+          "index": 13,
+          "action": {
+            "type": "page",
+            "op": "next"
+          }
+        }
+      ]
+    },
+    {
+      "id": "desktop",
+      "name": "Desktop",
+      "keys": [
+        {
+          "index": 0,
+          "text": "Overview",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "meta",
+              "w"
+            ]
+          }
+        },
+        {
+          "index": 1,
+          "text": "Desktop",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "meta",
+              "d"
+            ]
+          }
+        },
+        {
+          "index": 2,
+          "text": "Lock",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "meta",
+              "l"
+            ]
+          }
+        },
+        {
+          "index": 3,
+          "text": "Run…",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "alt",
+              "space"
+            ]
+          }
+        },
+        {
+          "index": 4,
+          "text": "Clipboard",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "meta",
+              "v"
+            ]
+          }
+        },
+        {
+          "index": 5,
+          "text": "Screenshot",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "print"
+            ]
+          }
+        },
+        {
+          "index": 6,
+          "text": "Region",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "meta",
+              "shift",
+              "print"
+            ]
+          }
+        },
+        {
+          "index": 7,
+          "text": "Tile left",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "meta",
+              "left"
+            ]
+          }
+        },
+        {
+          "index": 8,
+          "text": "Tile right",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "meta",
+              "right"
+            ]
+          }
+        },
+        {
+          "index": 9,
+          "text": "Maximize",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "meta",
+              "up"
+            ]
+          }
+        },
+        {
+          "index": 10,
+          "text": "‹ Prev",
+          "action": {
+            "type": "page",
+            "op": "prev"
+          }
+        },
+        {
+          "index": 11,
+          "text": "Close",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "alt",
+              "f4"
+            ]
+          }
+        },
+        {
+          "index": 12,
+          "text": "Tasks",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "esc"
+            ]
+          }
+        },
+        {
+          "index": 13,
+          "action": {
+            "type": "page",
+            "op": "next"
+          }
+        }
+      ]
+    }
+  ]
+}

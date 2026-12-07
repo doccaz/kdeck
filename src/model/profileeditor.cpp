@@ -36,6 +36,7 @@ QString kindOf(const DeckKeySpec *k)
         case Action::Scroll: return QStringLiteral("scroll");
         case Action::Run: return QStringLiteral("run");
         case Action::Macro: return QStringLiteral("macro");
+        case Action::Notify: return QStringLiteral("notify");
         }
     }
     return QStringLiteral("none");
@@ -59,6 +60,7 @@ QString actionTextOf(const DeckKeySpec *k)
         }
     case Action::Run: return a.commandText();
     case Action::Macro: return a.macroText();
+    case Action::Notify: return a.notifyText();
     }
     return {};
 }
@@ -418,6 +420,33 @@ QString ProfileEditor::setKeyIconFromFile(int index, const QUrl &source)
     return setKeyIcon(index, path);
 }
 
+QVariantList ProfileEditor::presets() const
+{
+    QVariantList out;
+    for (const PresetInfo &i : m_presets.list())
+        out.append(QVariantMap{{QStringLiteral("id"), i.id}, {QStringLiteral("name"), i.name}, {QStringLiteral("description"), i.description}});
+    return out;
+}
+
+QString ProfileEditor::loadPreset(const QString &id)
+{
+    QString err;
+    const auto preset = m_presets.load(id, &err);
+    if (!preset)
+        return err;
+    DeckProfile next = *preset;
+    next.brightness = m_p.brightness;       // the user's own settings stay
+    next.labelStyle = m_p.labelStyle;
+    next.name.clear();                      // and a preset's name is not copied into their file
+    next.description.clear();
+    m_p = next;
+    m_selected = m_p.start;
+    Q_EMIT selectedPageChanged();
+    Q_EMIT settingsChanged();
+    edited(-1, true);
+    return {};
+}
+
 int ProfileEditor::pageReferences(const QString &id) const
 {
     int n = 0;
@@ -505,6 +534,10 @@ QString ProfileEditor::setKeyAction(int index, const QString &kind, const QStrin
         action = Action::fromCommandText(text);
         if (!action)
             return Action::commandTextProblem(text);
+    } else if (kind == QLatin1String("notify")) {
+        action = Action::fromNotifyText(text);
+        if (!action)
+            return Action::notifyTextProblem(text);
     } else if (kind == QLatin1String("macro")) {
         action = Action::fromMacroText(text);
         if (!action)

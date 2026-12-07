@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Kulanzi contributors
 # SPDX-License-Identifier: BSD-3-Clause
 
-add_library(kulanzi_daemoncore STATIC deckmanager.h deckmanager.cpp deckservice.h deckservice.cpp deckdbus.h deckdbus.cpp deckactions.h deckactions.cpp navigator.h navigator.cpp)
+add_library(kulanzi_daemoncore STATIC deckmanager.h deckmanager.cpp deckservice.h deckservice.cpp deckdbus.h deckdbus.cpp deckactions.h deckactions.cpp navigator.h navigator.cpp desktopnotifier.h desktopnotifier.cpp)
 target_include_directories(kulanzi_daemoncore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(kulanzi_daemoncore PUBLIC kulanzi_store kulanzi_core kulanzi_actions Qt6::DBus Qt6::Gui)
 set_target_properties(kulanzi_daemoncore PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -27,3 +27,5 @@ set(KULANZI_UDEV_RULES_DIR "${CMAKE_INSTALL_PREFIX}/lib/udev/rules.d" CACHE PATH
 install(FILES ${CMAKE_SOURCE_DIR}/data/70-ulanzi-d200.rules DESTINATION ${KULANZI_UDEV_RULES_DIR})
 # Key actions send input through /dev/uinput.
 install(FILES ${CMAKE_SOURCE_DIR}/data/70-kulanzi-uinput.rules DESTINATION ${KULANZI_UDEV_RULES_DIR})
+# Ready-made profiles: the daemon shows "default" until the user changes something; the control panel can load any of them.
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/data/presets/ DESTINATION ${KDE_INSTALL_DATADIR}/kulanzi/presets FILES_MATCHING PATTERN "*.json")

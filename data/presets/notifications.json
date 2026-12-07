@@ -1,0 +1,138 @@
+{
+  "version": 2,
+  "name": "Notification test",
+  "description": "Every key shows a desktop notification, from a plain title to long text and symbols: a quick way to check that notifications work.",
+  "start": "notes",
+  "pages": [
+    {
+      "id": "notes",
+      "name": "Notifications",
+      "keys": [
+        {
+          "index": 0,
+          "text": "Title only",
+          "action": {
+            "type": "notify",
+            "title": "Hello from the deck"
+          }
+        },
+        {
+          "index": 1,
+          "text": "With text",
+          "action": {
+            "type": "notify",
+            "title": "Deck",
+            "text": "This notification has a title and a body."
+          }
+        },
+        {
+          "index": 2,
+          "text": "Long text",
+          "action": {
+            "type": "notify",
+            "title": "A longer one",
+            "text": "This is a much longer notification body, to see how the desktop wraps and truncates text: the quick brown fox jumps over the lazy dog, again and again, until the line is long enough to wrap onto a few lines."
+          }
+        },
+        {
+          "index": 3,
+          "text": "Unicode",
+          "action": {
+            "type": "notify",
+            "title": "Ünïcödé ✓",
+            "text": "Olá, mundo! こんにちは 🎛"
+          }
+        },
+        {
+          "index": 4,
+          "text": "Emoji",
+          "action": {
+            "type": "notify",
+            "title": "🎉 Party time",
+            "text": "Everything works."
+          }
+        },
+        {
+          "index": 5,
+          "text": "Build",
+          "action": {
+            "type": "notify",
+            "title": "Build finished",
+            "text": "All 21 test targets passed."
+          }
+        },
+        {
+          "index": 6,
+          "text": "Reminder",
+          "action": {
+            "type": "notify",
+            "title": "Stand up",
+            "text": "Time to stretch your legs."
+          }
+        },
+        {
+          "index": 7,
+          "text": "Warning",
+          "action": {
+            "type": "notify",
+            "title": "Battery low",
+            "text": "Plug in the charger soon."
+          }
+        },
+        {
+          "index": 8,
+          "text": "Message",
+          "action": {
+            "type": "notify",
+            "title": "New message",
+            "text": "Anna: are we still on for lunch?"
+          }
+        },
+        {
+          "index": 9,
+          "text": "Download",
+          "action": {
+            "type": "notify",
+            "title": "Download complete",
+            "text": "archive.tar.zst (1.2 GB)"
+          }
+        },
+        {
+          "index": 10,
+          "text": "Symbols",
+          "action": {
+            "type": "notify",
+            "title": "Symbols & <b>markup</b>",
+            "text": "Ampersand & less-than < greater-than >"
+          }
+        },
+        {
+          "index": 11,
+          "text": "Quote",
+          "action": {
+            "type": "notify",
+            "title": "\"Quoted\" title",
+            "text": "It's a 'quoted' body."
+          }
+        },
+        {
+          "index": 12,
+          "text": "Numbers",
+          "action": {
+            "type": "notify",
+            "title": "Counter: 1 2 3",
+            "text": "0123456789"
+          }
+        },
+        {
+          "index": 13,
+          "action": {
+            "type": "notify",
+            "title": "The big cell",
+            "text": "The large cell can show a notification too."
+          }
+        }
+      ]
+    }
+  ]
+}

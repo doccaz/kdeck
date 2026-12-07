@@ -79,6 +79,8 @@ class TstActionEngine : public QObject
     ActionEngine *engine = nullptr;
     QList<std::pair<QString, QStringList>> launched;
     bool launchSucceeds = true;
+    QList<std::pair<QString, QString>> notified;
+    bool notifySucceeds = true;
 
     void press(int k) { engine->onKey(k, true); }
     void release(int k) { engine->onKey(k, false); }
@@ -90,7 +92,14 @@ private Q_SLOTS:
         sender = FakeSender();
         launched.clear();
         launchSucceeds = true;
+        notified.clear();
+        notifySucceeds = true;
         engine = new ActionEngine(&sender, this);
+        // nor show a real notification
+        engine->setNotifier([this](const QString &title, const QString &body) {
+            notified.append({title, body});
+            return notifySucceeds;
+        });
         // never start a real program from a test (the default launcher would)
         engine->setLauncher([this](const QString &program, const QStringList &args) {
             launched.append({program, args});
@@ -262,6 +271,42 @@ private Q_SLOTS:
     }
 
     // ---- running a program ------------------------------------------------------------------------
+    void aNotifyActionShowsTheNotificationAndNeedsNoWorkingSender()
+    {
+        sender.up = false; // no /dev/uinput: a notification does not need it
+        bind({{4, *Action::fromNotifyText(QStringLiteral("Build done | All tests passed"))}});
+        press(4);
+        QCOMPARE(notified, (QList<std::pair<QString, QString>>{{QStringLiteral("Build done"), QStringLiteral("All tests passed")}}));
+        QVERIFY(engine->error().isEmpty());
+        QVERIFY(sender.events.isEmpty());
+        QVERIFY(launched.isEmpty());
+        release(4);
+        QCOMPARE(notified.size(), 1); // once per press
+    }
+    void aNotificationThatCannotBeShownIsReportedAndRecovers()
+    {
+        bind({{4, *Action::fromNotifyText(QStringLiteral("Hi"))}});
+        QSignalSpy err(engine, &ActionEngine::errorChanged);
+        notifySucceeds = false;
+        press(4);
+        QVERIFY(!engine->error().isEmpty());
+        QVERIFY(engine->error().contains(QStringLiteral("notification")));
+        QCOMPARE(err.count(), 1);
+        notifySucceeds = true;
+        press(4);
+        QVERIFY(engine->error().isEmpty());
+        QCOMPARE(err.count(), 2);
+    }
+    void aNotificationDoesNotDisturbWhatIsHeld()
+    {
+        bind({{1, keys({KEY_LEFTSHIFT}, true)}, {2, *Action::fromNotifyText(QStringLiteral("Hi"))}});
+        press(1);
+        press(2);
+        QVERIFY(sender.down().contains(KEY_LEFTSHIFT));
+        release(1);
+        QVERIFY(sender.down().isEmpty());
+        QCOMPARE(notified.size(), 1);
+    }
     void aRunActionLaunchesTheProgramWithItsArgumentsAndNoShell()
     {
         bind({{0, *Action::fromCommandText(QStringLiteral("notify-send \"two words\" $HOME; ls"))}});

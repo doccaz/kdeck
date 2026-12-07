@@ -75,6 +75,24 @@ private Q_SLOTS:
         }
     }
 
+    void mediaAndSystemKeysAreAvailable()
+    {
+        const QList<std::pair<const char *, int>> keys = {
+            {"playpause", KEY_PLAYPAUSE}, {"nextsong", KEY_NEXTSONG}, {"previoussong", KEY_PREVIOUSSONG}, {"stopcd", KEY_STOPCD},
+            {"volumeup", KEY_VOLUMEUP}, {"volumedown", KEY_VOLUMEDOWN}, {"mute", KEY_MUTE}, {"micmute", KEY_MICMUTE},
+            {"brightnessup", KEY_BRIGHTNESSUP}, {"brightnessdown", KEY_BRIGHTNESSDOWN}, {"print", KEY_SYSRQ}};
+        for (const auto &k : keys) {
+            QCOMPARE(KeyNames::codeFor(QString::fromLatin1(k.first)), k.second);
+            QCOMPARE(KeyNames::nameFor(k.second), QString::fromLatin1(k.first));
+            QVERIFY2(!KeyNames::displayFor(k.second).isEmpty(), k.first);
+            const auto a = Action::fromKeyText(QString::fromLatin1(k.first), false);
+            QVERIFY2(a && a->isValid(), k.first);
+        }
+        QCOMPARE(KeyNames::displayFor(KEY_PLAYPAUSE), QStringLiteral("Play/Pause"));
+        QCOMPARE(KeyNames::displayFor(KEY_SYSRQ), QStringLiteral("Print Screen"));
+        QCOMPARE(Action::fromKeyText(QStringLiteral("meta+print"), false)->keyText(), QStringLiteral("meta+print"));
+    }
+
     void aKeyComboParsesFromJson()
     {
         const auto a = Action::fromJson(QJsonDocument::fromJson("{\"type\":\"keys\",\"keys\":[\"ctrl\",\"shift\",\"z\"]}").object());
@@ -234,6 +252,110 @@ private Q_SLOTS:
     {
         QFETCH(QByteArray, json);
         QVERIFY(!Action::fromJson(QJsonDocument::fromJson(json).object()));
+    }
+
+    // ---- showing a notification ----
+    void aNotificationParsesFromTitleAndBodyAndRoundTrips()
+    {
+        const auto a = Action::fromNotifyText(QStringLiteral("  Build done | All 19 tests passed "));
+        QVERIFY(a);
+        QCOMPARE(a->type, Action::Notify);
+        QCOMPARE(a->title, QStringLiteral("Build done"));
+        QCOMPARE(a->message, QStringLiteral("All 19 tests passed"));
+        QCOMPARE(a->notifyText(), QStringLiteral("Build done | All 19 tests passed"));
+        QCOMPARE(a->summary(), QStringLiteral("Notify: Build done"));
+        QVERIFY(a->isValid());
+        QVERIFY(*Action::fromJson(a->toJson()) == *a);
+        QVERIFY(*Action::fromNotifyText(a->notifyText()) == *a);
+    }
+    void aTitleAloneIsEnoughAndOnlyTheFirstBarSplits()
+    {
+        const auto a = Action::fromNotifyText(QStringLiteral("Just a title"));
+        QVERIFY(a);
+        QCOMPARE(a->title, QStringLiteral("Just a title"));
+        QVERIFY(a->message.isEmpty());
+        QCOMPARE(a->notifyText(), QStringLiteral("Just a title"));
+        const auto b = Action::fromNotifyText(QStringLiteral("A | b | c"));
+        QCOMPARE(b->title, QStringLiteral("A"));
+        QCOMPARE(b->message, QStringLiteral("b | c"));
+        QCOMPARE(b->notifyText(), QStringLiteral("A | b | c"));
+        QCOMPARE(Action::fromNotifyText(QStringLiteral("Title |"))->message, QString());
+    }
+    void aNotificationIsNotRunThroughAnythingAndIsNotHeld()
+    {
+        Action a = *Action::fromNotifyText(QStringLiteral("x"));
+        QVERIFY(a.isValid());
+        a.hold = true;
+        QVERIFY(!a.isValid()); // there is nothing to hold
+        QVERIFY(Action::fromNotifyText(QStringLiteral("x"))->notifyText() == QStringLiteral("x"));
+        QCOMPARE(Action().notifyText(), QString()); // only a notification has notify text
+        QCOMPARE(Action::fromKeyText(QStringLiteral("a"), false)->notifyText(), QString());
+    }
+    void aNotificationHasExactLimitsOnTheModelToo()
+    {
+        Action a;
+        a.type = Action::Notify;
+        a.title = QString(100, QLatin1Char('t'));
+        QVERIFY(a.isValid());
+        a.title = QString(101, QLatin1Char('t'));
+        QVERIFY(!a.isValid());
+        a.title = QStringLiteral("t");
+        a.message = QString(500, QLatin1Char('b'));
+        QVERIFY(a.isValid());
+        a.message = QString(501, QLatin1Char('b'));
+        QVERIFY(!a.isValid());
+        a.message = QString(QChar(0));
+        QVERIFY(!a.isValid());
+        a.message.clear();
+        a.title = QString(QChar(0));
+        QVERIFY(!a.isValid());
+        a.title.clear();
+        QVERIFY(!a.isValid()); // a title is required
+    }
+    void badNotificationsAreRefusedWithAReason_data()
+    {
+        QTest::addColumn<QString>("text");
+        QTest::newRow("empty") << "";
+        QTest::newRow("spaces") << "   ";
+        QTest::newRow("no title") << "| only a body";
+        QTest::newRow("title too long") << QString(101, QLatin1Char('t'));
+        QTest::newRow("body too long") << (QStringLiteral("t | ") + QString(501, QLatin1Char('b')));
+        QTest::newRow("nul") << QStringLiteral("a\0b").replace(QLatin1Char('0'), QChar(0));
+    }
+    void badNotificationsAreRefusedWithAReason()
+    {
+        QFETCH(QString, text);
+        QVERIFY(!Action::fromNotifyText(text));
+        QVERIFY(!Action::notifyTextProblem(text).isEmpty());
+    }
+    void goodNotificationTextHasNoProblem()
+    {
+        QVERIFY(Action::notifyTextProblem(QStringLiteral("Title | body")).isEmpty());
+        QVERIFY(Action::notifyTextProblem(QString(100, QLatin1Char('t'))).isEmpty()); // exactly the limit
+        QVERIFY(Action::notifyTextProblem(QStringLiteral("t | ") + QString(500, QLatin1Char('b'))).isEmpty());
+    }
+    void notificationJsonIsStrict()
+    {
+        auto obj = [](const char *json) { return QJsonDocument::fromJson(json).object(); };
+        QVERIFY(Action::fromJson(obj("{\"type\":\"notify\",\"title\":\"Hi\"}")));
+        QVERIFY(Action::fromJson(obj("{\"type\":\"notify\",\"title\":\"Hi\",\"text\":\"there\"}")));
+        QVERIFY(!Action::fromJson(obj("{\"type\":\"notify\"}")));
+        QVERIFY(!Action::fromJson(obj("{\"type\":\"notify\",\"title\":\"\"}")));
+        QVERIFY(!Action::fromJson(obj("{\"type\":\"notify\",\"title\":5}")));
+        QVERIFY(!Action::fromJson(obj("{\"type\":\"notify\",\"title\":\"Hi\",\"text\":5}")));
+        QVERIFY(!Action::fromJson(obj("{\"type\":\"notify\",\"text\":\"no title\"}")));
+        QVERIFY(!Action::fromJson(obj("{\"type\":\"notify\",\"title\":\"Hi\",\"hold\":true}")));
+        const QJsonObject j = Action::fromNotifyText(QStringLiteral("Hi"))->toJson();
+        QCOMPARE(j.value(QStringLiteral("type")).toString(), QStringLiteral("notify"));
+        QCOMPARE(j.value(QStringLiteral("title")).toString(), QStringLiteral("Hi"));
+        QVERIFY(!j.contains(QStringLiteral("text"))); // nothing to say, nothing written
+    }
+    void notificationsDifferByTitleAndBody()
+    {
+        const auto a = *Action::fromNotifyText(QStringLiteral("A | x"));
+        QVERIFY(!(a == *Action::fromNotifyText(QStringLiteral("B | x"))));
+        QVERIFY(!(a == *Action::fromNotifyText(QStringLiteral("A | y"))));
+        QVERIFY(a == *Action::fromNotifyText(QStringLiteral("A | x")));
     }
 
     // ---- running a command ----

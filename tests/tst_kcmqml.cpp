@@ -19,6 +19,7 @@
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickView>
+#include <QFile>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -554,6 +555,31 @@ private Q_SLOTS:
         edit(item("macroField"), "ctrl+a; wait 100; click left");
         QCOMPARE(keyOn("a", 3)->action->steps.size(), 3);
     }
+    void aNotificationIsTypedAsTitleAndText()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        pick(item("kindBox"), "notify");
+        QVERIFY(item("notifyField")->isVisible());
+        QVERIFY(!item("holdBox")->isVisible()); // there is nothing to hold
+        QVERIFY(!keyOn("a", 3)); // nothing yet: no title to apply
+        edit(item("notifyField"), "Build done | All tests passed");
+        QVERIFY(keyOn("a", 3) && keyOn("a", 3)->action);
+        QCOMPARE(keyOn("a", 3)->action->type, Action::Notify);
+        QCOMPARE(keyOn("a", 3)->action->title, QString("Build done"));
+        QCOMPARE(keyOn("a", 3)->action->message, QString("All tests passed"));
+        QVERIFY(item("actionError")->property("text").toString().isEmpty());
+        edit(item("notifyField"), "| no title");
+        QVERIFY(!item("actionError")->property("text").toString().isEmpty());
+        QCOMPARE(keyOn("a", 3)->action->title, QString("Build done")); // the bad text changed nothing
+        // and the editor shows what a key already does
+        selectKey(4);
+        selectKey(3);
+        QCOMPARE(item("kindBox")->property("currentValue").toString(), QString("notify"));
+        QCOMPARE(item("notifyField")->property("text").toString(), QString("Build done | All tests passed"));
+        QVERIFY(item("notifyField")->isVisible());
+    }
     void pageActionsChooseATargetPage()
     {
         m_view = makeView();
@@ -828,18 +854,98 @@ private Q_SLOTS:
         QMetaObject::invokeMethod(weight, "valueModified");
         QCOMPARE(m_editor->profile().labelStyle.weight, 60);
     }
-    void theFontIsChosenFromTheInstalledFamilies()
+    void theFontIsTheDevicesFontNameTypedNotPickedFromTheDesktopsFonts()
     {
+        // The labels are drawn by the device, with its own fonts, so the desktop's installed fonts mean nothing here.
         m_view = makeView();
         QVERIFY(m_view);
         click(item("settingsTab"));
-        auto *box = item("fontBox");
-        QVERIFY(box);
-        QVERIFY(box->property("count").toInt() > 0);
-        const QString family = box->property("model").toStringList().first();
-        pick(box, family);
-        QCOMPARE(m_editor->fontName(), family);
+        auto *field = item("fontField");
+        QVERIFY(field);
+        QCOMPARE(field->property("text").toString(), m_editor->fontName()); // shows what is set, installed or not
+        edit(field, "Noto Sans");
+        QCOMPARE(m_editor->fontName(), QString("Noto Sans"));
+        edit(field, "  Droid Sans  ");
+        QCOMPARE(m_editor->fontName(), QString("Droid Sans")); // spaces around a name are not part of it
+        edit(field, "Noto Sans");
+        edit(field, "   ");
+        QCOMPARE(m_editor->fontName(), QString("Noto Sans")); // blank is not a font: kept
+        QCOMPARE(field->property("text").toString(), QString("Noto Sans")); // and the field shows what is really set
+        QVERIFY(item("fontNote")->isVisible());
+        m_editor->setFontName("Other");
+        QTRY_COMPARE(field->property("text").toString(), QString("Other")); // follows changes made elsewhere
         shot("settings");
+    }
+    // --- presets ----------------------------------------------------------------------------------
+    void writePreset(const QString &dir, const QString &id, const QByteArray &json)
+    {
+        QVERIFY(QDir().mkpath(dir));
+        QFile f(dir + "/" + id + ".json");
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(json);
+    }
+    void presetsAreOfferedAndShowTheirDescription()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "alpha", R"({"version":2,"name":"Alpha","description":"The first preset","pages":[{"id":"x","keys":[{"index":0,"text":"A1"}]}]})");
+        writePreset(d.path(), "beta", R"({"version":2,"name":"Beta","description":"The second preset","pages":[{"id":"y","keys":[{"index":0,"text":"B1"}]}]})");
+        m_editor->setPresetStore(PresetStore({d.path()}));
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        auto *box = item("presetBox");
+        QVERIFY(box);
+        QCOMPARE(box->property("count").toInt(), 2);
+        QCOMPARE(box->property("currentValue").toString(), QString("alpha"));
+        QCOMPARE(item("presetDescription")->property("text").toString(), QString("The first preset"));
+        pick(box, "beta");
+        QCOMPARE(item("presetDescription")->property("text").toString(), QString("The second preset"));
+        QVERIFY(!item("noPresets")->isVisible());
+        QVERIFY(item("loadPresetButton")->isEnabled());
+        shot("settings_presets");
+    }
+    void loadingAPresetReplacesThePagesAsAnUnsavedEdit()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "alpha", R"({"version":2,"name":"Alpha","description":"The first preset","pages":[{"id":"x","name":"Ex","keys":[{"index":0,"text":"A1"}]}]})");
+        m_editor->setPresetStore(PresetStore({d.path()}));
+        m_view = makeView();
+        QVERIFY(m_view);
+        QVERIFY(!m_editor->dirty());
+        click(item("settingsTab"));
+        click(item("loadPresetButton"));
+        QCOMPARE(m_editor->profile().pages.size(), 1);
+        QCOMPARE(m_editor->profile().pages[0].id, QString("x"));
+        QVERIFY(m_editor->dirty()); // nothing is sent until Apply
+        QVERIFY(item("presetError")->property("text").toString().isEmpty());
+        m_editor->revert();
+        QCOMPARE(m_editor->profile().pages.size(), 3);
+    }
+    void aPresetThatVanishedIsExplainedAndChangesNothing()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "alpha", R"({"version":2,"name":"Alpha","pages":[{"id":"x"}]})");
+        m_editor->setPresetStore(PresetStore({d.path()}));
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        QVERIFY(QFile::remove(d.filePath("alpha.json"))); // gone after the list was made
+        click(item("loadPresetButton"));
+        QVERIFY(!item("presetError")->property("text").toString().isEmpty());
+        QVERIFY(item("presetError")->isVisible());
+        QCOMPARE(m_editor->profile().pages.size(), 3); // nothing changed
+        QVERIFY(!m_editor->dirty());
+    }
+    void withoutPresetsTheSectionSaysSoAndTheButtonIsOff()
+    {
+        QTemporaryDir empty;
+        m_editor->setPresetStore(PresetStore({empty.path()}));
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        QVERIFY(item("noPresets")->isVisible());
+        QVERIFY(!item("presetBox")->isVisible());
+        QVERIFY(!item("loadPresetButton")->isEnabled());
     }
     void aChosenColourBecomesTheLabelColour()
     {

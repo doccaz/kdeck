@@ -32,6 +32,14 @@ void DeckService::setReloadDelay(int ms)
         m_reload.setInterval(ms);
 }
 
+bool DeckService::setFirstRunProfile(const DeckProfile &profile)
+{
+    if (!DeckStore::parseProfile(DeckStore::serializeProfile(profile)).ok())
+        return false;
+    m_firstRun = profile;
+    return true;
+}
+
 void DeckService::start()
 {
     if (m_running)
@@ -52,6 +60,10 @@ void DeckService::start()
             m_fileBroken = true;
             report(r.error); // the defaults stay in force
         }
+    } else if (m_firstRun) { // no file at all: the user has never changed anything
+        m_profile = *m_firstRun;
+        m_nav.setProfile(m_profile);
+        showCurrent();
     }
 
     m_watcher.addPath(dir);

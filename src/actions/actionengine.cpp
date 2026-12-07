@@ -101,6 +101,13 @@ void ActionEngine::perform(const Action &action, int key)
             setError(tr("Could not run %1").arg(action.program));
         return;
     }
+    if (action.type == Action::Notify) { // needs no input device either
+        if (m_notifier && m_notifier(action.title, action.message))
+            setError(QString());
+        else
+            setError(tr("Could not show the notification"));
+        return;
+    }
     if (!m_sender->available()) {
         setError(m_sender->error());
         return;
@@ -126,6 +133,7 @@ void ActionEngine::perform(const Action &action, int key)
             down(k);
         break;
     case Action::Run:
+    case Action::Notify:
         return;
     }
     if (action.hold) {

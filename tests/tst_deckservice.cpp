@@ -203,6 +203,71 @@ private Q_SLOTS:
         QCOMPARE(s.currentPage(), QString("main"));
         QVERIFY(s.settings() == f);
     }
+    // --- first run: a ready-made profile instead of an empty deck ------------------------------------
+    void withNoFileTheFirstRunProfileIsShownButNotSaved()
+    {
+        QTemporaryDir d;
+        World w;
+        w.paths = {"/dev/hidraw15"};
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        const DeckProfile preset = threePages();
+        QVERIFY(s.setFirstRunProfile(preset));
+        s.start();
+        QVERIFY(s.profile() == preset);
+        QCOMPARE(s.currentPage(), QString("a"));
+        QCOMPARE(s.settings().page[0].text, QString("A"));
+        QCOMPARE(uploads(w.last()->written), 1); // the deck shows it
+        QVERIFY(!QFile::exists(d.filePath("deck.json"))); // but nothing is written until the user changes something
+    }
+    void theFirstChangeSavesTheWholePreset()
+    {
+        QTemporaryDir d;
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.setFirstRunProfile(threePages());
+        s.start();
+        QVERIFY(s.setBrightness(20));
+        const auto saved = DeckStore::loadProfile(d.filePath("deck.json"));
+        QVERIFY2(saved.ok(), qPrintable(saved.error));
+        QCOMPARE(saved.profile.pages.size(), 3);
+        QCOMPARE(saved.profile.brightness, 20);
+    }
+    void anExistingFileAlwaysWinsOverTheFirstRunProfile()
+    {
+        QTemporaryDir d;
+        DeckProfile mine = DeckStore::defaultProfile();
+        mine.pages[0].keys = {textKey(2, "Mine")};
+        QVERIFY(DeckStore::saveProfile(d.filePath("deck.json"), mine));
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.setFirstRunProfile(threePages());
+        s.start();
+        QVERIFY(s.profile() == mine);
+    }
+    void aBrokenFileDoesNotCountAsFirstRun()
+    {
+        QTemporaryDir d;
+        writeRaw(d.filePath("deck.json"), "{broken");
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.setFirstRunProfile(threePages());
+        s.start();
+        QVERIFY(s.profile() == DeckStore::defaultProfile()); // they had a file; do not replace it by surprise
+        QVERIFY(!s.lastError().isEmpty());
+    }
+    void anInvalidFirstRunProfileIsRefused()
+    {
+        QTemporaryDir d;
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        DeckProfile none;
+        QVERIFY(!s.setFirstRunProfile(none));
+        DeckProfile dangling = threePages();
+        dangling.pages[0].keys.append(navKey(5, NavAction::Goto, "ghost"));
+        QVERIFY(!s.setFirstRunProfile(dangling));
+        s.start();
+        QVERIFY(s.profile() == DeckStore::defaultProfile());
+    }
     void noFileMeansTheDefaultProfile()
     {
         QTemporaryDir d;

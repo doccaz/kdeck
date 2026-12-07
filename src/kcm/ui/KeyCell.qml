@@ -34,6 +34,7 @@ Rectangle {
         case "keys": return "input-keyboard"
         case "click": case "scroll": return "input-mouse"
         case "run": return "system-run"
+        case "notify": return "preferences-desktop-notification"
         case "macro": return "media-playlist-repeat"
         case "next": return "go-next"
         case "prev": return "go-previous"

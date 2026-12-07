@@ -5,6 +5,7 @@
 
 #include <QAbstractItemModel>
 #include <QDir>
+#include <QFile>
 #include <QImage>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -501,6 +502,92 @@ private Q_SLOTS:
         QVERIFY(keyOf(e.profile(), "a", 0) == nullptr);
     }
 
+    // --- presets --------------------------------------------------------------------------------
+    static void writePreset(const QString &dir, const QString &id, const QByteArray &json)
+    {
+        QDir().mkpath(dir);
+        QFile f(dir + "/" + id + ".json");
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(json);
+    }
+    void presetsAreListedForTheUi()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "b", R"({"version":2,"name":"Beta","description":"second","pages":[{"id":"x"}]})");
+        writePreset(d.path(), "a", R"({"version":2,"name":"Alpha","pages":[{"id":"x"}]})");
+        ProfileEditor e;
+        e.setPresetStore(PresetStore({d.path()}));
+        const QVariantList l = e.presets();
+        QCOMPARE(l.size(), 2);
+        QCOMPARE(l[0].toMap().value("id").toString(), QString("a"));
+        QCOMPARE(l[0].toMap().value("name").toString(), QString("Alpha"));
+        QCOMPARE(l[1].toMap().value("description").toString(), QString("second"));
+    }
+    void loadingAPresetReplacesThePagesButKeepsTheUsersLook()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "p", R"({"version":2,"name":"Preset","brightness":5,"wrap":true,"start":"two","labelStyle":{"size":30},
+            "pages":[{"id":"one","name":"One","keys":[{"index":0,"text":"A"}]},{"id":"two","name":"Two","keys":[{"index":1,"text":"B"}]}]})");
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setBrightness(40);
+        e.setFontSize(14);
+        e.setPresetStore(PresetStore({d.path()}));
+        QVERIFY2(e.loadPreset("p").isEmpty(), "load");
+        const DeckProfile &p = e.profile();
+        QCOMPARE(p.pages.size(), 2);
+        QCOMPARE(p.pages[0].id, QString("one"));
+        QCOMPARE(p.start, QString("two"));
+        QVERIFY(p.wrap);
+        QCOMPARE(p.brightness, 40);          // the user's own settings stay
+        QCOMPARE(p.labelStyle.size, 14);
+        QVERIFY(p.name.isEmpty());           // and the preset's name is not copied into their file
+        QCOMPARE(e.selectedPage(), QString("two"));
+        QVERIFY(e.dirty());
+        QCOMPARE(e.pages()->rowCount(), 2);
+        QCOMPARE(role(e.keys(), 1, "text").toString(), QString("B"));
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+    }
+    void aLoadedPresetCanBeDiscardedWithReset()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "p", R"({"version":2,"pages":[{"id":"only","keys":[{"index":0,"text":"Z"}]}]})");
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setPresetStore(PresetStore({d.path()}));
+        QVERIFY(e.loadPreset("p").isEmpty());
+        e.revert();
+        QVERIFY(e.profile() == baseProfile());
+        QVERIFY(!e.dirty());
+    }
+    void anUnknownOrBrokenPresetChangesNothingAndSaysWhy()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "broken", "{oops");
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setPresetStore(PresetStore({d.path()}));
+        QVERIFY(!e.loadPreset("nope").isEmpty());
+        QVERIFY(!e.loadPreset("broken").isEmpty());
+        QVERIFY(!e.loadPreset("../etc/passwd").isEmpty());
+        QVERIFY(e.profile() == baseProfile());
+        QVERIFY(!e.dirty());
+    }
+    void presetsKeepAnEditedCopyDirtyAndSelectionValid()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "p", R"({"version":2,"pages":[{"id":"fresh"}]})");
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.selectPage("c"); // a page the preset does not have
+        e.setPresetStore(PresetStore({d.path()}));
+        QSignalSpy sel(&e, &ProfileEditor::selectedPageChanged);
+        QVERIFY(e.loadPreset("p").isEmpty());
+        QCOMPARE(e.selectedPage(), QString("fresh"));
+        QVERIFY(sel.count() >= 1);
+        QVERIFY(e.profile().page(e.selectedPage()));
+    }
+
     // --- icons from files ------------------------------------------------------------------
     void aPickedPictureBecomesTheKeysIconInTheStore()
     {
@@ -696,6 +783,44 @@ private Q_SLOTS:
         QCOMPARE(keyOf(e.profile(), "a", 3)->action->steps.size(), 3);
         QCOMPARE(role(e.keys(), 3, "kind").toString(), QString("macro"));
         QVERIFY(!e.setKeyAction(4, "macro", "wait forever", false, 1).isEmpty());
+    }
+    void aNotificationIsTypedAsTitleAndBody()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY2(e.setKeyAction(1, "notify", "Build done | All tests passed", false, 1).isEmpty(), "notify");
+        const DeckKeySpec *k = keyOf(e.profile(), "a", 1);
+        QVERIFY(k && k->action && !k->nav);
+        QCOMPARE(k->action->type, Action::Notify);
+        QCOMPARE(k->action->title, QString("Build done"));
+        QCOMPARE(k->action->message, QString("All tests passed"));
+        QCOMPARE(role(e.keys(), 1, "kind").toString(), QString("notify"));
+        QCOMPARE(role(e.keys(), 1, "actionText").toString(), QString("Build done | All tests passed"));
+        QCOMPARE(role(e.keys(), 1, "summary").toString(), QString("Notify: Build done"));
+        QCOMPARE(role(e.keys(), 1, "hold").toBool(), false);
+        // hold means nothing for a notification: it is never set
+        QVERIFY(e.setKeyAction(1, "notify", "Hi", true, 1).isEmpty());
+        QVERIFY(!keyOf(e.profile(), "a", 1)->action->hold);
+    }
+    void aBadNotificationIsRefusedWithAReasonAndChangesNothing()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(!e.setKeyAction(1, "notify", "", false, 1).isEmpty());
+        QVERIFY(!e.setKeyAction(1, "notify", "| no title", false, 1).isEmpty());
+        QVERIFY(!e.setKeyAction(1, "notify", QString(101, 't'), false, 1).isEmpty());
+        QVERIFY(keyOf(e.profile(), "a", 1) == nullptr);
+        QVERIFY(!e.dirty());
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+    }
+    void aNotificationSurvivesTheFileFormat()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyAction(2, "notify", "Hello | World", false, 1).isEmpty());
+        const auto r = DeckStore::parseProfile(e.toJson().toUtf8());
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(r.profile == e.profile());
     }
     void pageActionsSetNavigationAndClearAnyAction()
     {

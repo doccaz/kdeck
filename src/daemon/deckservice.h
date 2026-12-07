@@ -31,6 +31,10 @@ public:
     QString lastError() const { return m_lastError; }
     void setReloadDelay(int ms); // debounce for file changes, default 150 ms
 
+    // What to show when there is no deck.json yet (a ready-made profile instead of an empty deck). It is only shown,
+    // not written: the file appears when the user first changes something. False for a profile that is not valid.
+    bool setFirstRunProfile(const DeckProfile &profile);
+
     void start(); // creates the directory, loads the file, starts scanning for the device
     void stop();
 
@@ -62,6 +66,7 @@ private:
 
     DeckManager m_manager;
     DeckProfile m_profile;
+    std::optional<DeckProfile> m_firstRun;
     Navigator m_nav;
     QString m_path;
     QString m_lastError;

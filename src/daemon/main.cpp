@@ -4,6 +4,7 @@
 #include "deckactions.h"
 #include "deckdbus.h"
 #include "deckservice.h"
+#include "presetstore.h"
 #include "uinputsender.h"
 
 #include <KAboutData>
@@ -28,10 +29,25 @@
 
 namespace {
 
+// "Work", or "Page 2" for a page without a name (the same wording as the control panel); empty with a single page.
+QString currentPageLabel(const DeckService &service)
+{
+    const DeckProfile &p = service.profile();
+    if (p.pages.size() < 2)
+        return {};
+    for (int i = 0; i < p.pages.size(); ++i)
+        if (p.pages[i].id == service.currentPage())
+            return p.pages[i].name.isEmpty() ? i18n("Page %1", i + 1) : p.pages[i].name;
+    return {};
+}
+
 void updateTray(KStatusNotifierItem *tray, QAction *status, DeckService &service)
 {
     const bool connected = service.manager()->state() == DeckManager::Connected;
-    const QString text = connected ? i18n("Ulanzi D200 connected") : i18n("No Ulanzi device");
+    QString text = connected ? i18n("Ulanzi D200 connected") : i18n("No Ulanzi device");
+    const QString page = currentPageLabel(service);
+    if (!page.isEmpty())
+        text = i18nc("device status, then the page shown on it", "%1 · Page: %2", text, page);
     status->setText(text);
     tray->setToolTip(QStringLiteral("kulanzi"), i18n("Kulanzi"), text);
     tray->setStatus(connected ? KStatusNotifierItem::Active : KStatusNotifierItem::Passive);
@@ -100,6 +116,10 @@ int main(int argc, char **argv)
         hooks = {[] { return QStringList(); }, [](const QString &) -> D200Transport * { return nullptr; }};
     DeckService service(hooks,
                         parser.isSet(configOpt) ? parser.value(configOpt) : DeckStore::defaultPath());
+    // The very first time (no deck.json yet) the deck shows the ready-made "default" profile, if one is installed.
+    // It is only shown: the file is written when the user first changes something.
+    if (const auto preset = PresetStore().load(QStringLiteral("default")))
+        service.setFirstRunProfile(*preset);
     // What the keys do on the desktop. The virtual input device is only created the first time an action fires.
     UInputSender inputSender;
     DeckActions actions(&service, &inputSender);
@@ -145,6 +165,8 @@ int main(int argc, char **argv)
         else
             notify(QStringLiteral("devicedisconnected"), i18n("Ulanzi D200"), i18n("The device was removed."));
     });
+    QObject::connect(&service, &DeckService::currentPageChanged, &trayScope, [&] { updateTray(&tray, statusAction, service); });
+    QObject::connect(&service, &DeckService::profileChanged, &trayScope, [&] { updateTray(&tray, statusAction, service); });
     QObject::connect(&actions, &DeckActions::errorChanged, &trayScope, [&actions] {
         if (!actions.error().isEmpty()) {
             qWarning("kulanzi: %s", qPrintable(actions.error()));

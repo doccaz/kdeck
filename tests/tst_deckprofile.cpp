@@ -282,6 +282,42 @@ private Q_SLOTS:
         QVERIFY(DeckStore::parseProfile(R"({"version":1,"page":[{"index":0,"action":{"type":"page","op":"goto","page":"main"}}]})").ok());
     }
 
+    // --- name and description (for presets) ---------------------------------------------------------
+    void aProfileMayHaveANameAndADescription()
+    {
+        const auto r = DeckStore::parseProfile(v2(R"([{"id":"a"}])", R"("name":"Everyday","description":"Browser and KDE shortcuts",)"));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(r.profile.name, QString("Everyday"));
+        QCOMPARE(r.profile.description, QString("Browser and KDE shortcuts"));
+        const auto none = DeckStore::parseProfile(v2(R"([{"id":"a"}])"));
+        QVERIFY(none.profile.name.isEmpty());
+        QVERIFY(none.profile.description.isEmpty());
+        QVERIFY(DeckStore::parseProfile(R"({"version":1})").profile.name.isEmpty());
+    }
+    void nameAndDescriptionMustBeStrings()
+    {
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a"}])", R"("name":5,)")).ok());
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a"}])", R"("description":[],)")).ok());
+    }
+    void nameAndDescriptionRoundTripAndAreOnlyWrittenWhenSet()
+    {
+        DeckProfile p = twoPages();
+        p.name = "Mine";
+        p.description = "For me";
+        const auto r = DeckStore::parseProfile(DeckStore::serializeProfile(p));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(r.profile == p);
+        const QJsonObject plain = QJsonDocument::fromJson(DeckStore::serializeProfile(twoPages())).object();
+        QVERIFY(!plain.contains("name"));
+        QVERIFY(!plain.contains("description"));
+        DeckProfile q = p;
+        q.name = "Other";
+        QVERIFY(!(p == q));
+        q = p;
+        q.description = "Else";
+        QVERIFY(!(p == q));
+    }
+
     // --- wrap ------------------------------------------------------------------------------
     void wrapDefaultsToOffAndIsReadFromVersion2()
     {

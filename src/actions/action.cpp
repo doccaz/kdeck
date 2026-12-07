@@ -36,6 +36,11 @@ const Key kKeys[] = {
     {"minus", "-", KEY_MINUS}, {"equal", "=", KEY_EQUAL}, {"comma", ",", KEY_COMMA}, {"dot", ".", KEY_DOT}, {"slash", "/", KEY_SLASH},
     {"semicolon", ";", KEY_SEMICOLON}, {"apostrophe", "'", KEY_APOSTROPHE}, {"grave", "`", KEY_GRAVE},
     {"leftbrace", "[", KEY_LEFTBRACE}, {"rightbrace", "]", KEY_RIGHTBRACE}, {"backslash", "\\", KEY_BACKSLASH},
+    {"print", "Print Screen", KEY_SYSRQ},
+    {"playpause", "Play/Pause", KEY_PLAYPAUSE}, {"nextsong", "Next Track", KEY_NEXTSONG}, {"previoussong", "Previous Track", KEY_PREVIOUSSONG},
+    {"stopcd", "Stop", KEY_STOPCD}, {"volumeup", "Volume Up", KEY_VOLUMEUP}, {"volumedown", "Volume Down", KEY_VOLUMEDOWN},
+    {"mute", "Mute", KEY_MUTE}, {"micmute", "Mic Mute", KEY_MICMUTE},
+    {"brightnessup", "Brightness Up", KEY_BRIGHTNESSUP}, {"brightnessdown", "Brightness Down", KEY_BRIGHTNESSDOWN},
 };
 
 struct Mouse {
@@ -174,7 +179,7 @@ QString quoteWord(const QString &w)
 bool Action::operator==(const Action &o) const
 {
     return type == o.type && keys == o.keys && mouseButton == o.mouseButton && hold == o.hold && scrollDirection == o.scrollDirection
-        && notches == o.notches && program == o.program && args == o.args && steps == o.steps;
+        && notches == o.notches && program == o.program && args == o.args && steps == o.steps && title == o.title && message == o.message;
 }
 
 bool Action::isValid() const
@@ -197,6 +202,7 @@ bool Action::isValid() const
         }
         return waited <= maxTotalWaitMs();
     }
+    case Notify: return !hold && !title.isEmpty() && title.size() <= 100 && message.size() <= 500 && !title.contains(QChar(0)) && !message.contains(QChar(0));
     case Keys: return validKeyList(keys);
     }
     return false;
@@ -242,6 +248,11 @@ QJsonObject Action::toJson() const
         o.insert(QStringLiteral("steps"), list);
         break;
     }
+    case Notify:
+        o.insert(QStringLiteral("type"), QStringLiteral("notify"));
+        o.insert(QStringLiteral("title"), title);
+        if (!message.isEmpty()) o.insert(QStringLiteral("text"), message);
+        break;
     case Keys:
         o.insert(QStringLiteral("type"), QStringLiteral("keys"));
         o.insert(QStringLiteral("keys"), keyNames(keys));
@@ -294,6 +305,14 @@ std::optional<Action> Action::fromJson(const QJsonObject &json)
                 if (!v.isString()) return std::nullopt;
                 a.args.append(v.toString());
             }
+        }
+    } else if (type == QLatin1String("notify")) {
+        a.type = Notify;
+        if (!json.value(QStringLiteral("title")).isString()) return std::nullopt;
+        a.title = json.value(QStringLiteral("title")).toString();
+        if (json.contains(QStringLiteral("text"))) {
+            if (!json.value(QStringLiteral("text")).isString()) return std::nullopt;
+            a.message = json.value(QStringLiteral("text")).toString();
         }
     } else if (type == QLatin1String("macro")) {
         a.type = Macro;
@@ -371,6 +390,36 @@ QString Action::commandText() const
     QStringList parts{quoteWord(program)};
     for (const QString &a : args) parts << quoteWord(a);
     return parts.join(QLatin1Char(' '));
+}
+
+QString Action::notifyTextProblem(const QString &text)
+{
+    if (text.trimmed().isEmpty()) return QObject::tr("Type a title, for example Build done | All tests passed");
+    if (text.contains(QChar(0))) return QObject::tr("The text contains an invalid character");
+    const int bar = text.indexOf(QLatin1Char('|'));
+    const QString title = (bar < 0 ? text : text.left(bar)).trimmed();
+    const QString body = bar < 0 ? QString() : text.mid(bar + 1).trimmed();
+    if (title.isEmpty()) return QObject::tr("A notification needs a title before the |");
+    if (title.size() > 100) return QObject::tr("The title is too long (at most 100 characters)");
+    if (body.size() > 500) return QObject::tr("The text is too long (at most 500 characters)");
+    return QString();
+}
+
+std::optional<Action> Action::fromNotifyText(const QString &text)
+{
+    if (!notifyTextProblem(text).isEmpty()) return std::nullopt;
+    const int bar = text.indexOf(QLatin1Char('|'));
+    Action a;
+    a.type = Notify;
+    a.title = (bar < 0 ? text : text.left(bar)).trimmed();
+    if (bar >= 0) a.message = text.mid(bar + 1).trimmed();
+    return a.isValid() ? std::optional<Action>(a) : std::nullopt;
+}
+
+QString Action::notifyText() const
+{
+    if (type != Notify) return QString();
+    return message.isEmpty() ? title : title + QStringLiteral(" | ") + message;
 }
 
 namespace {
@@ -519,6 +568,7 @@ QString Action::summary() const
         break;
     case Run: text = QStringLiteral("Run ") + program; break;
     case Macro: return QStringLiteral("Macro: ") + macroText();
+    case Notify: return QStringLiteral("Notify: ") + title;
     case Keys: {
         QStringList parts;
         for (int k : keys) parts << KeyNames::displayFor(k);

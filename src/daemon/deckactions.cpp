@@ -3,11 +3,15 @@
 
 #include "deckactions.h"
 
+#include "desktopnotifier.h"
+
 DeckActions::DeckActions(DeckService *service, InputSender *sender, QObject *parent)
     : QObject(parent)
     , m_service(service)
     , m_engine(sender)
 {
+    // A Notify action goes to the desktop's notification service. (Tests replace this before pressing anything.)
+    m_engine.setNotifier([](const QString &title, const QString &body) { return showDesktopNotification(title, body); });
     connect(service, &DeckService::buttonEvent, this, &DeckActions::onKey);
     connect(service, &DeckService::settingsChanged, this, &DeckActions::refreshBindings);
     connect(service, &DeckService::stateChanged, this, [this](DeckManager::State s) {

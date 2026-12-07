@@ -5,6 +5,7 @@
 
 #include "deckstore.h"
 #include "iconstore.h"
+#include "presetstore.h"
 
 #include <QAbstractListModel>
 #include <QObject>
@@ -113,9 +114,16 @@ public:
     // Imports a picture the user chose (any format Qt reads) as a 196x196 PNG in the icon store and uses it.
     Q_INVOKABLE QString setKeyIconFromFile(int index, const QUrl &source);
     void setIconStore(const IconStore &store) { m_icons = store; }
-    // kind: none, keys, click, scroll, run, macro, next, prev, back, goto, folder.
+
+    // Ready-made profiles: a list of {id, name, description}, and loading one. Loading replaces the pages, the start
+    // page and the wrap setting, and keeps the user's brightness and label style; it is an unsaved edit like any other
+    // (Reset takes it back, Apply sends it). Returns an explanation when it cannot.
+    void setPresetStore(const PresetStore &store) { m_presets = store; }
+    Q_INVOKABLE QVariantList presets() const;
+    Q_INVOKABLE QString loadPreset(const QString &id);
+    // kind: none, keys, click, scroll, run, macro, notify, next, prev, back, goto, folder.
     //   text: the combination (keys), left/middle/right (click), up/down/left/right (scroll), the command (run),
-    //   the steps (macro) or the page id (goto, folder). hold: keep it down while the key is held. amount: scroll notches.
+    //   the steps (macro), "Title | body" (notify) or the page id (goto, folder). hold: keep it down while the key is held. amount: scroll notches.
     Q_INVOKABLE QString setKeyAction(int index, const QString &kind, const QString &text, bool hold, int amount);
     Q_INVOKABLE void clearKey(int index);
 
@@ -155,6 +163,7 @@ private:
     bool m_external = false;
     bool m_wasDirty = false;
     IconStore m_icons;
+    PresetStore m_presets;
     PagesModel m_pages;
     KeysModel m_keys;
 };
