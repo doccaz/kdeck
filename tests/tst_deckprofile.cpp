@@ -1,0 +1,344 @@
+// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
+
+#include "deckstore.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QtTest>
+#include <linux/input-event-codes.h>
+
+namespace {
+
+Action keysAction(int code)
+{
+    Action a;
+    a.type = Action::Keys;
+    a.keys = {code};
+    return a;
+}
+
+NavAction nav(NavAction::Op op, const QString &page = {})
+{
+    NavAction n;
+    n.op = op;
+    n.page = page;
+    return n;
+}
+
+DeckKeySpec navKey(int index, NavAction n, const QString &text = {})
+{
+    DeckKeySpec k;
+    k.index = index;
+    k.text = text;
+    k.nav = n;
+    return k;
+}
+
+DeckProfile twoPages()
+{
+    DeckProfile p;
+    p.brightness = 40;
+    p.labelStyle.size = 14;
+    DeckPage a;
+    a.id = "main";
+    a.name = "Main";
+    a.keys = {{0, "Mute", {}, keysAction(KEY_M)}, navKey(1, nav(NavAction::Folder, "docs"), "Docs"), navKey(2, nav(NavAction::Next))};
+    DeckPage b;
+    b.id = "docs";
+    b.name = "Docs";
+    b.keys = {navKey(0, nav(NavAction::Back)), {1, "Wiki", "/i.png"}, navKey(13, nav(NavAction::Goto, "main"))};
+    p.pages = {a, b};
+    p.start = "docs";
+    return p;
+}
+
+// A version 2 file with the given pages array and nothing else.
+QByteArray v2(const QByteArray &pages, const QByteArray &extra = {})
+{
+    return "{\"version\":2," + extra + "\"pages\":" + pages + "}";
+}
+
+} // namespace
+
+class TstDeckProfile : public QObject
+{
+    Q_OBJECT
+private Q_SLOTS:
+    // --- version 1 files keep working as a single page ------------------------------------------
+    void aVersion1FileIsOnePage()
+    {
+        const auto r = DeckStore::parseProfile(
+            R"({"version":1,"brightness":30,"labelStyle":{"size":12},"page":[{"index":2,"text":"x"},{"index":13,"action":{"type":"keys","keys":["f5"]}}]})");
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(r.profile.brightness, 30);
+        QCOMPARE(r.profile.labelStyle.size, 12);
+        QCOMPARE(r.profile.pages.size(), 1);
+        QCOMPARE(r.profile.pages[0].id, QString("main"));
+        QCOMPARE(r.profile.start, QString("main"));
+        QCOMPARE(r.profile.pages[0].keys.size(), 2);
+        QCOMPARE(r.profile.pages[0].keys[0].text, QString("x"));
+        QVERIFY(r.profile.pages[0].keys[1].action.has_value());
+    }
+    void aVersion1FileWithoutAPageStillHasOneEmptyPage()
+    {
+        const auto r = DeckStore::parseProfile(R"({"version":1})");
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(r.profile.pages.size(), 1);
+        QVERIFY(r.profile.pages[0].keys.isEmpty());
+        QCOMPARE(r.profile.start, QString("main"));
+    }
+    void aBrokenVersion1FileIsStillAnError()
+    {
+        QVERIFY(!DeckStore::parseProfile(R"({"version":1,"brightness":500})").ok());
+        QVERIFY(!DeckStore::parseProfile(R"({"version":1,"page":[{"index":99}]})").ok());
+    }
+    void unknownVersionsAndNonObjectsAreErrors()
+    {
+        QVERIFY(!DeckStore::parseProfile(R"({"version":3,"pages":[{"id":"a"}]})").ok());
+        QVERIFY(!DeckStore::parseProfile(R"({"pages":[{"id":"a"}]})").ok());
+        QVERIFY(!DeckStore::parseProfile("[1]").ok());
+        QVERIFY(!DeckStore::parseProfile("not json").ok());
+        QVERIFY(!DeckStore::parseProfile("").ok());
+    }
+
+    // --- round trip ------------------------------------------------------------------------
+    void serializeWritesVersion2AndParseReadsItBack()
+    {
+        const DeckProfile p = twoPages();
+        const QByteArray json = DeckStore::serializeProfile(p);
+        const QJsonObject o = QJsonDocument::fromJson(json).object();
+        QCOMPARE(o["version"].toInt(), 2);
+        QVERIFY(o["pages"].isArray());
+        QVERIFY(!o.contains("page"));
+        const auto r = DeckStore::parseProfile(json);
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(r.profile == p);
+        QCOMPARE(r.profile.start, QString("docs"));
+        QCOMPARE(r.profile.pages[1].keys[2].nav->op, NavAction::Goto);
+        QCOMPARE(r.profile.pages[1].keys[2].nav->page, QString("main"));
+    }
+    void aVersion1FileIsRewrittenAsVersion2()
+    {
+        const auto r = DeckStore::parseProfile(R"({"version":1,"page":[{"index":0,"text":"a"}]})");
+        const auto again = DeckStore::parseProfile(DeckStore::serializeProfile(r.profile));
+        QVERIFY2(again.ok(), qPrintable(again.error));
+        QVERIFY(again.profile == r.profile);
+    }
+    void everyNavigationOperationRoundTrips()
+    {
+        DeckProfile p;
+        DeckPage a;
+        a.id = "a";
+        a.keys = {navKey(0, nav(NavAction::Next)), navKey(1, nav(NavAction::Prev)), navKey(2, nav(NavAction::Back)),
+                  navKey(3, nav(NavAction::Goto, "a")), navKey(4, nav(NavAction::Folder, "a"))};
+        p.pages = {a};
+        p.start = "a";
+        const auto r = DeckStore::parseProfile(DeckStore::serializeProfile(p));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(r.profile == p);
+    }
+    void actionsAndNavigationAreDistinctInTheFile()
+    {
+        const QJsonObject o = QJsonDocument::fromJson(DeckStore::serializeProfile(twoPages())).object();
+        const QJsonArray keys = o["pages"].toArray()[0].toObject()["keys"].toArray();
+        QCOMPARE(keys[0].toObject()["action"].toObject()["type"].toString(), QString("keys"));
+        QCOMPARE(keys[1].toObject()["action"].toObject()["type"].toString(), QString("page"));
+        QCOMPARE(keys[1].toObject()["action"].toObject()["op"].toString(), QString("folder"));
+        QCOMPARE(keys[1].toObject()["action"].toObject()["page"].toString(), QString("docs"));
+        QVERIFY(!keys[2].toObject()["action"].toObject().contains("page")); // next has no target
+    }
+
+    // --- start page ------------------------------------------------------------------------
+    void theStartPageDefaultsToTheFirst()
+    {
+        const auto r = DeckStore::parseProfile(v2(R"([{"id":"x"},{"id":"y"}])"));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(r.profile.start, QString("x"));
+    }
+    void anExplicitStartPageIsHonoured()
+    {
+        const auto r = DeckStore::parseProfile(v2(R"([{"id":"x"},{"id":"y"}])", R"("start":"y",)"));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(r.profile.start, QString("y"));
+    }
+    void aStartPageThatDoesNotExistIsAnError()
+    {
+        const auto r = DeckStore::parseProfile(v2(R"([{"id":"x"}])", R"("start":"nope",)"));
+        QVERIFY(!r.ok());
+        QVERIFY(r.error.contains("nope"));
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"x"}])", R"("start":5,)")).ok());
+    }
+
+    // --- pages -----------------------------------------------------------------------------
+    void aProfileNeedsAtLeastOnePage()
+    {
+        QVERIFY(!DeckStore::parseProfile(v2("[]")).ok());
+        QVERIFY(!DeckStore::parseProfile(R"({"version":2})").ok());
+        QVERIFY(!DeckStore::parseProfile(R"({"version":2,"pages":{}})").ok());
+    }
+    void pageIdsMustBeNonEmptyUniqueStrings()
+    {
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"name":"x"}])")).ok());
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":""}])")).ok());
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":7}])")).ok());
+        const auto dup = DeckStore::parseProfile(v2(R"([{"id":"a"},{"id":"a"}])"));
+        QVERIFY(!dup.ok());
+        QVERIFY(dup.error.contains("a"));
+        QVERIFY(!DeckStore::parseProfile(v2(R"(["a"])")).ok());
+    }
+    void aPageNameIsOptionalButMustBeAString()
+    {
+        const auto r = DeckStore::parseProfile(v2(R"([{"id":"a"}])"));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(r.profile.pages[0].name.isEmpty());
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","name":3}])")).ok());
+    }
+    void pageKeysMustBeAnArrayOfValidKeys()
+    {
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","keys":{}}])")).ok());
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":14}]}])")).ok());
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":1},{"index":1}]}])")).ok());
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":13,"text":"x"}]}])")).ok());
+    }
+    void theSameKeyIndexMayAppearOnDifferentPages()
+    {
+        const auto r = DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":1,"text":"A"}]},{"id":"b","keys":[{"index":1,"text":"B"}]}])"));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(r.profile.pages[0].keys[0].text, QString("A"));
+        QCOMPARE(r.profile.pages[1].keys[0].text, QString("B"));
+    }
+    void brightnessAndStyleAreValidatedInVersion2Too()
+    {
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a"}])", R"("brightness":101,)")).ok());
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a"}])", R"("labelStyle":{"size":0},)")).ok());
+        const auto r = DeckStore::parseProfile(v2(R"([{"id":"a"}])", R"("brightness":5,"labelStyle":{"size":9},)"));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(r.profile.brightness, 5);
+        QCOMPARE(r.profile.labelStyle.size, 9);
+    }
+
+    // --- navigation actions ----------------------------------------------------------------
+    void navigationOperationsParse()
+    {
+        const auto r = DeckStore::parseProfile(
+            v2(R"([{"id":"a","keys":[
+                {"index":0,"action":{"type":"page","op":"next"}},
+                {"index":1,"action":{"type":"page","op":"prev"}},
+                {"index":2,"action":{"type":"page","op":"back"}},
+                {"index":3,"action":{"type":"page","op":"goto","page":"a"}},
+                {"index":4,"text":"f","action":{"type":"page","op":"folder","page":"a"}}]}])"));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        const auto &k = r.profile.pages[0].keys;
+        QCOMPARE(k[0].nav->op, NavAction::Next);
+        QCOMPARE(k[1].nav->op, NavAction::Prev);
+        QCOMPARE(k[2].nav->op, NavAction::Back);
+        QCOMPARE(k[3].nav->op, NavAction::Goto);
+        QCOMPARE(k[4].nav->op, NavAction::Folder);
+        QCOMPARE(k[4].nav->page, QString("a"));
+        for (const auto &key : k)
+            QVERIFY(!key.action.has_value()); // navigation is not a desktop action
+    }
+    void gotoAndFolderNeedAnExistingPage()
+    {
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":0,"action":{"type":"page","op":"goto"}}]}])")).ok());
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":0,"action":{"type":"page","op":"folder","page":""}}]}])")).ok());
+        const auto r = DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":0,"action":{"type":"page","op":"folder","page":"gone"}}]}])"));
+        QVERIFY(!r.ok());
+        QVERIFY(r.error.contains("gone"));
+    }
+    void aTargetMayBeAPageDefinedLater()
+    {
+        const auto r = DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":0,"action":{"type":"page","op":"goto","page":"b"}}]},{"id":"b"}])"));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+    }
+    void nextPrevAndBackTakeNoTarget()
+    {
+        const QByteArray tmpl = v2(R"([{"id":"a","keys":[{"index":0,"action":{"type":"page","op":"OP","page":"a"}}]}])");
+        for (const char *op : {"next", "prev", "back"}) {
+            QByteArray json = tmpl;
+            json.replace("OP", op);
+            QVERIFY2(!DeckStore::parseProfile(json).ok(), op);
+        }
+    }
+    void anUnknownOperationOrAMalformedActionIsAnError()
+    {
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":0,"action":{"type":"page","op":"teleport"}}]}])")).ok());
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":0,"action":{"type":"page"}}]}])")).ok());
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":0,"action":{"type":"page","op":5}}]}])")).ok());
+    }
+    void theLargeCellCanNavigateButStillCannotShowAnything()
+    {
+        const auto ok = DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":13,"action":{"type":"page","op":"next"}}]}])"));
+        QVERIFY2(ok.ok(), qPrintable(ok.error));
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":13,"text":"t","action":{"type":"page","op":"next"}}]}])")).ok());
+    }
+    void aSingleVersion1PageMayUseNavigationOnlyIfItsTargetsExist()
+    {
+        QVERIFY(DeckStore::parseProfile(R"({"version":1,"page":[{"index":0,"action":{"type":"page","op":"next"}}]})").ok());
+        QVERIFY(!DeckStore::parseProfile(R"({"version":1,"page":[{"index":0,"action":{"type":"page","op":"goto","page":"x"}}]})").ok());
+        QVERIFY(DeckStore::parseProfile(R"({"version":1,"page":[{"index":0,"action":{"type":"page","op":"goto","page":"main"}}]})").ok());
+    }
+
+    // --- the view of one page ---------------------------------------------------------------
+    void settingsForOnePageCarriesTheSharedValuesAndThatPagesKeys()
+    {
+        const DeckProfile p = twoPages();
+        const DeckSettings s = p.settingsFor("docs");
+        QCOMPARE(s.brightness, 40);
+        QCOMPARE(s.labelStyle.size, 14);
+        QCOMPARE(s.page.size(), 3);
+        QCOMPARE(s.page[1].text, QString("Wiki"));
+        const DeckSettings m = p.settingsFor("main");
+        QCOMPARE(m.page.size(), 3);
+        QCOMPARE(m.page[0].text, QString("Mute"));
+    }
+    void anUnknownPageGivesAnEmptyView()
+    {
+        const DeckProfile p = twoPages();
+        const DeckSettings s = p.settingsFor("nope");
+        QVERIFY(s.page.isEmpty());
+        QCOMPARE(s.brightness, 40);
+        QVERIFY(p.page("nope") == nullptr);
+        QVERIFY(p.page("main") != nullptr);
+        QCOMPARE(p.page("main")->name, QString("Main"));
+    }
+    void aNavigationKeyIsNotABindingButItsLabelIsDrawn()
+    {
+        const DeckSettings s = twoPages().settingsFor("main");
+        const ActionBindings b = DeckStore::bindingsFrom(s);
+        QVERIFY(b.get(0).has_value()); // the real action
+        QVERIFY(!b.get(1).has_value()); // the folder key: handled by the navigator
+        QVERIFY(DeckStore::hasVisibleContent(s));
+        const auto page = DeckStore::toPageKeys(s);
+        QVERIFY2(page.ok(), qPrintable(page.error));
+        QCOMPARE(page.keys[1].text, QString("Docs"));
+    }
+    void profileEqualityLooksAtEverything()
+    {
+        DeckProfile a = twoPages();
+        DeckProfile b = a;
+        QVERIFY(a == b);
+        b.start = "main";
+        QVERIFY(!(a == b));
+        b = a;
+        b.pages[0].name = "other";
+        QVERIFY(!(a == b));
+        b = a;
+        b.pages[1].keys[0].nav->op = NavAction::Next;
+        QVERIFY(!(a == b));
+        b = a;
+        b.brightness = 41;
+        QVERIFY(!(a == b));
+        b = a;
+        b.labelStyle.size = 15;
+        QVERIFY(!(a == b));
+        b = a;
+        b.pages.removeLast();
+        QVERIFY(!(a == b));
+    }
+};
+
+QTEST_GUILESS_MAIN(TstDeckProfile)
+#include "tst_deckprofile.moc"

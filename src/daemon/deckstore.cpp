@@ -56,6 +56,158 @@ bool parseStyle(const QJsonObject &o, D200::LabelStyle *s, QString *err)
     return true;
 }
 
+bool parseNav(const QJsonObject &o, NavAction *nav, QString *err, int index)
+{
+    const QJsonValue opv = o[QLatin1String("op")];
+    if (!opv.isString()) {
+        *err = QStringLiteral("key %1: a page action needs an \"op\"").arg(index);
+        return false;
+    }
+    const QString op = opv.toString();
+    const bool needsTarget = op == QLatin1String("goto") || op == QLatin1String("folder");
+    if (op == QLatin1String("next"))
+        nav->op = NavAction::Next;
+    else if (op == QLatin1String("prev"))
+        nav->op = NavAction::Prev;
+    else if (op == QLatin1String("back"))
+        nav->op = NavAction::Back;
+    else if (op == QLatin1String("goto"))
+        nav->op = NavAction::Goto;
+    else if (op == QLatin1String("folder"))
+        nav->op = NavAction::Folder;
+    else {
+        *err = QStringLiteral("key %1: unknown page operation \"%2\"").arg(index).arg(op);
+        return false;
+    }
+    if (needsTarget) {
+        if (!o[QLatin1String("page")].isString() || o[QLatin1String("page")].toString().isEmpty()) {
+            *err = QStringLiteral("key %1: \"%2\" needs the id of a page").arg(index).arg(op);
+            return false;
+        }
+        nav->page = o[QLatin1String("page")].toString();
+    } else if (o.contains(QLatin1String("page"))) {
+        *err = QStringLiteral("key %1: \"%2\" takes no page").arg(index).arg(op);
+        return false;
+    }
+    return true;
+}
+
+// The keys of one page (the file's "page" in version 1, a page's "keys" in version 2).
+bool parseKeys(const QJsonArray &array, QList<DeckKeySpec> *out, QString *err)
+{
+    QSet<int> seen;
+    for (const QJsonValue &v : array) {
+        if (!v.isObject()) {
+            *err = QStringLiteral("page entries must be objects");
+            return false;
+        }
+        const QJsonObject k = v.toObject();
+        DeckKeySpec spec;
+        if (!asInt(k[QLatin1String("index")], 0, DeckStore::MaxKeyIndex, &spec.index)) {
+            *err = QStringLiteral("page entry needs an integer index 0..%1").arg(DeckStore::MaxKeyIndex);
+            return false;
+        }
+        if (seen.contains(spec.index)) {
+            *err = QStringLiteral("key %1 appears twice").arg(spec.index);
+            return false;
+        }
+        seen.insert(spec.index);
+        if (k.contains(QLatin1String("text"))) {
+            if (!k[QLatin1String("text")].isString()) {
+                *err = QStringLiteral("key %1: text must be a string").arg(spec.index);
+                return false;
+            }
+            spec.text = k[QLatin1String("text")].toString();
+        }
+        if (k.contains(QLatin1String("icon"))) {
+            if (!k[QLatin1String("icon")].isString()) {
+                *err = QStringLiteral("key %1: icon must be a string").arg(spec.index);
+                return false;
+            }
+            spec.iconPath = k[QLatin1String("icon")].toString();
+        }
+        if (spec.index == DeckStore::MaxKeyIndex && (!spec.text.isEmpty() || !spec.iconPath.isEmpty())) {
+            *err = QStringLiteral("key %1 is the large cell: it cannot show text or an icon yet").arg(spec.index);
+            return false;
+        }
+        if (k.contains(QLatin1String("action"))) {
+            const QJsonValue av = k[QLatin1String("action")];
+            if (av.isObject() && av.toObject()[QLatin1String("type")].toString() == QLatin1String("page")) {
+                NavAction nav;
+                if (!parseNav(av.toObject(), &nav, err, spec.index))
+                    return false;
+                spec.nav = nav;
+            } else {
+                const auto action = av.isObject() ? Action::fromJson(av.toObject()) : std::nullopt;
+                if (!action) {
+                    *err = QStringLiteral("key %1: unusable action").arg(spec.index);
+                    return false;
+                }
+                spec.action = action;
+            }
+        }
+        out->append(spec);
+    }
+    return true;
+}
+
+// brightness and labelStyle, the same in every version.
+bool parseShared(const QJsonObject &o, int *brightness, D200::LabelStyle *style, QString *err)
+{
+    if (o.contains(QLatin1String("brightness")) && !asInt(o[QLatin1String("brightness")], 0, 100, brightness)) {
+        *err = QStringLiteral("brightness must be an integer 0..100");
+        return false;
+    }
+    if (o.contains(QLatin1String("labelStyle"))) {
+        if (!o[QLatin1String("labelStyle")].isObject()) {
+            *err = QStringLiteral("labelStyle must be an object");
+            return false;
+        }
+        if (!parseStyle(o[QLatin1String("labelStyle")].toObject(), style, err))
+            return false;
+    }
+    return true;
+}
+
+QJsonObject styleToJson(const D200::LabelStyle &s)
+{
+    // The file uses lower camel case; LabelStyle::toJson() has the device's own key names.
+    QJsonObject st;
+    st.insert(QStringLiteral("align"), s.align);
+    st.insert(QStringLiteral("color"), s.color);
+    st.insert(QStringLiteral("fontName"), s.fontName);
+    st.insert(QStringLiteral("showTitle"), s.showTitle);
+    st.insert(QStringLiteral("size"), s.size);
+    st.insert(QStringLiteral("weight"), s.weight);
+    return st;
+}
+
+QJsonArray keysToJson(const QList<DeckKeySpec> &keys)
+{
+    QJsonArray page;
+    for (const DeckKeySpec &k : keys) {
+        QJsonObject o;
+        o.insert(QStringLiteral("index"), k.index);
+        if (!k.text.isEmpty())
+            o.insert(QStringLiteral("text"), k.text);
+        if (!k.iconPath.isEmpty())
+            o.insert(QStringLiteral("icon"), k.iconPath);
+        if (k.action)
+            o.insert(QStringLiteral("action"), k.action->toJson());
+        else if (k.nav) {
+            static const char *const names[] = {"next", "prev", "back", "goto", "folder"};
+            QJsonObject n;
+            n.insert(QStringLiteral("type"), QStringLiteral("page"));
+            n.insert(QStringLiteral("op"), QLatin1String(names[k.nav->op]));
+            if (!k.nav->page.isEmpty())
+                n.insert(QStringLiteral("page"), k.nav->page);
+            o.insert(QStringLiteral("action"), n);
+        }
+        page.append(o);
+    }
+    return page;
+}
+
 } // namespace
 
 QString DeckStore::defaultPath()
@@ -98,85 +250,26 @@ DeckStore::LoadResult DeckStore::parse(const QByteArray &json)
     if (version != FormatVersion)
         return fail(QStringLiteral("unsupported version %1").arg(version));
 
-    if (o.contains(QLatin1String("brightness")) && !asInt(o[QLatin1String("brightness")], 0, 100, &r.settings.brightness))
-        return fail(QStringLiteral("brightness must be an integer 0..100"));
-
-    if (o.contains(QLatin1String("labelStyle"))) {
-        if (!o[QLatin1String("labelStyle")].isObject())
-            return fail(QStringLiteral("labelStyle must be an object"));
-        QString err;
-        if (!parseStyle(o[QLatin1String("labelStyle")].toObject(), &r.settings.labelStyle, &err))
-            return fail(err);
-    }
+    QString err;
+    if (!parseShared(o, &r.settings.brightness, &r.settings.labelStyle, &err))
+        return fail(err);
 
     if (o.contains(QLatin1String("page"))) {
         if (!o[QLatin1String("page")].isArray())
             return fail(QStringLiteral("page must be an array"));
-        QSet<int> seen;
-        for (const QJsonValue &v : o[QLatin1String("page")].toArray()) {
-            if (!v.isObject())
-                return fail(QStringLiteral("page entries must be objects"));
-            const QJsonObject k = v.toObject();
-            DeckKeySpec spec;
-            if (!asInt(k[QLatin1String("index")], 0, MaxKeyIndex, &spec.index))
-                return fail(QStringLiteral("page entry needs an integer index 0..%1").arg(MaxKeyIndex));
-            if (seen.contains(spec.index))
-                return fail(QStringLiteral("key %1 appears twice").arg(spec.index));
-            seen.insert(spec.index);
-            if (k.contains(QLatin1String("text"))) {
-                if (!k[QLatin1String("text")].isString())
-                    return fail(QStringLiteral("key %1: text must be a string").arg(spec.index));
-                spec.text = k[QLatin1String("text")].toString();
-            }
-            if (k.contains(QLatin1String("icon"))) {
-                if (!k[QLatin1String("icon")].isString())
-                    return fail(QStringLiteral("key %1: icon must be a string").arg(spec.index));
-                spec.iconPath = k[QLatin1String("icon")].toString();
-            }
-            if (spec.index == MaxKeyIndex && (!spec.text.isEmpty() || !spec.iconPath.isEmpty()))
-                return fail(QStringLiteral("key %1 is the large cell: it cannot show text or an icon yet").arg(spec.index));
-            if (k.contains(QLatin1String("action"))) {
-                const QJsonValue av = k[QLatin1String("action")];
-                const auto action = av.isObject() ? Action::fromJson(av.toObject()) : std::nullopt;
-                if (!action)
-                    return fail(QStringLiteral("key %1: unusable action").arg(spec.index));
-                spec.action = action;
-            }
-            r.settings.page.append(spec);
-        }
+        if (!parseKeys(o[QLatin1String("page")].toArray(), &r.settings.page, &err))
+            return fail(err);
     }
     return r;
 }
 
 QByteArray DeckStore::serialize(const DeckSettings &s)
 {
-    // The file uses lower camel case; LabelStyle::toJson() has the device's own key names.
-    QJsonObject st;
-    st.insert(QStringLiteral("align"), s.labelStyle.align);
-    st.insert(QStringLiteral("color"), s.labelStyle.color);
-    st.insert(QStringLiteral("fontName"), s.labelStyle.fontName);
-    st.insert(QStringLiteral("showTitle"), s.labelStyle.showTitle);
-    st.insert(QStringLiteral("size"), s.labelStyle.size);
-    st.insert(QStringLiteral("weight"), s.labelStyle.weight);
-
-    QJsonArray page;
-    for (const DeckKeySpec &k : s.page) {
-        QJsonObject o;
-        o.insert(QStringLiteral("index"), k.index);
-        if (!k.text.isEmpty())
-            o.insert(QStringLiteral("text"), k.text);
-        if (!k.iconPath.isEmpty())
-            o.insert(QStringLiteral("icon"), k.iconPath);
-        if (k.action)
-            o.insert(QStringLiteral("action"), k.action->toJson());
-        page.append(o);
-    }
     QJsonObject root;
     root.insert(QStringLiteral("version"), FormatVersion);
     root.insert(QStringLiteral("brightness"), s.brightness);
-    root.insert(QStringLiteral("labelStyle"), st);
-    root.insert(QStringLiteral("page"), page);
-
+    root.insert(QStringLiteral("labelStyle"), styleToJson(s.labelStyle));
+    root.insert(QStringLiteral("page"), keysToJson(s.page));
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }
 
@@ -286,4 +379,131 @@ DeckStore::PageResult DeckStore::toPageKeys(const DeckSettings &s)
         r.keys.append(key);
     }
     return r;
+}
+
+const DeckPage *DeckProfile::page(const QString &id) const
+{
+    for (const DeckPage &p : pages)
+        if (p.id == id)
+            return &p;
+    return nullptr;
+}
+
+DeckSettings DeckProfile::settingsFor(const QString &pageId) const
+{
+    DeckSettings s;
+    s.brightness = brightness;
+    s.labelStyle = labelStyle;
+    if (const DeckPage *p = page(pageId))
+        s.page = p->keys;
+    return s;
+}
+
+namespace {
+// Every Goto and Folder must point at a page that exists.
+QString checkTargets(const DeckProfile &p)
+{
+    for (const DeckPage &page : p.pages)
+        for (const DeckKeySpec &k : page.keys)
+            if (k.nav && !k.nav->page.isEmpty() && !p.page(k.nav->page))
+                return QStringLiteral("page \"%1\", key %2: there is no page \"%3\"").arg(page.id).arg(k.index).arg(k.nav->page);
+    return {};
+}
+} // namespace
+
+DeckStore::ProfileResult DeckStore::parseProfile(const QByteArray &json)
+{
+    ProfileResult r;
+    auto fail = [&](const QString &why) {
+        r.profile = {};
+        r.error = why;
+        return r;
+    };
+    QJsonParseError pe;
+    const QJsonDocument doc = QJsonDocument::fromJson(json, &pe);
+    if (pe.error != QJsonParseError::NoError)
+        return fail(pe.errorString());
+    if (!doc.isObject())
+        return fail(QStringLiteral("expected a JSON object"));
+    const QJsonObject o = doc.object();
+    int version = 0;
+    if (!asInt(o[QLatin1String("version")], 0, 1000000, &version))
+        return fail(QStringLiteral("missing or invalid \"version\""));
+
+    if (version == 1) {
+        const LoadResult v1 = parse(json);
+        if (!v1.ok())
+            return fail(v1.error);
+        r.profile.brightness = v1.settings.brightness;
+        r.profile.labelStyle = v1.settings.labelStyle;
+        DeckPage main;
+        main.id = QStringLiteral("main");
+        main.keys = v1.settings.page;
+        r.profile.pages = {main};
+        r.profile.start = main.id;
+    } else if (version == 2) {
+        QString err;
+        if (!parseShared(o, &r.profile.brightness, &r.profile.labelStyle, &err))
+            return fail(err);
+        if (!o[QLatin1String("pages")].isArray() || o[QLatin1String("pages")].toArray().isEmpty())
+            return fail(QStringLiteral("pages must be a non-empty array"));
+        QSet<QString> ids;
+        for (const QJsonValue &v : o[QLatin1String("pages")].toArray()) {
+            if (!v.isObject())
+                return fail(QStringLiteral("pages entries must be objects"));
+            const QJsonObject po = v.toObject();
+            DeckPage page;
+            if (!po[QLatin1String("id")].isString() || po[QLatin1String("id")].toString().isEmpty())
+                return fail(QStringLiteral("every page needs a non-empty string id"));
+            page.id = po[QLatin1String("id")].toString();
+            if (ids.contains(page.id))
+                return fail(QStringLiteral("page id \"%1\" appears twice").arg(page.id));
+            ids.insert(page.id);
+            if (po.contains(QLatin1String("name"))) {
+                if (!po[QLatin1String("name")].isString())
+                    return fail(QStringLiteral("page \"%1\": name must be a string").arg(page.id));
+                page.name = po[QLatin1String("name")].toString();
+            }
+            if (po.contains(QLatin1String("keys"))) {
+                if (!po[QLatin1String("keys")].isArray())
+                    return fail(QStringLiteral("page \"%1\": keys must be an array").arg(page.id));
+                if (!parseKeys(po[QLatin1String("keys")].toArray(), &page.keys, &err))
+                    return fail(QStringLiteral("page \"%1\": %2").arg(page.id, err));
+            }
+            r.profile.pages.append(page);
+        }
+        if (o.contains(QLatin1String("start"))) {
+            if (!o[QLatin1String("start")].isString() || !ids.contains(o[QLatin1String("start")].toString()))
+                return fail(QStringLiteral("start must be the id of a page (%1)").arg(o[QLatin1String("start")].toVariant().toString()));
+            r.profile.start = o[QLatin1String("start")].toString();
+        } else {
+            r.profile.start = r.profile.pages.first().id;
+        }
+    } else {
+        return fail(QStringLiteral("unsupported version %1").arg(version));
+    }
+    const QString bad = checkTargets(r.profile);
+    if (!bad.isEmpty())
+        return fail(bad);
+    return r;
+}
+
+QByteArray DeckStore::serializeProfile(const DeckProfile &p)
+{
+    QJsonArray pages;
+    for (const DeckPage &page : p.pages) {
+        QJsonObject po;
+        po.insert(QStringLiteral("id"), page.id);
+        if (!page.name.isEmpty())
+            po.insert(QStringLiteral("name"), page.name);
+        po.insert(QStringLiteral("keys"), keysToJson(page.keys));
+        pages.append(po);
+    }
+    QJsonObject root;
+    root.insert(QStringLiteral("version"), 2);
+    root.insert(QStringLiteral("brightness"), p.brightness);
+    root.insert(QStringLiteral("labelStyle"), styleToJson(p.labelStyle));
+    root.insert(QStringLiteral("start"), p.start);
+    root.insert(QStringLiteral("pages"), pages);
+    return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }

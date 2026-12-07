@@ -13,14 +13,23 @@
 // What the daemon puts on the device: brightness, label style and the current page.
 // Stored as JSON v1 (default ~/.config/kulanzi/deck.json). Icons are referenced by
 // file path and read when the page is uploaded.
+// A key that moves around the pages instead of acting on the desktop. The daemon handles these itself.
+struct NavAction {
+    enum Op { Next, Prev, Back, Goto, Folder };
+    Op op = Next;
+    QString page; // Goto and Folder only: the id of the target page
+    bool operator==(const NavAction &o) const { return op == o.op && page == o.page; }
+};
+
 struct DeckKeySpec {
     int index = 0;      // 0..12 = the keys, 13 = the large cell (an action only: it cannot be drawn on yet)
     QString text;
     QString iconPath;   // PNG file, empty = no icon
     std::optional<Action> action; // what pressing the key does on the desktop
+    std::optional<NavAction> nav; // or: where it takes the deck (never both; both are the "action" in the file)
     bool operator==(const DeckKeySpec &o) const
     {
-        return index == o.index && text == o.text && iconPath == o.iconPath && action == o.action;
+        return index == o.index && text == o.text && iconPath == o.iconPath && action == o.action && nav == o.nav;
     }
 };
 
@@ -35,6 +44,28 @@ struct DeckSettings {
     }
 };
 
+// The file's model: shared settings plus several pages. DeckSettings (above) is what the device shows at one moment.
+struct DeckPage {
+    QString id;   // unique, non-empty; what navigation refers to
+    QString name; // for the user
+    QList<DeckKeySpec> keys;
+    bool operator==(const DeckPage &o) const { return id == o.id && name == o.name && keys == o.keys; }
+};
+
+struct DeckProfile {
+    int brightness = 86;
+    D200::LabelStyle labelStyle;
+    QList<DeckPage> pages; // never empty once parsed
+    QString start;         // the id of the page shown first
+    bool operator==(const DeckProfile &o) const
+    {
+        return brightness == o.brightness && labelStyle.toJson() == o.labelStyle.toJson() && pages == o.pages && start == o.start;
+    }
+    const DeckPage *page(const QString &id) const;
+    // The shared values plus one page's keys: what the manager and the action engine work with. An unknown id gives no keys.
+    DeckSettings settingsFor(const QString &pageId) const;
+};
+
 namespace DeckStore {
 
 constexpr int MaxKeyIndex = 13; // the large cell
@@ -44,6 +75,17 @@ struct LoadResult {
     QString error; // empty on success; a missing file is not an error (defaults are returned)
     bool ok() const { return error.isEmpty(); }
 };
+
+struct ProfileResult {
+    DeckProfile profile;
+    QString error; // empty on success
+    bool ok() const { return error.isEmpty(); }
+};
+
+// Version 2 (pages) and version 1 (a single "page" array, read as one page with the id "main").
+// Always written as version 2.
+ProfileResult parseProfile(const QByteArray &json);
+QByteArray serializeProfile(const DeckProfile &profile);
 
 QString defaultPath();
 // The same JSON as the file, for D-Bus and tests. `error` is empty on success.
