@@ -108,6 +108,13 @@ ColumnLayout {
         }
     }
     QQC2.Label {
+        objectName: "keySummary"
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        text: !ed.cell ? "" : (ed.cell.summary !== "" ? ed.cell.summary : i18n("Does nothing"))
+        color: Kirigami.Theme.disabledTextColor
+    }
+    QQC2.Label {
         objectName: "largeCellNote"
         Layout.fillWidth: true
         visible: ed.cell !== null && ed.cell.isLarge

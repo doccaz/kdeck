@@ -13,15 +13,14 @@ kspacemouse (tests first, mutation checks, KCM verified with offscreen screensho
 
 ## Status (2026-12-07)
 The core, the daemon, key actions, pages (model, navigation, D-Bus) and the control panel's editing UI are built and
-tested; all verified on a real D200 except the control panel, which has only been run offscreen so far. 19 test targets,
+tested; all verified on a real D200, including the control panel (run live against the daemon and confirmed by the user). 19 test targets,
 mutation-checked (survivors judged equivalent or defensive and noted in CLAUDE.md). Commits 5ab6d50 .. f251529, then the
-K3 editing work (uncommitted at the time of writing). See docs/protocol.md for what is verified on hardware versus
+control panel commits up to the K4 polish. See docs/protocol.md for what is verified on hardware versus
 reported by third parties.
 Environment notes: `notify-send` is not installed here (a Run action of it reports through D-Bus `ActionsError`);
 KNotification events stay silent until `kulanzi.notifyrc` is installed, so build-tree runs use `kdialog --passivepopup`
 for visible feedback. The F24 key tap was not observed by any application (key delivery is covered by tests only).
-Next: K4, run the panel live (`QT_PLUGIN_PATH=$PWD/build/bin kcmshell6 kcm_kulanzi`) and add "Configure..." to the tray;
-then `.ulanziProfile` import, per-app profiles, the plugin host.
+Next: `.ulanziProfile` import, per-app profiles, the plugin host, packaging (install the KCM, notifyrc, systemd unit).
 
 ## Phases
 0. **Repo + findings** (done): `docs/protocol.md`, `tools/extract_installer.py`, udev rule.
@@ -53,7 +52,7 @@ then `.ulanziProfile` import, per-app profiles, the plugin host.
 7. **KCM** `src/kcm` + `src/model` (in progress): K1 model layer (ProfileEditor, DaemonLink, IconStore) done; K2 plugin, banners,
    page selector, deck grid done; K3 editing done (key editor: label, picture, action kinds with validation; pages: add, rename,
    start, move, delete with confirmation; settings: brightness, wrap, label font/size/weight/colour/titles; Apply sends the
-   profile to the daemon); K4 live run + tray "Configure..." entry open. Later: drag-and-drop, profiles per application,
+   profile to the daemon); K4 live run + tray "Configure..." entry done (user-confirmed 2026-12-07). Later: drag-and-drop, profiles per application,
    plugin manager, device info. Visual checks via offscreen screenshots (tst_kcmqml, KULANZI_SCREENSHOT_DIR).
 8. **Packaging**: udev rule, systemd user unit, OBS (openSUSE), REUSE compliance.
 9. **Later**: OBS plugin, small-window rendering (stats), firmware info (read-only, never flashing), other models.

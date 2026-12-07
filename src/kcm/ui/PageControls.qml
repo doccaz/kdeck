@@ -42,10 +42,11 @@ ColumnLayout {
         spacing: Kirigami.Units.smallSpacing
         Repeater {
             model: pc.editor.pages
-            delegate: QQC2.ToolButton {
+            delegate: PageChip {
                 objectName: "pageChip"
                 required property var model
-                text: model.name !== "" ? model.name : model.pageId
+                required property int index
+                text: model.name !== "" ? model.name : i18n("Page %1", index + 1) // never show the internal id
                 checkable: true
                 checked: model.isSelected
                 icon.name: pc.daemon.currentPage === model.pageId ? "media-playback-start" : (model.isStart ? "bookmark-new" : "")
@@ -54,7 +55,7 @@ ColumnLayout {
                 QQC2.ToolTip.text: pc.daemon.currentPage === model.pageId ? i18n("Showing on the deck now") : (model.isStart ? i18n("Shown first") : "")
             }
         }
-        QQC2.ToolButton {
+        PageChip {
             objectName: "addPageButton"
             icon.name: "list-add"
             text: i18n("Add page")

@@ -369,6 +369,17 @@ private Q_SLOTS:
         QTRY_VERIFY(conflict->height() > 20);
         shot("conflict");
     }
+    void theGridIsCappedSoTheEditorStaysNearby()
+    {
+        m_view = makeView(1200, 800); // a wide window
+        QVERIFY(m_view);
+        const auto c = cells();
+        const qreal gridWidth = c[0]->parentItem()->width();
+        QVERIFY(gridWidth < 600);
+        QVERIFY(gridWidth > 300);
+        const qreal left = c[0]->parentItem()->mapToScene(QPointF()).x();
+        QVERIFY(left > 100); // centred, not stuck to the left
+    }
     void theWindowDoesNotNeedToBeWiderThanTheDefault()
     {
         m_view = makeView(640, 700);
@@ -386,8 +397,10 @@ private Q_SLOTS:
         auto *ed = item("keyEditor");
         QVERIFY(ed);
         QVERIFY(!ed->isVisible());
+        QVERIFY(item("keyHint")->isVisible());
         selectKey(3);
         QVERIFY(ed->isVisible());
+        QVERIFY(!item("keyHint")->isVisible()); // the hint is for when nothing is selected
         QCOMPARE(item("keyEditorTitle")->property("text").toString().contains("4"), true);
         m_editor->selectPage("b");
         QTRY_VERIFY(!ed->isVisible()); // a page change forgets the selection
@@ -637,6 +650,35 @@ private Q_SLOTS:
         edit(item("pageNameField"), "Games");
         QCOMPARE(m_editor->profile().page(id)->name, QString("Games"));
         QTRY_VERIFY(std::any_of(all("pageChip").cbegin(), all("pageChip").cend(), [](QQuickItem *i) { return i->property("text").toString() == "Games"; }));
+    }
+    void pageButtonsSizeThemselvesToTheirTextExactly()
+    {
+        // The label is a Qt Quick item, so the button is exactly as wide as the text plus its padding: nothing to clip.
+        m_view = makeView();
+        QVERIFY(m_view);
+        QList<QQuickItem *> buttons = all("pageChip");
+        buttons << item("addPageButton");
+        for (QQuickItem *b : buttons) {
+            QCOMPARE(b->width(), b->implicitWidth());
+            QVERIFY2(b->implicitWidth() > b->property("leftPadding").toDouble() + b->property("rightPadding").toDouble(), qPrintable(b->objectName()));
+        }
+        // a longer name makes a wider button
+        const qreal before = all("pageChip")[0]->width();
+        m_editor->renamePage("a", "A much longer page name");
+        QTRY_VERIFY(all("pageChip")[0]->width() > before + 50);
+    }
+    void aPageWithoutANameIsShownByNumberNeverByItsId()
+    {
+        DeckProfile p = demoProfile();
+        p.pages[1].name.clear();
+        m_editor->setBase(p);
+        m_view = makeView();
+        QVERIFY(m_view);
+        QList<QQuickItem *> chips = all("pageChip");
+        std::sort(chips.begin(), chips.end(), [](QQuickItem *a, QQuickItem *b) { return a->mapToScene(QPointF()).x() < b->mapToScene(QPointF()).x(); });
+        QCOMPARE(chips[0]->property("text").toString(), QString("Work"));
+        QCOMPARE(chips[1]->property("text").toString(), QString("Page 2"));
+        QVERIFY(!chips[1]->property("text").toString().contains("b"));
     }
     void aNewPageIsNamedByNumberUntilRenamed()
     {

@@ -29,19 +29,19 @@ ColumnLayout {
     DeckGrid {
         id: deck
         Layout.fillWidth: true
+        Layout.maximumWidth: Kirigami.Units.gridUnit * 28 // keys need not be huge; this keeps the editor in view
+        Layout.alignment: Qt.AlignHCenter
         model: dp.editor.keys
         selectedIndex: dp.selectedKey
         onCellClicked: index => dp.selectedKey = index
     }
     QQC2.Label {
-        objectName: "keySummary"
+        objectName: "keyHint"
         Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        readonly property var cell: dp.selectedKey >= 0 ? deck.cellAt(dp.selectedKey) : null
-        text: !cell ? i18n("Select a key to change what it shows and does.")
-              : (cell.isLarge ? i18n("Large cell") : i18n("Key %1", cell.cellIndex + 1))
-                + (cell.label !== "" ? " · " + cell.label : "")
-                + "\n" + (cell.summary !== "" ? cell.summary : i18n("Does nothing"))
+        visible: dp.selectedKey < 0
+        horizontalAlignment: Text.AlignHCenter
+        text: i18n("Select a key to change what it shows and does.")
+        color: Kirigami.Theme.disabledTextColor
     }
     Kirigami.Separator { Layout.fillWidth: true; visible: editorPanel.visible }
     KeyEditor {

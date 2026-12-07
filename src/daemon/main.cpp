@@ -21,6 +21,7 @@
 #include <QIcon>
 #include <QMenu>
 #include <QPalette>
+#include <QProcess>
 #include <QTemporaryFile>
 
 #include <csignal>
@@ -120,6 +121,10 @@ int main(int argc, char **argv)
     QAction *statusAction = menu->addAction(QString());
     statusAction->setEnabled(false);
     menu->addSeparator();
+    QAction *configureAction = menu->addAction(QIcon::fromTheme(QStringLiteral("configure")), i18n("Configure…"));
+    QObject::connect(configureAction, &QAction::triggered, &app, [] {
+        QProcess::startDetached(QStringLiteral("kcmshell6"), {QStringLiteral("kcm_kulanzi")});
+    });
     QMenu *brightnessMenu = menu->addMenu(QIcon::fromTheme(QStringLiteral("brightness-high")), i18n("Brightness"));
     for (int percent : {100, 75, 50, 25}) {
         QAction *a = brightnessMenu->addAction(i18nc("brightness preset", "%1%", percent));
