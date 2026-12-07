@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 // What a key of the deck can do on the desktop: press a key combination, click, scroll, run a program or play a macro.
 #include "action.h"

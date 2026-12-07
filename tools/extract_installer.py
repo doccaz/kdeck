@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-FileCopyrightText: 2026 Kulanzi contributors
+# SPDX-FileCopyrightText: 2026 KDeck contributors
 # SPDX-License-Identifier: BSD-3-Clause
 """Unpack Ulanzi Studio's Windows installer (modified NSIS: 64-bit length fields,
 per-file LZMA) so it can be studied. Usage: extract_installer.py INSTALLER.exe OUTDIR

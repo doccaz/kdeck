@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 #pragma once
@@ -22,7 +22,7 @@ struct PresetInfo {
 class PresetStore
 {
 public:
-    // $KULANZI_PRESET_DIR first when set (for development and tests), then <data dir>/kulanzi/presets for the user's
+    // $KDECK_PRESET_DIR first when set (for development and tests), then <data dir>/kdeck/presets for the user's
     // data dir and the system ones, in that order.
     static QStringList defaultDirs();
     explicit PresetStore(const QStringList &dirs = defaultDirs());

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 #include "deckstore.h"
@@ -326,7 +326,7 @@ private Q_SLOTS:
     // --- default path ------------------------------------------------------------------
     void defaultPathIsUnderTheUsersConfig()
     {
-        QVERIFY(DeckStore::defaultPath().endsWith("/kulanzi/deck.json"));
+        QVERIFY(DeckStore::defaultPath().endsWith("/kdeck/deck.json"));
     }
 
     // --- page keys / icons ---------------------------------------------------------------

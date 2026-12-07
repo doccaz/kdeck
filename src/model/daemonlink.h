@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 #pragma once
@@ -9,7 +9,7 @@
 #include <QDBusServiceWatcher>
 #include <QObject>
 
-// The control panel's view of the daemon (org.kde.kulanzi.Daemon on the session bus): whether it runs, the device
+// The control panel's view of the daemon (org.kde.kdeck.Daemon on the session bus): whether it runs, the device
 // state, the profile and the page it shows. All calls are asynchronous, so the panel never blocks on the daemon.
 class DaemonLink : public QObject
 {

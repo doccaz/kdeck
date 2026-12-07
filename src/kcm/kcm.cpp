@@ -1,13 +1,13 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 #include "kcm.h"
 
 #include <KPluginFactory>
 
-K_PLUGIN_CLASS_WITH_JSON(KulanziKCM, "kcm_kulanzi.json")
+K_PLUGIN_CLASS_WITH_JSON(KDeckKCM, "kcm_kdeck.json")
 
-KulanziKCM::KulanziKCM(QObject *parent, const KPluginMetaData &metaData)
+KDeckKCM::KDeckKCM(QObject *parent, const KPluginMetaData &metaData)
     : KQuickConfigModule(parent, metaData)
     , m_version(metaData.version())
 {
@@ -29,12 +29,12 @@ KulanziKCM::KulanziKCM(QObject *parent, const KPluginMetaData &metaData)
         m_editor.setBase(m_link.profile());
 }
 
-void KulanziKCM::load()
+void KDeckKCM::load()
 {
     m_editor.revert();
 }
 
-void KulanziKCM::save()
+void KDeckKCM::save()
 {
     m_link.apply(m_editor.toJson());
 }

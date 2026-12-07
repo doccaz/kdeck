@@ -1,6 +1,6 @@
 [Global]
-IconName=kulanzi
-Name=Kulanzi
+IconName=kdeck
+Name=KDeck
 Comment=Ulanzi D200 stream controller
 
 [Event/deviceconnected]

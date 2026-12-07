@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 #pragma once
@@ -9,14 +9,14 @@
 #include <QDBusContext>
 #include <QObject>
 
-// Exposes DeckService on the session bus as org.kde.kulanzi.Daemon at /Kulanzi.
+// Exposes DeckService on the session bus as org.kde.kdeck.Daemon at /KDeck.
 // Read-only properties plus methods that answer invalid input with a real D-Bus error.
 class DeckActions;
 
 class DeckDBus : public QObject, public QDBusContext
 {
     Q_OBJECT
-    Q_CLASSINFO("D-Bus Interface", "org.kde.kulanzi.Daemon")
+    Q_CLASSINFO("D-Bus Interface", "org.kde.kdeck.Daemon")
     Q_PROPERTY(bool Connected READ connected)
     Q_PROPERTY(QString DevicePath READ devicePath)
     Q_PROPERTY(QString LastError READ lastError)

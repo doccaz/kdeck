@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 Kulanzi contributors
+# SPDX-FileCopyrightText: 2026 KDeck contributors
 # SPDX-License-Identifier: BSD-3-Clause
 #
 # Starts the real daemon (without looking for a device) on the private session bus given by
@@ -12,8 +12,8 @@ cleanup() { [ -n "$PID" ] && kill "$PID" 2>/dev/null || true; rm -rf "$TMP"; }
 trap cleanup EXIT
 
 export QT_QPA_PLATFORM=offscreen QT_NO_XDG_DESKTOP_PORTAL=1 XDG_CONFIG_HOME="$TMP/cfg"
-Q="qdbus6 org.kde.kulanzi /Kulanzi"
-I=org.kde.kulanzi.Daemon
+Q="qdbus6 org.kde.kdeck /KDeck"
+I=org.kde.kdeck.Daemon
 
 "$DAEMON" --no-device --config "$TMP/deck.json" >"$TMP/out.log" 2>&1 &
 PID=$!

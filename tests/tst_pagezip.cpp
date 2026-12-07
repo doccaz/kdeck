@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 #include "d200frame.h"
@@ -110,7 +110,7 @@ private Q_SLOTS:
     {
         // The page uploaded on 2026-12-07: key 0 with icon and text, key 1 text only.
         const QByteArray png = noise(300, 7);
-        const auto p = buildPageZip({{0, "TEST", "test.png", png}, {1, "Kulanzi", {}, {}}});
+        const auto p = buildPageZip({{0, "TEST", "test.png", png}, {1, "KDeck", {}, {}}});
         QVERIFY2(p.error.isEmpty(), qPrintable(p.error));
         QMap<QString, Entry> es;
         QVERIFY(readZip(p.data, es));
@@ -124,7 +124,7 @@ private Q_SLOTS:
         QCOMPARE(vp0[0].toObject()["Text"].toString(), QString("TEST"));
         QCOMPARE(vp0[0].toObject()["Icon"].toString(), QString("icons/test.png"));
         const auto vp1 = m["1_0"].toObject()["ViewParam"].toArray();
-        QCOMPARE(vp1[0].toObject()["Text"].toString(), QString("Kulanzi"));
+        QCOMPARE(vp1[0].toObject()["Text"].toString(), QString("KDeck"));
         QVERIFY(!vp1[0].toObject().contains("Icon"));
     }
     void keysWithoutTextHaveNoTextField()

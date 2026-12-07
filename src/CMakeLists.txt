@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Kulanzi contributors
+# SPDX-FileCopyrightText: 2026 KDeck contributors
 # SPDX-License-Identifier: BSD-3-Clause
 
 add_subdirectory(core)

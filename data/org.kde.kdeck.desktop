@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=Kulanzi
+Name=KDeck
 GenericName=Stream Controller Daemon
 Comment=Tray icon and background service for the Ulanzi D200 stream controller
-Exec=kulanzi-daemon
-Icon=kulanzi
+Exec=kdeck-daemon
+Icon=kdeck
 Terminal=false
 Categories=Qt;KDE;Settings;HardwareSettings;
 X-KDE-StartupNotify=false

@@ -1,0 +1,15 @@
+[Unit]
+Description=KDeck daemon (tray, settings and plugin host for the Ulanzi D200)
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+# The daemon owns org.kde.kdeck on the session bus; systemd counts it as started once the name is taken.
+Type=dbus
+BusName=org.kde.kdeck
+ExecStart=@KDE_INSTALL_FULL_BINDIR@/kdeck-daemon
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

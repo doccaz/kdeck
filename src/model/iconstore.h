@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 #pragma once
@@ -11,7 +11,7 @@
 class IconStore
 {
 public:
-    static QString defaultDir(); // ~/.local/share/kulanzi/icons
+    static QString defaultDir(); // ~/.local/share/kdeck/icons
     explicit IconStore(const QString &dir = defaultDir());
 
     // The path of the stored icon, or an empty string (and `error` filled in) when the file is not a usable picture.

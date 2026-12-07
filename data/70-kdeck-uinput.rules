@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Kulanzi contributors
+# SPDX-FileCopyrightText: 2026 KDeck contributors
 # SPDX-License-Identifier: CC0-1.0
 
 # Key actions (key presses, clicks, scrolling) send input through /dev/uinput. Access follows the active seat, like other

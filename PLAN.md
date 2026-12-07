@@ -1,4 +1,4 @@
-# Kulanzi: plan
+# KDeck: plan
 
 Plasma 6-native control panel, tray daemon and plugin host for the Ulanzi D200 (later D200H/X, Dial, AU05),
 aiming at feature parity with Ulanzi Studio on Windows. Stack: C++/Qt6/KF6, same shape and workflow as
@@ -18,7 +18,7 @@ mutation-checked (survivors judged equivalent or defensive and noted in CLAUDE.m
 control panel commits up to the K4 polish. See docs/protocol.md for what is verified on hardware versus
 reported by third parties.
 Environment notes: `notify-send` is not installed here (a Run action of it reports through D-Bus `ActionsError`);
-KNotification events stay silent until `kulanzi.notifyrc` is installed, so build-tree runs use `kdialog --passivepopup`
+KNotification events stay silent until `kdeck.notifyrc` is installed, so build-tree runs use `kdialog --passivepopup`
 for visible feedback. The F24 key tap was not observed by any application (key delivery is covered by tests only).
 Loose ends done 2026-12-07: systemd unit verified, tray tooltip shows the page, built-in Notify action, presets (everyday + notification test, first-run default, Load preset in the panel). Large cell: the deck's logo is replaced by a plain black picture (verified on the device), the time is the default, with Nothing / Time / Stats selectable. A custom large-cell picture is a possible later feature. Still open: long/double press, translations scaffolding, keep-alive timeout.
 Next: `.ulanziProfile` import, per-app profiles, the plugin host, packaging (install the KCM, notifyrc, presets, systemd unit).
@@ -31,10 +31,10 @@ Next: `.ulanziProfile` import, per-app profiles, the plugin host, packaging (ins
 2. **Core** `src/core` (done): `D200Frame` codec, `PageZip` builder (continuation-byte workaround), `D200Transport`
    interface, `HidrawTransport` (sysfs discovery, QSocketNotifier), `FakeD200` (tests), `D200Client` (session,
    keep-alive, key events, brightness, upload, replug).
-3. **Daemon** `src/daemon` (done, except what is marked open): hotplug by polling (udev later), `D200Client` lifecycle, D-Bus `org.kde.kulanzi`, tray
+3. **Daemon** `src/daemon` (done, except what is marked open): hotplug by polling (udev later), `D200Client` lifecycle, D-Bus `org.kde.kdeck`, tray
    (KStatusNotifierItem), page/profile store (JSON v1, atomic save, file watching), per-app profile switching via
    the KWin tracker ported from kspacemouse (open), re-upload of the current page after a replug (done).
-   Done: DeckStore/DeckManager/DeckService, D-Bus org.kde.kulanzi.Daemon, tray + notifications, install files.
+   Done: DeckStore/DeckManager/DeckService, D-Bus org.kde.kdeck.Daemon, tray + notifications, install files.
    Open: enable/test the systemd user unit with systemctl, translation catalogs, tray tooltip details.
 4. **Content / pages** (mostly done; verified live): deck.json v2 (`src/store`: DeckProfile, pages with generated ids, navigation
    actions next/prev/back/goto/folder, optional wrap, v1 files still load), Navigator (runtime page + folder stack), service /
@@ -54,7 +54,7 @@ Next: `.ulanziProfile` import, per-app profiles, the plugin host, packaging (ins
    page selector, deck grid done; K3 editing done (key editor: label, picture, action kinds with validation; pages: add, rename,
    start, move, delete with confirmation; settings: brightness, wrap, label font/size/weight/colour/titles; Apply sends the
    profile to the daemon); K4 live run + tray "Configure..." entry done (user-confirmed 2026-12-07). Later: drag-and-drop, profiles per application,
-   plugin manager, device info. Visual checks via offscreen screenshots (tst_kcmqml, KULANZI_SCREENSHOT_DIR).
+   plugin manager, device info. Visual checks via offscreen screenshots (tst_kcmqml, KDECK_SCREENSHOT_DIR).
 8. **Packaging**: udev rule, systemd user unit, OBS (openSUSE), REUSE compliance.
 9. **Later**: OBS plugin, small-window rendering (stats), firmware info (read-only, never flashing), other models.
 

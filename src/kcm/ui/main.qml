@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -21,7 +21,7 @@ KCM.SimpleKCM {
             Layout.fillWidth: true
             visible: !root.daemon.running
             type: Kirigami.MessageType.Warning
-            text: i18n("The Kulanzi daemon is not running, so the deck cannot be changed. Start it from the application menu, or run kulanzi-daemon.")
+            text: i18n("The KDeck daemon is not running, so the deck cannot be changed. Start it from the application menu, or run kdeck-daemon.")
         }
         Kirigami.InlineMessage {
             objectName: "noDevice"

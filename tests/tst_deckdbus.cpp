@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 #include "deckactions.h"
@@ -17,9 +17,9 @@
 
 namespace {
 
-constexpr auto Service = "org.kde.kulanzi";
-constexpr auto Path = "/Kulanzi";
-constexpr auto Iface = "org.kde.kulanzi.Daemon";
+constexpr auto Service = "org.kde.kdeck";
+constexpr auto Path = "/KDeck";
+constexpr auto Iface = "org.kde.kdeck.Daemon";
 
 // Listens for PropertiesChanged on the client connection.
 struct Changes : QObject {

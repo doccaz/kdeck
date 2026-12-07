@@ -1,8 +1,8 @@
-# SPDX-FileCopyrightText: 2026 Kulanzi contributors
+# SPDX-FileCopyrightText: 2026 KDeck contributors
 # SPDX-License-Identifier: BSD-3-Clause
 
 cmake_minimum_required(VERSION 3.20)
-project(kulanzi VERSION 0.0.1 LANGUAGES CXX)
+project(kdeck VERSION 0.0.1 LANGUAGES CXX)
 
 set(QT_MIN_VERSION 6.6)
 set(KF_MIN_VERSION 6.0)

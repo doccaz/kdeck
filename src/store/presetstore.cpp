@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 #include "presetstore.h"
@@ -12,11 +12,11 @@
 QStringList PresetStore::defaultDirs()
 {
     QStringList dirs;
-    const QString override = qEnvironmentVariable("KULANZI_PRESET_DIR");
+    const QString override = qEnvironmentVariable("KDECK_PRESET_DIR");
     if (!override.isEmpty())
         dirs << override;
     for (const QString &d : QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation))
-        dirs << d + QStringLiteral("/kulanzi/presets");
+        dirs << d + QStringLiteral("/kdeck/presets");
     return dirs;
 }
 

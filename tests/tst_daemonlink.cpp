@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 // The control panel's side of the D-Bus conversation, against the real daemon objects with a fake device.
@@ -13,7 +13,7 @@
 #include <QtTest>
 
 namespace {
-constexpr auto Service = "org.kde.kulanzi";
+constexpr auto Service = "org.kde.kdeck";
 
 struct BrokenSender : InputSender {
     bool available() override { return false; }

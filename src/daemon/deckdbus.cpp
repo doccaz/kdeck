@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 #include "deckdbus.h"
@@ -9,8 +9,8 @@
 #include <QDBusMessage>
 
 namespace {
-const QString ObjectPath = QStringLiteral("/Kulanzi");
-const QString Iface = QStringLiteral("org.kde.kulanzi.Daemon");
+const QString ObjectPath = QStringLiteral("/KDeck");
+const QString Iface = QStringLiteral("org.kde.kdeck.Daemon");
 }
 
 DeckDBus::DeckDBus(DeckService *service, QObject *parent)

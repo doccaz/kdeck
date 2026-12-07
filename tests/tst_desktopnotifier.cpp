@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 // The built-in notification action, against a stand-in for the desktop's notification service on a private bus.
@@ -74,14 +74,14 @@ private Q_SLOTS:
         QVERIFY(showDesktopNotification(QStringLiteral("Build done"), QStringLiteral("All tests passed"), m_client));
         QTRY_COMPARE(spy.count(), 1);
         const Got g = svc.got.first();
-        QCOMPARE(g.app, QStringLiteral("Kulanzi"));
+        QCOMPARE(g.app, QStringLiteral("KDeck"));
         QCOMPARE(g.summary, QStringLiteral("Build done"));
         QCOMPARE(g.body, QStringLiteral("All tests passed"));
         QCOMPARE(g.replaces, 0u); // always a new notification
         QCOMPARE(g.timeout, -1);  // the server's default
         QVERIFY(g.actions.isEmpty());
         QVERIFY(!g.icon.isEmpty());
-        QCOMPARE(g.hints.value(QStringLiteral("desktop-entry")).toString(), QStringLiteral("org.kde.kulanzi"));
+        QCOMPARE(g.hints.value(QStringLiteral("desktop-entry")).toString(), QStringLiteral("org.kde.kdeck"));
         // a title alone is fine
         QVERIFY(showDesktopNotification(QStringLiteral("Just a title"), QString(), m_client));
         QTRY_COMPARE(spy.count(), 2);

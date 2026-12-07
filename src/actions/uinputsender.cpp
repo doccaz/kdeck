@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 #include "uinputsender.h"
 
@@ -54,7 +54,7 @@ bool UInputSender::open()
     setup.id.bustype = BUS_VIRTUAL;
     setup.id.vendor = 0x1209;  // the "pid.codes" open-source test vendor id
     setup.id.product = 0x4b55; // "KU"
-    std::strncpy(setup.name, "kulanzi virtual input", UINPUT_MAX_NAME_SIZE - 1);
+    std::strncpy(setup.name, "kdeck virtual input", UINPUT_MAX_NAME_SIZE - 1);
     if (ioctl(m_fd, UI_DEV_SETUP, &setup) < 0) return fail("UI_DEV_SETUP");
     if (ioctl(m_fd, UI_DEV_CREATE) < 0) return fail("UI_DEV_CREATE");
     // The compositor opens a new device a moment after it appears; events sent before that are lost.

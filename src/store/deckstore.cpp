@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 #include "deckstore.h"
@@ -245,7 +245,7 @@ QJsonArray keysToJson(const QList<DeckKeySpec> &keys)
 
 QString DeckStore::defaultPath()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/kulanzi/deck.json");
+    return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/kdeck/deck.json");
 }
 
 DeckStore::LoadResult DeckStore::load(const QString &path)

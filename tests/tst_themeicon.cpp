@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 // Theme icons on the keys: "theme:name" is drawn from the desktop's icon theme onto a black 196x196 key picture.
@@ -43,20 +43,20 @@ class TstThemeIcon : public QObject
 private Q_SLOTS:
     void initTestCase()
     {
-        QDir().mkpath(m_dir.path() + "/kulanzi-test/48x48/apps");
-        QFile idx(m_dir.path() + "/kulanzi-test/index.theme");
+        QDir().mkpath(m_dir.path() + "/kdeck-test/48x48/apps");
+        QFile idx(m_dir.path() + "/kdeck-test/index.theme");
         QVERIFY(idx.open(QIODevice::WriteOnly));
-        idx.write("[Icon Theme]\nName=Kulanzi test\nDirectories=48x48/apps\n\n[48x48/apps]\nSize=48\nType=Fixed\n");
+        idx.write("[Icon Theme]\nName=KDeck test\nDirectories=48x48/apps\n\n[48x48/apps]\nSize=48\nType=Fixed\n");
         idx.close();
-        const QString base = m_dir.path() + "/kulanzi-test";
+        const QString base = m_dir.path() + "/kdeck-test";
         makeIcon(base, "color-icon", QColor(220, 40, 40));   // saturated: left alone
         makeIcon(base, "dark-icon", QColor(35, 38, 41));     // dark grey, like Breeze's dark-on-light glyphs: lightened
         makeIcon(base, "light-icon", QColor(240, 240, 240)); // already light: left alone
         makeIcon(base, "small-light", QColor(240, 240, 240), 64, 24); // light, but covering little: the empty margin must not count as dark
         makeIcon(base, "dark-red", QColor(120, 20, 20));    // dark but coloured: not a plain glyph, left alone
         QIcon::setThemeSearchPaths({m_dir.path()});
-        QIcon::setThemeName("kulanzi-test");
-        QIcon::setFallbackThemeName("kulanzi-test");
+        QIcon::setThemeName("kdeck-test");
+        QIcon::setFallbackThemeName("kdeck-test");
     }
 
     void theSpecIsAThemePrefixWithOptionalFallbacks()

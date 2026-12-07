@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 #pragma once
@@ -15,7 +15,7 @@
 
 class D200Transport;
 
-// Headless heart of kulanzi-daemon: watches for a D200, runs the client session on it and
+// Headless heart of kdeck-daemon: watches for a D200, runs the client session on it and
 // puts the saved settings on the device whenever it (re)appears. No KDE dependencies.
 class DeckManager : public QObject
 {

@@ -1,3 +1,6 @@
-# Kulanzi
-Work in progress: a Plasma-native control panel, tray daemon and plugin host for the Ulanzi D200 stream deck on Linux.
+# KDeck
+KDeck: a KDE control panel, tray daemon and plugin host for the Ulanzi Stream Deck D200 on Linux. Work in progress.
+
+The name is generic on purpose: other decks can follow. KDeck is an independent project, not affiliated with or endorsed by Ulanzi; "Ulanzi" and "D200" name the hardware it works with.
+
 See [PLAN.md](PLAN.md) and [docs/protocol.md](docs/protocol.md).

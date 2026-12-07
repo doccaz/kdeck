@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 #pragma once
@@ -11,7 +11,7 @@
 #include <optional>
 
 // What the daemon puts on the device: brightness, label style and the current page.
-// Stored as JSON v1 (default ~/.config/kulanzi/deck.json). Icons are referenced by
+// Stored as JSON v1 (default ~/.config/kdeck/deck.json). Icons are referenced by
 // file path and read when the page is uploaded.
 // A key that moves around the pages instead of acting on the desktop. The daemon handles these itself.
 struct NavAction {

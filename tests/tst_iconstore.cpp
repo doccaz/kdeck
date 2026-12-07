@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 #include "iconstore.h"
@@ -137,7 +137,7 @@ private Q_SLOTS:
     }
     void theDefaultFolderIsUnderTheUsersData()
     {
-        QVERIFY(IconStore::defaultDir().endsWith("/kulanzi/icons"));
+        QVERIFY(IconStore::defaultDir().endsWith("/kdeck/icons"));
     }
 };
 

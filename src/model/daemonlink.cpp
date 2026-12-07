@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 #include "daemonlink.h"
@@ -10,9 +10,9 @@
 #include <QDBusVariant>
 
 namespace {
-const QString ServiceName = QStringLiteral("org.kde.kulanzi");
-const QString ObjectPath = QStringLiteral("/Kulanzi");
-const QString Iface = QStringLiteral("org.kde.kulanzi.Daemon");
+const QString ServiceName = QStringLiteral("org.kde.kdeck");
+const QString ObjectPath = QStringLiteral("/KDeck");
+const QString Iface = QStringLiteral("org.kde.kdeck.Daemon");
 }
 
 DaemonLink::DaemonLink(const QDBusConnection &bus, QObject *parent)
@@ -125,7 +125,7 @@ void DaemonLink::applyNow() { call("ApplyNow", {}); }
 void DaemonLink::apply(const QString &json)
 {
     if (!m_running) {
-        Q_EMIT applyFinished(false, tr("The Kulanzi daemon is not running"));
+        Q_EMIT applyFinished(false, tr("The KDeck daemon is not running"));
         return;
     }
     auto msg = QDBusMessage::createMethodCall(ServiceName, ObjectPath, Iface, QStringLiteral("SetProfile"));

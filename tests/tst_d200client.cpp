@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 #include "d200client.h"
@@ -243,7 +243,7 @@ private Q_SLOTS:
     {
         FakeD200 f;
         D200Client c(&f);
-        const QList<PageKey> keys{{0, "TEST", "t.png", QByteArray(300, 'p')}, {1, "Kulanzi", {}, {}}};
+        const QList<PageKey> keys{{0, "TEST", "t.png", QByteArray(300, 'p')}, {1, "KDeck", {}, {}}};
         const auto zip = buildPageZip(keys);
         QVERIFY(zip.error.isEmpty());
         QString err;

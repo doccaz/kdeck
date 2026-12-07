@@ -1,8 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 // Loads the real KCM QML offscreen, as the KCM host would, over a fake module object.
-// KULANZI_SCREENSHOT_DIR=dir renders PNGs of the main states (use these for visual checks instead of the real screen).
+// KDECK_SCREENSHOT_DIR=dir renders PNGs of the main states (use these for visual checks instead of the real screen).
 #include "daemonlink.h"
 #include "deckdbus.h"
 #include "deckworld.h"
@@ -36,7 +36,7 @@ public:
     FakeKcm(ProfileEditor *e, DaemonLink *d) : m_e(e), m_d(d) {}
     ProfileEditor *editor() { return m_e; }
     DaemonLink *daemon() { return m_d; }
-    QString version() const { return QStringLiteral(KULANZI_VERSION); }
+    QString version() const { return QStringLiteral(KDECK_VERSION); }
     QString saveError() const { return {}; }
     ProfileEditor *m_e;
     DaemonLink *m_d;
@@ -184,7 +184,7 @@ class TstKcmQml : public QObject
 
     void shot(const QString &name)
     {
-        const QString dir = qEnvironmentVariable("KULANZI_SCREENSHOT_DIR");
+        const QString dir = qEnvironmentVariable("KDECK_SCREENSHOT_DIR");
         if (dir.isEmpty())
             return;
         QDir().mkpath(dir);
@@ -192,7 +192,7 @@ class TstKcmQml : public QObject
     }
 
 private Q_SLOTS:
-    void initTestCase() { KLocalizedString::setApplicationDomain("kcm_kulanzi"); }
+    void initTestCase() { KLocalizedString::setApplicationDomain("kcm_kdeck"); }
     void init()
     {
         m_editor = std::make_unique<ProfileEditor>();

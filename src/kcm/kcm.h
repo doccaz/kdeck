@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 #pragma once
@@ -10,7 +10,7 @@
 
 // The System Settings module. It edits a working copy of the daemon's profile and sends it back with Apply;
 // it never touches deck.json itself.
-class KulanziKCM : public KQuickConfigModule
+class KDeckKCM : public KQuickConfigModule
 {
     Q_OBJECT
     Q_PROPERTY(ProfileEditor *editor READ editor CONSTANT)
@@ -18,7 +18,7 @@ class KulanziKCM : public KQuickConfigModule
     Q_PROPERTY(QString version READ version CONSTANT)
     Q_PROPERTY(QString saveError READ saveError NOTIFY saveErrorChanged)
 public:
-    KulanziKCM(QObject *parent, const KPluginMetaData &metaData);
+    KDeckKCM(QObject *parent, const KPluginMetaData &metaData);
     ProfileEditor *editor() { return &m_editor; }
     DaemonLink *daemon() { return &m_link; }
     QString version() const { return m_version; }

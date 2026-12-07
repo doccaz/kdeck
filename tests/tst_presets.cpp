@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 // The profiles that ship with the system (data/presets), checked as data: they must load, make sense and fit the deck.
@@ -20,7 +20,7 @@ const DeckKeySpec *keyAt(const DeckPage &p, int index)
 class TstPresets : public QObject
 {
     Q_OBJECT
-    PresetStore store{{QStringLiteral(KULANZI_SOURCE_PRESETS)}};
+    PresetStore store{{QStringLiteral(KDECK_SOURCE_PRESETS)}};
 
     DeckProfile load(const QString &id)
     {

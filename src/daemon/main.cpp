@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 #include "deckactions.h"
@@ -49,7 +49,7 @@ void updateTray(KStatusNotifierItem *tray, QAction *status, DeckService &service
     if (!page.isEmpty())
         text = i18nc("device status, then the page shown on it", "%1 · Page: %2", text, page);
     status->setText(text);
-    tray->setToolTip(QStringLiteral("kulanzi"), i18n("Kulanzi"), text);
+    tray->setToolTip(QStringLiteral("kdeck"), i18n("KDeck"), text);
     tray->setStatus(connected ? KStatusNotifierItem::Active : KStatusNotifierItem::Passive);
 }
 
@@ -58,12 +58,12 @@ void updateTray(KStatusNotifierItem *tray, QAction *status, DeckService &service
 // text colour so a dark glyph does not vanish on a dark panel.
 void setTrayIcon(KStatusNotifierItem *tray, QTemporaryFile &scratch)
 {
-    const QString name = QStringLiteral("kulanzi-symbolic");
+    const QString name = QStringLiteral("kdeck-symbolic");
     if (QIcon::hasThemeIcon(name)) {
         tray->setIconByName(name);
         return;
     }
-    QFile src(QStringLiteral(KULANZI_DEV_ICON));
+    QFile src(QStringLiteral(KDECK_DEV_ICON));
     if (!src.open(QIODevice::ReadOnly) || !scratch.open())
         return;
     QByteArray svg = src.readAll();
@@ -76,7 +76,7 @@ void setTrayIcon(KStatusNotifierItem *tray, QTemporaryFile &scratch)
 void notify(const QString &event, const QString &title, const QString &text)
 {
     auto *n = new KNotification(event);
-    n->setComponentName(QStringLiteral("kulanzi"));
+    n->setComponentName(QStringLiteral("kdeck"));
     n->setTitle(title);
     n->setText(text);
     n->sendEvent();
@@ -89,15 +89,15 @@ int main(int argc, char **argv)
     QApplication app(argc, argv);
     app.setQuitOnLastWindowClosed(false);
 
-    KLocalizedString::setApplicationDomain("kulanzi");
-    KAboutData about(QStringLiteral("kulanzi"), i18n("Kulanzi"), QStringLiteral(KULANZI_VERSION),
+    KLocalizedString::setApplicationDomain("kdeck");
+    KAboutData about(QStringLiteral("kdeck"), i18n("KDeck"), QStringLiteral(KDECK_VERSION),
                      i18n("Background service for the Ulanzi D200 stream controller"), KAboutLicense::GPL_V3);
-    about.setDesktopFileName(QStringLiteral("org.kde.kulanzi"));
+    about.setDesktopFileName(QStringLiteral("org.kde.kdeck"));
     about.setOrganizationDomain("kde.org");
     KAboutData::setApplicationData(about);
 
     QCommandLineParser parser;
-    QCommandLineOption configOpt(QStringLiteral("config"), i18n("settings file (default: ~/.config/kulanzi/deck.json)"),
+    QCommandLineOption configOpt(QStringLiteral("config"), i18n("settings file (default: ~/.config/kdeck/deck.json)"),
                                  QStringLiteral("file"));
     parser.addOption(configOpt);
     QCommandLineOption noDeviceOpt(QStringLiteral("no-device"), i18n("do not look for a device (for tests)"));
@@ -126,12 +126,12 @@ int main(int argc, char **argv)
     DeckDBus dbus(&service);
     dbus.setActions(&actions);
     if (!dbus.exportObject(QDBusConnection::sessionBus()))
-        qWarning("could not export /Kulanzi on the session bus");
+        qWarning("could not export /KDeck on the session bus");
 
-    KStatusNotifierItem tray(QStringLiteral("kulanzi"));
+    KStatusNotifierItem tray(QStringLiteral("kdeck"));
     tray.setCategory(KStatusNotifierItem::Hardware);
-    tray.setTitle(i18n("Kulanzi"));
-    QTemporaryFile trayIconFile(QDir::tempPath() + QStringLiteral("/kulanzi-tray-XXXXXX.svg"));
+    tray.setTitle(i18n("KDeck"));
+    QTemporaryFile trayIconFile(QDir::tempPath() + QStringLiteral("/kdeck-tray-XXXXXX.svg"));
     setTrayIcon(&tray, trayIconFile);
     tray.setStandardActionsEnabled(false);
     // Lambdas that touch the tray hang off this, which dies before the tray (see kspacemouse).
@@ -143,7 +143,7 @@ int main(int argc, char **argv)
     menu->addSeparator();
     QAction *configureAction = menu->addAction(QIcon::fromTheme(QStringLiteral("configure")), i18n("Configure…"));
     QObject::connect(configureAction, &QAction::triggered, &app, [] {
-        QProcess::startDetached(QStringLiteral("kcmshell6"), {QStringLiteral("kcm_kulanzi")});
+        QProcess::startDetached(QStringLiteral("kcmshell6"), {QStringLiteral("kcm_kdeck")});
     });
     QMenu *brightnessMenu = menu->addMenu(QIcon::fromTheme(QStringLiteral("brightness-high")), i18n("Brightness"));
     for (int percent : {100, 75, 50, 25}) {
@@ -169,12 +169,12 @@ int main(int argc, char **argv)
     QObject::connect(&service, &DeckService::profileChanged, &trayScope, [&] { updateTray(&tray, statusAction, service); });
     QObject::connect(&actions, &DeckActions::errorChanged, &trayScope, [&actions] {
         if (!actions.error().isEmpty()) {
-            qWarning("kulanzi: %s", qPrintable(actions.error()));
+            qWarning("kdeck: %s", qPrintable(actions.error()));
             notify(QStringLiteral("error"), i18n("Ulanzi D200"), actions.error());
         }
     });
     QObject::connect(&service, &DeckService::errorOccurred, &trayScope, [](const QString &message) {
-        qWarning("kulanzi: %s", qPrintable(message));
+        qWarning("kdeck: %s", qPrintable(message));
         notify(QStringLiteral("error"), i18n("Ulanzi D200"), message);
     });
 
