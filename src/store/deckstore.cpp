@@ -3,6 +3,8 @@
 
 #include "deckstore.h"
 
+#include "themeicon.h"
+
 #include <QBuffer>
 #include <QCryptographicHash>
 #include <QDir>
@@ -412,7 +414,14 @@ DeckStore::PageResult DeckStore::toPageKeys(const DeckSettings &s)
             key.iconName = contentName(key.iconData);
         } else {
             key.text = k->text;
-            if (!k->iconPath.isEmpty()) {
+            if (isThemeIcon(k->iconPath)) {
+                // from the desktop's icon theme; if it is not there the key just shows its label
+                const QByteArray png = renderThemeIcon(k->iconPath, !k->text.isEmpty());
+                if (!png.isEmpty()) {
+                    key.iconData = png;
+                    key.iconName = contentName(png);
+                }
+            } else if (!k->iconPath.isEmpty()) {
                 QFile f(k->iconPath);
                 if (!f.open(QIODevice::ReadOnly))
                     return {{}, QStringLiteral("cannot read icon %1: %2").arg(k->iconPath, f.errorString())};

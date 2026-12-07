@@ -462,6 +462,26 @@ private Q_SLOTS:
         QVERIFY(r.keys[0].iconName != r.keys[2].iconName);
         QVERIFY(D200::buildPageZip(r.keys).error.isEmpty()); // the zip builder accepts the result
     }
+    // "theme:name" icons come from the desktop's icon theme. Without a graphical application (this test binary has none)
+    // there is no theme to ask, so the key simply shows its label: never an error, never a crash.
+    void aThemeIconThatCannotBeDrawnLeavesTheLabelAndIsNotAnError()
+    {
+        DeckSettings s;
+        s.page = {{2, "Files", "theme:system-file-manager"}};
+        const auto r = DeckStore::toPageKeys(s);
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(r.keys[2].text, QString("Files"));
+        QVERIFY(r.keys[2].iconData.isEmpty());
+        QVERIFY(r.keys[2].iconName.isEmpty());
+        QVERIFY(D200::buildPageZip(r.keys).error.isEmpty());
+        QVERIFY(DeckStore::hasVisibleContent(s));
+    }
+    void aThemeIconIsNeverReadAsAFile()
+    {
+        DeckSettings s;
+        s.page = {{0, {}, "theme:no-such-file.png"}};
+        QVERIFY(DeckStore::toPageKeys(s).ok()); // not "cannot read icon"
+    }
     void missingIconFileIsAnErrorNamingIt()
     {
         DeckSettings s;
