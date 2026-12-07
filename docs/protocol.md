@@ -117,6 +117,14 @@ UlanziTechnology/UlanziDeckPlugin-SDK (Apache-2.0). Our implementation is writte
   reading the Windows app: it has a small-window editor with an image picker and treats `3_2` as an ordinary 2x1 slot.) Not verified: the
   real pixel size and placement of the cell (392x196 only proved a black picture works), whether stats mode is readable on black, and
   how to get the logo back without reconnecting (an upload merges, so omitting the entry does not restore it).
+- **Large cell picture experiment 2 [V, 2026-12-07, user watching]:** a 392x196 test pattern sent as the `3_2` picture was shown **whole**: no
+  cropping and no black margin, so the picture fills the cell. The circle in it looked "a bit oval", so the real aspect ratio is not exactly
+  2:1 (size still to be measured). A `Text` in the `3_2` ViewParam (background mode) was **not drawn**: the cell shows only the picture, so a
+  label has to be drawn into the picture by the host. In clock mode the time is drawn over the picture at its normal size with no backing, so
+  it is unreadable on anything but a plain dark picture (the stats overlay behaves the same way, per the earlier test).
+- **Large cell size [V, 2026-12-07, user watching]:** the `3_2` picture is **458x196** pixels: a big circle in a 458-wide picture looked perfectly
+  round, while 392, 412 and 432 wide were stretched to fit (ovals). A **480-wide picture showed a question mark** (the deck's placeholder for a
+  picture it cannot use), so a picture wider than the cell is rejected: always send exactly 458x196. Narrower ones are accepted and stretched.
 - **Keep-alive interval [V, partial]:** a 0x0006 packet every 10 s was enough to keep key events flowing (2 s also worked);
   the real timeout is between 10 s and ~40 s, not measured yet.
 

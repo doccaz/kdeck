@@ -369,9 +369,9 @@ private Q_SLOTS:
         QVERIFY(big.iconName.endsWith(".png"));
         QImage img;
         QVERIFY(img.loadFromData(big.iconData, "PNG"));
-        QCOMPARE(img.size(), QSize(392, 196)); // two keys wide
+        QCOMPARE(img.size(), QSize(458, 196)); // exactly the cell: measured on the device, wider ones are rejected
         QCOMPARE(img.pixelColor(0, 0), QColor(Qt::black));
-        QCOMPARE(img.pixelColor(391, 195), QColor(Qt::black));
+        QCOMPARE(img.pixelColor(457, 195), QColor(Qt::black));
         QCOMPARE(img.pixelColor(200, 100), QColor(Qt::black));
         QVERIFY(big.iconName != r.keys[0].iconName); // not the same file as the small blanks
         DeckSettings other;

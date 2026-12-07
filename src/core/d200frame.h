@@ -56,6 +56,11 @@ struct ButtonEvent {
 
 constexpr int ButtonCount = 13;
 constexpr int LargeCellIndex = 13;
+// What the deck shows for each picture, measured on the device: a key is 196x196 and the large cell 458x196 (a picture
+// wider than the cell is replaced by a question mark; narrower ones are stretched).
+constexpr int KeyPictureSize = 196;
+constexpr int LargeCellWidth = 458;
+constexpr int LargeCellHeight = 196;
 
 // nullopt unless `frame` is a well formed ButtonEvent.
 std::optional<ButtonEvent> parseButtonEvent(const Frame &frame);

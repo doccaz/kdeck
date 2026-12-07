@@ -377,11 +377,11 @@ const QByteArray &blankIcon()
     return png;
 }
 
-// Plain black, two keys wide: what goes behind the large cell's clock or stats instead of the deck's stored logo.
+// Plain black, exactly the cell's size: what goes behind the large cell's clock or stats instead of the deck's stored logo.
 const QByteArray &largeCellPicture()
 {
     static const QByteArray png = [] {
-        QImage img(392, 196, QImage::Format_RGB32);
+        QImage img(D200::LargeCellWidth, D200::LargeCellHeight, QImage::Format_RGB32);
         img.fill(Qt::black);
         QByteArray data;
         QBuffer buf(&data);

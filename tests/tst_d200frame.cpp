@@ -37,6 +37,14 @@ private Q_SLOTS:
         QCOMPARE(packets[0].left(8), hex("7c7c000610000000"));
         QCOMPARE(packets[0].mid(8, 16), QByteArray("1|0|0|12:34:56|0"));
     }
+    // Measured on the device (docs/protocol.md): a wider picture for the large cell shows a question mark, so these are exact.
+    void thePictureSizesAreTheOnesMeasuredOnTheDevice()
+    {
+        QCOMPARE(KeyPictureSize, 196);
+        QCOMPARE(LargeCellWidth, 458);
+        QCOMPARE(LargeCellHeight, 196);
+        QCOMPARE(LargeCellIndex, 13);
+    }
     void encodeEmptyPayload()
     {
         const auto packets = encode(SetBrightness, {});
