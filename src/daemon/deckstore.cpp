@@ -1,0 +1,198 @@
+// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
+
+#include "deckstore.h"
+
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
+#include <QSet>
+#include <QStandardPaths>
+
+#include <cmath>
+
+namespace {
+
+constexpr int FormatVersion = 1;
+const QByteArray PngMagic = QByteArray::fromHex("89504e470d0a1a0a");
+
+// Whole JSON number within [lo, hi].
+bool asInt(const QJsonValue &v, int lo, int hi, int *out)
+{
+    if (!v.isDouble())
+        return false;
+    const double d = v.toDouble();
+    if (d != std::floor(d) || d < lo || d > hi)
+        return false;
+    *out = int(d);
+    return true;
+}
+
+bool parseStyle(const QJsonObject &o, D200::LabelStyle *s, QString *err)
+{
+    if (o.contains(QLatin1String("align"))) {
+        if (!o[QLatin1String("align")].isString() || o[QLatin1String("align")].toString().isEmpty()) { *err = QStringLiteral("labelStyle.align must be a non-empty string"); return false; }
+        s->align = o[QLatin1String("align")].toString();
+    }
+    if (o.contains(QLatin1String("color")) && !asInt(o[QLatin1String("color")], 0, 0xFFFFFF, &s->color)) { *err = QStringLiteral("labelStyle.color must be an integer 0..16777215"); return false; }
+    if (o.contains(QLatin1String("fontName"))) {
+        if (!o[QLatin1String("fontName")].isString() || o[QLatin1String("fontName")].toString().isEmpty()) { *err = QStringLiteral("labelStyle.fontName must be a non-empty string"); return false; }
+        s->fontName = o[QLatin1String("fontName")].toString();
+    }
+    if (o.contains(QLatin1String("showTitle"))) {
+        if (!o[QLatin1String("showTitle")].isBool()) { *err = QStringLiteral("labelStyle.showTitle must be true or false"); return false; }
+        s->showTitle = o[QLatin1String("showTitle")].toBool();
+    }
+    if (o.contains(QLatin1String("size")) && !asInt(o[QLatin1String("size")], 1, 200, &s->size)) { *err = QStringLiteral("labelStyle.size must be an integer 1..200"); return false; }
+    if (o.contains(QLatin1String("weight")) && !asInt(o[QLatin1String("weight")], 1, 1000, &s->weight)) { *err = QStringLiteral("labelStyle.weight must be an integer 1..1000"); return false; }
+    return true;
+}
+
+} // namespace
+
+QString DeckStore::defaultPath()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/kulanzi/deck.json");
+}
+
+DeckStore::LoadResult DeckStore::load(const QString &path)
+{
+    LoadResult r;
+    if (!QFileInfo::exists(path))
+        return r;
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) {
+        r.error = QStringLiteral("%1: %2").arg(path, f.errorString());
+        return r;
+    }
+    QJsonParseError pe;
+    const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &pe);
+    auto fail = [&](const QString &why) {
+        r.settings = {};
+        r.error = QStringLiteral("%1: %2").arg(path, why);
+        return r;
+    };
+    if (pe.error != QJsonParseError::NoError)
+        return fail(pe.errorString());
+    if (!doc.isObject())
+        return fail(QStringLiteral("expected a JSON object"));
+    const QJsonObject o = doc.object();
+
+    int version = 0;
+    if (!asInt(o[QLatin1String("version")], 0, 1000000, &version))
+        return fail(QStringLiteral("missing or invalid \"version\""));
+    if (version != FormatVersion)
+        return fail(QStringLiteral("unsupported version %1").arg(version));
+
+    if (o.contains(QLatin1String("brightness")) && !asInt(o[QLatin1String("brightness")], 0, 100, &r.settings.brightness))
+        return fail(QStringLiteral("brightness must be an integer 0..100"));
+
+    if (o.contains(QLatin1String("labelStyle"))) {
+        if (!o[QLatin1String("labelStyle")].isObject())
+            return fail(QStringLiteral("labelStyle must be an object"));
+        QString err;
+        if (!parseStyle(o[QLatin1String("labelStyle")].toObject(), &r.settings.labelStyle, &err))
+            return fail(err);
+    }
+
+    if (o.contains(QLatin1String("page"))) {
+        if (!o[QLatin1String("page")].isArray())
+            return fail(QStringLiteral("page must be an array"));
+        QSet<int> seen;
+        for (const QJsonValue &v : o[QLatin1String("page")].toArray()) {
+            if (!v.isObject())
+                return fail(QStringLiteral("page entries must be objects"));
+            const QJsonObject k = v.toObject();
+            DeckKeySpec spec;
+            if (!asInt(k[QLatin1String("index")], 0, D200::ButtonCount - 1, &spec.index))
+                return fail(QStringLiteral("page entry needs an integer index 0..%1").arg(D200::ButtonCount - 1));
+            if (seen.contains(spec.index))
+                return fail(QStringLiteral("key %1 appears twice").arg(spec.index));
+            seen.insert(spec.index);
+            if (k.contains(QLatin1String("text"))) {
+                if (!k[QLatin1String("text")].isString())
+                    return fail(QStringLiteral("key %1: text must be a string").arg(spec.index));
+                spec.text = k[QLatin1String("text")].toString();
+            }
+            if (k.contains(QLatin1String("icon"))) {
+                if (!k[QLatin1String("icon")].isString())
+                    return fail(QStringLiteral("key %1: icon must be a string").arg(spec.index));
+                spec.iconPath = k[QLatin1String("icon")].toString();
+            }
+            r.settings.page.append(spec);
+        }
+    }
+    return r;
+}
+
+bool DeckStore::save(const QString &path, const DeckSettings &s, QString *error)
+{
+    auto fail = [&](const QString &why) {
+        if (error)
+            *error = why;
+        return false;
+    };
+    if (!QDir().mkpath(QFileInfo(path).absolutePath()))
+        return fail(QStringLiteral("cannot create the directory for %1").arg(path));
+
+    // The file uses lower camel case; LabelStyle::toJson() has the device's own key names.
+    QJsonObject st;
+    st.insert(QStringLiteral("align"), s.labelStyle.align);
+    st.insert(QStringLiteral("color"), s.labelStyle.color);
+    st.insert(QStringLiteral("fontName"), s.labelStyle.fontName);
+    st.insert(QStringLiteral("showTitle"), s.labelStyle.showTitle);
+    st.insert(QStringLiteral("size"), s.labelStyle.size);
+    st.insert(QStringLiteral("weight"), s.labelStyle.weight);
+
+    QJsonArray page;
+    for (const DeckKeySpec &k : s.page) {
+        QJsonObject o;
+        o.insert(QStringLiteral("index"), k.index);
+        if (!k.text.isEmpty())
+            o.insert(QStringLiteral("text"), k.text);
+        if (!k.iconPath.isEmpty())
+            o.insert(QStringLiteral("icon"), k.iconPath);
+        page.append(o);
+    }
+    QJsonObject root;
+    root.insert(QStringLiteral("version"), FormatVersion);
+    root.insert(QStringLiteral("brightness"), s.brightness);
+    root.insert(QStringLiteral("labelStyle"), st);
+    root.insert(QStringLiteral("page"), page);
+
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly))
+        return fail(QStringLiteral("%1: %2").arg(path, f.errorString()));
+    f.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+    if (!f.commit())
+        return fail(QStringLiteral("%1: %2").arg(path, f.errorString()));
+    return true;
+}
+
+DeckStore::PageResult DeckStore::toPageKeys(const DeckSettings &s)
+{
+    PageResult r;
+    for (const DeckKeySpec &k : s.page) {
+        D200::PageKey key;
+        key.index = k.index;
+        key.text = k.text;
+        if (!k.iconPath.isEmpty()) {
+            QFile f(k.iconPath);
+            if (!f.open(QIODevice::ReadOnly))
+                return {{}, QStringLiteral("cannot read icon %1: %2").arg(k.iconPath, f.errorString())};
+            const QByteArray data = f.readAll();
+            if (!data.startsWith(PngMagic))
+                return {{}, QStringLiteral("icon %1 is not a PNG file").arg(k.iconPath)};
+            key.iconData = data;
+            key.iconName = QString::fromLatin1(QCryptographicHash::hash(data, QCryptographicHash::Sha1).toHex().left(16))
+                + QStringLiteral(".png");
+        }
+        r.keys.append(key);
+    }
+    return r;
+}

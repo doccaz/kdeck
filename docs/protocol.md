@@ -69,6 +69,14 @@ UlanziTechnology/UlanziDeckPlugin-SDK (Apache-2.0). Our implementation is writte
   setTitle, setFeedbackLayout, setFeedback.
 - Manifest: Author, Name, Icon, Version, CodePath, Type "JavaScript", UUID (4 segments), Actions[] (Name, Icon, UUID,
   PropertyInspectorPath, States[], Controllers Keypad|Encoder, Devices, SupportedInMultiActions), OS, Software.
+- **Host side, from the SDK's own simulator** (`UlanziDeckSimulator`, Node + express + ws, Apache-2.0, "for reference only",
+  listens on 39069, the real host uses 3906): plugins identify with `{"cmd":"connected","uuid",...}`; the host sends
+  `{cmd, uuid, key, actionid, param}` for `add`/`paramfromapp`; a key press is `keydown`, `run`, `keyup` to the main service
+  (`keyup` immediately, or after `longPressTime` (default 600 ms) for a long press); `setactive` carries `active: true|false`;
+  `clear` carries `param: [{uuid,key,actionid}]`; replies to plugin messages echo the object with `cmdType` "NOTIFY" or
+  "REQUEST" and `code: 0`; `setSettings` answers with `didReceiveSettings`, same for global settings (kept in memory).
+  `.js` plugins are started as `node <CodePath> 127.0.0.1 <port> <language>`; `.html` ones are loaded with
+  `?address=&port=&language=&uuid=`. It does not spawn processes, switch pages or send `setactive` by itself.
 - The written protocol document (V2.1.2 / V3.1.0) was not found; verify message details against the bundled
   plugins and a live host before relying on them.
 

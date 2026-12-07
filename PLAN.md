@@ -32,6 +32,11 @@ verified on hardware versus reported by third parties.
    long/double-press, sound, system actions. Host-side only: the device's factory keys type macOS-style chords.
 6. **Plugin host** `src/plugin`: WebSocket server on 127.0.0.1:3906 (QtWebSockets), plugin launcher (system node/python,
    argv = address port language), manifest loader, property-inspector hosting, built-in plugins reimplemented natively.
+   **Validating the host (use the SDK itself):** (a) run the SDK's `demo/` plugins (an HTML one and a Node one with a
+   property inspector) against our host as conformance plugins; (b) drive our host with the `common-node` client library
+   (the same code real plugins use) in tests; (c) diff our host's message shapes against `UlanziDeckSimulator` (it is
+   "reference only", so differences are questions for a live Windows host, not bugs by definition); (d) check every manifest
+   in the installer (`System/Plugins`, `Plugins/Uclock`) loads in our manifest loader. No schema or test suite ships with the SDK.
 7. **KCM**: live 5x3 grid editor, drag-and-drop actions, icon picker, brightness/label style, profiles, plugin
    manager, device info. Visual checks via offscreen screenshots like kspacemouse's tst_kcmqml.
 8. **Packaging**: udev rule, systemd user unit, OBS (openSUSE), REUSE compliance.
