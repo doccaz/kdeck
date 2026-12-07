@@ -1,0 +1,306 @@
+// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
+
+// The control panel's side of the D-Bus conversation, against the real daemon objects with a fake device.
+#include "daemonlink.h"
+#include "deckactions.h"
+#include "deckdbus.h"
+#include "deckworld.h"
+
+#include <QDBusConnection>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QtTest>
+
+namespace {
+constexpr auto Service = "org.kde.kulanzi";
+
+struct BrokenSender : InputSender {
+    bool available() override { return false; }
+    QString error() const override { return QStringLiteral("Cannot open /dev/uinput: test"); }
+    void press(int) override {}
+    void release(int) override {}
+};
+
+DeckProfile twoPages()
+{
+    DeckProfile p = DeckStore::defaultProfile();
+    p.pages.clear();
+    for (const QString &id : {QStringLiteral("a"), QStringLiteral("b")}) {
+        DeckPage page;
+        page.id = id;
+        DeckKeySpec k;
+        k.index = 0;
+        k.text = id.toUpper();
+        page.keys = {k};
+        p.pages.append(page);
+    }
+    p.start = "a";
+    return p;
+}
+} // namespace
+
+class TstDaemonLink : public QObject
+{
+    Q_OBJECT
+    QTemporaryDir m_dir;
+    World m_world;
+    DeckService *m_svc = nullptr;
+    DeckDBus *m_bus = nullptr;
+    QDBusConnection m_client{QStringLiteral("unconnected")};
+    DaemonLink *m_link = nullptr;
+
+    void startDaemon(const DeckProfile *saved = nullptr)
+    {
+        const QString path = m_dir.filePath(QString("d%1/deck.json").arg(QTest::currentTestFunction()));
+        if (saved)
+            QVERIFY(DeckStore::saveProfile(path, *saved));
+        m_svc = new DeckService(m_world.hooks(), path);
+        m_svc->setReloadDelay(20);
+        m_bus = new DeckDBus(m_svc);
+        QVERIFY(m_bus->registerOn(QDBusConnection::sessionBus(), Service));
+        m_svc->start();
+    }
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        qRegisterMetaType<DeckManager::State>();
+        qRegisterMetaType<D200::ButtonEvent>();
+        QVERIFY2(QDBusConnection::sessionBus().isConnected(), "run under dbus-run-session");
+        m_client = QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("link"));
+        QVERIFY(m_client.isConnected());
+    }
+    void init()
+    {
+        m_world = World();
+        m_svc = nullptr;
+        m_bus = nullptr;
+        m_link = new DaemonLink(m_client);
+    }
+    void cleanup()
+    {
+        delete m_link;
+        m_link = nullptr;
+        if (m_bus) {
+            QDBusConnection::sessionBus().unregisterService(Service);
+            delete m_bus;
+        }
+        delete m_svc;
+        m_svc = nullptr;
+        m_bus = nullptr;
+    }
+
+    void withoutADaemonNothingIsRunning()
+    {
+        m_link->start();
+        QVERIFY(!m_link->running());
+        QVERIFY(!m_link->connected());
+        QVERIFY(!m_link->loaded());
+        QVERIFY(m_link->profile() == DeckStore::defaultProfile());
+    }
+    void applyingWithoutADaemonFailsAtOnceWithAnExplanation()
+    {
+        m_link->start();
+        QSignalSpy done(m_link, &DaemonLink::applyFinished);
+        m_link->apply(QString::fromUtf8(DeckStore::serializeProfile(twoPages())));
+        QCOMPARE(done.count(), 1);
+        QCOMPARE(done[0][0].toBool(), false);
+        QVERIFY(done[0][1].toString().contains("not running"));
+    }
+    void itLoadsWhatTheDaemonHas()
+    {
+        const DeckProfile p = twoPages();
+        startDaemon(&p);
+        m_link->start();
+        QTRY_VERIFY(m_link->loaded());
+        QVERIFY(m_link->running());
+        QVERIFY(m_link->profile() == p);
+        QCOMPARE(m_link->currentPage(), QString("a"));
+        QVERIFY(!m_link->connected());
+    }
+    void aDaemonThatIsAlreadyRunningIsFoundWhenTheLinkStarts()
+    {
+        const DeckProfile p = twoPages();
+        startDaemon(&p);
+        delete m_link;
+        m_link = new DaemonLink(m_client); // created after the daemon: no owner-change event to help
+        QSignalSpy run(m_link, &DaemonLink::runningChanged);
+        m_link->start();
+        QVERIFY(m_link->running());
+        QCOMPARE(run.count(), 1);
+        QTRY_VERIFY(m_link->loaded());
+        QVERIFY(m_link->profile() == p);
+    }
+    void whyKeyActionsCannotRunArrives()
+    {
+        BrokenSender broken;
+        startDaemon();
+        DeckActions actions(m_svc, &broken);
+        m_bus->setActions(&actions);
+        Action a;
+        a.type = Action::Keys;
+        a.keys = {30};
+        DeckSettings s;
+        s.page = {{0, {}, {}, a}};
+        QVERIFY(m_svc->updateSettings(s));
+        m_world.paths = {"/dev/hidraw15"};
+        m_svc->manager()->scanNow();
+        m_link->start();
+        QTRY_VERIFY(m_link->connected());
+        QSignalSpy err(m_link, &DaemonLink::actionsErrorChanged);
+        m_world.last()->inject(keyReport(0, true));
+        QTRY_VERIFY(!m_link->actionsError().isEmpty());
+        QCOMPARE(m_link->actionsError(), QString("Cannot open /dev/uinput: test"));
+        QCOMPARE(err.count(), 1);
+        m_bus->setActions(nullptr);
+    }
+    void aDaemonThatStartsLaterIsPickedUp()
+    {
+        m_link->start();
+        QVERIFY(!m_link->running());
+        QSignalSpy run(m_link, &DaemonLink::runningChanged);
+        const DeckProfile p = twoPages();
+        startDaemon(&p);
+        QTRY_VERIFY(m_link->running());
+        QTRY_VERIFY(m_link->loaded());
+        QVERIFY(m_link->profile() == p);
+        QCOMPARE(run.count(), 1);
+    }
+    void aDaemonThatGoesAwayIsNoticedAndItsStateForgotten()
+    {
+        m_world.paths = {"/dev/hidraw15"};
+        startDaemon();
+        m_link->start();
+        QTRY_VERIFY(m_link->connected());
+        QSignalSpy run(m_link, &DaemonLink::runningChanged);
+        QDBusConnection::sessionBus().unregisterService(Service);
+        QTRY_VERIFY(!m_link->running());
+        QVERIFY(!m_link->connected());
+        QVERIFY(m_link->devicePath().isEmpty());
+        QVERIFY(m_link->loaded()); // what we last knew of the profile is still there to look at
+        QCOMPARE(run.count(), 1);
+    }
+    void aDaemonThatComesBackIsReloaded()
+    {
+        const DeckProfile p = twoPages();
+        startDaemon(&p);
+        m_link->start();
+        QTRY_VERIFY(m_link->running());
+        QDBusConnection::sessionBus().unregisterService(Service);
+        QTRY_VERIFY(!m_link->running());
+        QVERIFY(QDBusConnection::sessionBus().registerService(Service));
+        QTRY_VERIFY(m_link->running());
+        QTRY_COMPARE(m_link->currentPage(), QString("a"));
+    }
+    void startingTwiceIsHarmless()
+    {
+        const DeckProfile p = twoPages();
+        startDaemon(&p);
+        m_link->start();
+        m_link->start();
+        QTRY_VERIFY(m_link->loaded());
+        QSignalSpy got(m_link, &DaemonLink::profileReceived);
+        QVERIFY(m_svc->setBrightness(33));
+        QTRY_VERIFY(got.count() >= 1);
+        QTest::qWait(100);
+        QCOMPARE(got.count(), 1); // one subscription, one announcement
+    }
+    void theDevicesStateFollows()
+    {
+        startDaemon();
+        m_link->start();
+        QTRY_VERIFY(m_link->running());
+        QSignalSpy con(m_link, &DaemonLink::connectedChanged);
+        m_world.paths = {"/dev/hidraw15"};
+        m_svc->manager()->scanNow();
+        QTRY_VERIFY(m_link->connected());
+        QCOMPARE(m_link->devicePath(), QString("/dev/hidraw15"));
+        QVERIFY(con.count() >= 1);
+    }
+    void profileChangesFromTheDaemonArrive()
+    {
+        startDaemon();
+        m_link->start();
+        QTRY_VERIFY(m_link->loaded());
+        QSignalSpy got(m_link, &DaemonLink::profileReceived);
+        QVERIFY(m_svc->updateProfile(twoPages()));
+        QTRY_VERIFY(got.count() >= 1);
+        QVERIFY(m_link->profile() == twoPages());
+    }
+    void thePageChangesFromTheDaemonArrive()
+    {
+        const DeckProfile p = twoPages();
+        startDaemon(&p);
+        m_link->start();
+        QTRY_VERIFY(m_link->loaded());
+        QSignalSpy page(m_link, &DaemonLink::currentPageChanged);
+        NavAction n;
+        n.op = NavAction::Next;
+        QVERIFY(m_svc->navigate(n));
+        QTRY_COMPARE(m_link->currentPage(), QString("b"));
+        QCOMPARE(page.count(), 1);
+    }
+    void errorsFromTheDaemonArrive()
+    {
+        startDaemon();
+        m_link->start();
+        QTRY_VERIFY(m_link->loaded());
+        QVERIFY(m_link->lastError().isEmpty());
+        QSignalSpy err(m_link, &DaemonLink::lastErrorChanged);
+        QFile f(m_svc->path());
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("{broken");
+        f.close();
+        QTRY_VERIFY(!m_link->lastError().isEmpty());
+        QVERIFY(err.count() >= 1);
+    }
+
+    // --- sending ---------------------------------------------------------------------------
+    void applyingSendsTheProfileToTheDaemon()
+    {
+        startDaemon();
+        m_link->start();
+        QTRY_VERIFY(m_link->loaded());
+        QSignalSpy done(m_link, &DaemonLink::applyFinished);
+        m_link->apply(QString::fromUtf8(DeckStore::serializeProfile(twoPages())));
+        QTRY_COMPARE(done.count(), 1);
+        QCOMPARE(done[0][0].toBool(), true);
+        QVERIFY(done[0][1].toString().isEmpty());
+        QVERIFY(m_svc->profile() == twoPages());
+        QVERIFY(DeckStore::loadProfile(m_svc->path()).profile == twoPages()); // and it is on disk
+        QTRY_VERIFY(m_link->profile() == twoPages());
+    }
+    void theDaemonsReasonForRefusingIsPassedOn()
+    {
+        startDaemon();
+        m_link->start();
+        QTRY_VERIFY(m_link->loaded());
+        QSignalSpy done(m_link, &DaemonLink::applyFinished);
+        m_link->apply(R"({"version":2,"pages":[{"id":"a","keys":[{"index":0,"action":{"type":"page","op":"goto","page":"zz"}}]}]})");
+        QTRY_COMPARE(done.count(), 1);
+        QCOMPARE(done[0][0].toBool(), false);
+        QVERIFY(done[0][1].toString().contains("zz"));
+        QVERIFY(m_svc->profile() == DeckStore::defaultProfile());
+        m_link->apply("{nope");
+        QTRY_COMPARE(done.count(), 2);
+        QCOMPARE(done[1][0].toBool(), false);
+        QVERIFY(!done[1][1].toString().isEmpty());
+    }
+    void goToPageAndApplyNowReachTheDaemon()
+    {
+        m_world.paths = {"/dev/hidraw15"};
+        const DeckProfile p = twoPages();
+        startDaemon(&p);
+        m_link->start();
+        QTRY_VERIFY(m_link->connected());
+        m_link->goToPage("b");
+        QTRY_COMPARE(m_svc->currentPage(), QString("b"));
+        const int before = int(m_world.last()->written.size());
+        m_link->applyNow();
+        QTRY_VERIFY(m_world.last()->written.size() > before);
+    }
+};
+
+QTEST_GUILESS_MAIN(TstDaemonLink)
+#include "tst_daemonlink.moc"

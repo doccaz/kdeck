@@ -1,0 +1,146 @@
+// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
+
+#pragma once
+
+#include "deckstore.h"
+
+#include <QAbstractListModel>
+#include <QObject>
+
+class ProfileEditor;
+
+// The pages of the profile, for a list: pageId, name, isStart, keyCount, isSelected.
+class PagesModel : public QAbstractListModel
+{
+    Q_OBJECT
+public:
+    explicit PagesModel(ProfileEditor *editor);
+    int rowCount(const QModelIndex &parent = {}) const override;
+    QVariant data(const QModelIndex &index, int role) const override;
+    QHash<int, QByteArray> roleNames() const override;
+    void refresh(); // anything about the pages changed
+
+private:
+    ProfileEditor *m_editor;
+};
+
+// The 14 cells of the selected page (0..12 = keys, 13 = the large cell), always all of them, in index order:
+// index, text, iconPath, kind, actionText, summary, hold, amount, target, isLarge, hasContent.
+class KeysModel : public QAbstractListModel
+{
+    Q_OBJECT
+public:
+    explicit KeysModel(ProfileEditor *editor);
+    int rowCount(const QModelIndex &parent = {}) const override;
+    QVariant data(const QModelIndex &index, int role) const override;
+    QHash<int, QByteArray> roleNames() const override;
+    void refresh();            // another page, or a new profile
+    void refreshKey(int index); // one cell changed
+
+private:
+    ProfileEditor *m_editor;
+};
+
+// The working copy of the profile that the control panel edits. Nothing here touches the daemon or the disk:
+// the panel feeds it the daemon's profile (setBase), edits it, and sends toJson() back when the user applies.
+// Page ids belong to the program (generated, never typed); users only ever see and change names.
+class ProfileEditor : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(QAbstractItemModel *pages READ pages CONSTANT)
+    Q_PROPERTY(QAbstractItemModel *keys READ keys CONSTANT)
+    Q_PROPERTY(QString selectedPage READ selectedPage WRITE selectPage NOTIFY selectedPageChanged)
+    Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged)
+    // The daemon's profile changed (an edit of the file, another program) while we have unsaved edits.
+    Q_PROPERTY(bool externalChange READ externalChange NOTIFY externalChangeChanged)
+    Q_PROPERTY(QString startPage READ startPage NOTIFY settingsChanged)
+    Q_PROPERTY(int brightness READ brightness WRITE setBrightness NOTIFY settingsChanged)
+    Q_PROPERTY(bool wrap READ wrap WRITE setWrap NOTIFY settingsChanged)
+    Q_PROPERTY(QString fontName READ fontName WRITE setFontName NOTIFY settingsChanged)
+    Q_PROPERTY(int fontSize READ fontSize WRITE setFontSize NOTIFY settingsChanged)
+    Q_PROPERTY(int fontWeight READ fontWeight WRITE setFontWeight NOTIFY settingsChanged)
+    Q_PROPERTY(int fontColor READ fontColor WRITE setFontColor NOTIFY settingsChanged)
+    Q_PROPERTY(QString align READ align WRITE setAlign NOTIFY settingsChanged)
+    Q_PROPERTY(bool showTitle READ showTitle WRITE setShowTitle NOTIFY settingsChanged)
+public:
+    explicit ProfileEditor(QObject *parent = nullptr);
+
+    PagesModel *pages() { return &m_pages; }
+    KeysModel *keys() { return &m_keys; }
+    const DeckProfile &profile() const { return m_p; }
+    QString toJson() const;
+
+    QString selectedPage() const { return m_selected; }
+    bool dirty() const { return !(m_p == m_base); }
+    bool externalChange() const { return m_external; }
+    QString startPage() const { return m_p.start; }
+    int brightness() const { return m_p.brightness; }
+    bool wrap() const { return m_p.wrap; }
+    QString fontName() const { return m_p.labelStyle.fontName; }
+    int fontSize() const { return m_p.labelStyle.size; }
+    int fontWeight() const { return m_p.labelStyle.weight; }
+    int fontColor() const { return m_p.labelStyle.color; }
+    QString align() const { return m_p.labelStyle.align; }
+    bool showTitle() const { return m_p.labelStyle.showTitle; }
+
+    // What the daemon has. Followed when we have no edits of our own, otherwise kept aside (externalChange).
+    void setBase(const DeckProfile &base);
+    // The current copy has been sent to the daemon: it is now the saved one.
+    void markSaved();
+    // Drop our edits and take the saved one.
+    Q_INVOKABLE void revert();
+
+    Q_INVOKABLE void selectPage(const QString &id);
+    // Returns the new page's id, and selects it.
+    Q_INVOKABLE QString addPage(const QString &name);
+    Q_INVOKABLE bool renamePage(const QString &id, const QString &name);
+    // Keys that opened the removed page lose that action. Returns how many did, or -1 if refused (the last page).
+    Q_INVOKABLE int removePage(const QString &id);
+    Q_INVOKABLE void movePage(int from, int to);
+    Q_INVOKABLE bool setStartPage(const QString &id);
+
+    // The setters for keys return an explanation when they refuse, and an empty string when they worked.
+    Q_INVOKABLE QString setKeyText(int index, const QString &text);
+    Q_INVOKABLE QString setKeyIcon(int index, const QString &path);
+    // kind: none, keys, click, scroll, run, macro, next, prev, back, goto, folder.
+    //   text: the combination (keys), left/middle/right (click), up/down/left/right (scroll), the command (run),
+    //   the steps (macro) or the page id (goto, folder). hold: keep it down while the key is held. amount: scroll notches.
+    Q_INVOKABLE QString setKeyAction(int index, const QString &kind, const QString &text, bool hold, int amount);
+    Q_INVOKABLE void clearKey(int index);
+
+    void setBrightness(int percent);
+    void setWrap(bool wrap);
+    void setFontName(const QString &name);
+    void setFontSize(int size);
+    void setFontWeight(int weight);
+    void setFontColor(int rgb);
+    void setAlign(const QString &align);
+    void setShowTitle(bool show);
+
+    // For the models.
+    const DeckKeySpec *keySpec(int index) const; // on the selected page; null when there is nothing on it
+
+Q_SIGNALS:
+    void selectedPageChanged();
+    void dirtyChanged();
+    void externalChangeChanged();
+    void settingsChanged();
+    void profileChanged(); // any edit at all
+
+private:
+    DeckPage *selectedPageData();
+    DeckKeySpec *keyForEdit(int index); // creates an empty entry when there is none
+    void tidy();
+    void edited(int keyIndex = -1);     // after a change: models, signals
+    void follow(const DeckProfile &p);  // m_p = p, fix the selection, refresh everything
+    void setExternal(bool on);
+
+    DeckProfile m_p;
+    DeckProfile m_base;
+    QString m_selected;
+    bool m_external = false;
+    bool m_wasDirty = false;
+    PagesModel m_pages;
+    KeysModel m_keys;
+};

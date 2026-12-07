@@ -1,0 +1,601 @@
+// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
+
+#include "profileeditor.h"
+
+#include <QAbstractItemModel>
+#include <QSignalSpy>
+#include <QtTest>
+#include <linux/input-event-codes.h>
+
+namespace {
+
+DeckProfile baseProfile()
+{
+    DeckProfile p = DeckStore::defaultProfile();
+    p.pages.clear();
+    for (const QString &id : {QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")}) {
+        DeckPage page;
+        page.id = id;
+        page.name = id.toUpper() + QStringLiteral(" page");
+        DeckKeySpec k;
+        k.index = 0;
+        k.text = id;
+        page.keys = {k};
+        p.pages.append(page);
+    }
+    p.start = "a";
+    return p;
+}
+
+QVariant role(QAbstractItemModel *m, int row, const char *name)
+{
+    const auto roles = m->roleNames();
+    for (auto it = roles.cbegin(); it != roles.cend(); ++it)
+        if (it.value() == name)
+            return m->data(m->index(row, 0), it.key());
+    return QVariant();
+}
+
+const DeckKeySpec *keyOf(const DeckProfile &p, const QString &page, int index)
+{
+    const DeckPage *pg = p.page(page);
+    if (!pg)
+        return nullptr;
+    for (const DeckKeySpec &k : pg->keys)
+        if (k.index == index)
+            return &k;
+    return nullptr;
+}
+
+} // namespace
+
+class TstProfileEditor : public QObject
+{
+    Q_OBJECT
+private Q_SLOTS:
+    // --- loading and dirty state ---------------------------------------------------------------
+    void startsOnTheDefaultProfileAndClean()
+    {
+        ProfileEditor e;
+        QVERIFY(e.profile() == DeckStore::defaultProfile());
+        QVERIFY(!e.dirty());
+        QCOMPARE(e.selectedPage(), QString("main"));
+    }
+    void aBaseFromTheDaemonReplacesACleanCopy()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.profile() == baseProfile());
+        QVERIFY(!e.dirty());
+        QCOMPARE(e.selectedPage(), QString("a")); // the start page, since "main" is gone
+    }
+    void editingMakesItDirtyAndRevertingMakesItClean()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QSignalSpy dirty(&e, &ProfileEditor::dirtyChanged);
+        e.setBrightness(20);
+        QVERIFY(e.dirty());
+        QCOMPARE(dirty.count(), 1);
+        e.setBrightness(21);
+        QCOMPARE(dirty.count(), 1); // still dirty: no new signal
+        e.revert();
+        QVERIFY(!e.dirty());
+        QCOMPARE(e.brightness(), 86);
+        QCOMPARE(dirty.count(), 2);
+    }
+    void changingBackToTheSavedValueIsClean()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setBrightness(10);
+        QVERIFY(e.dirty());
+        e.setBrightness(86);
+        QVERIFY(!e.dirty());
+    }
+    void markSavedMakesTheCurrentCopyTheBase()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setBrightness(33);
+        e.markSaved();
+        QVERIFY(!e.dirty());
+        e.revert();
+        QCOMPARE(e.brightness(), 33);
+    }
+    void aBaseThatArrivesWhileCleanIsFollowed()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        DeckProfile other = baseProfile();
+        other.brightness = 50;
+        e.setBase(other);
+        QCOMPARE(e.brightness(), 50);
+        QVERIFY(!e.externalChange());
+    }
+    void aBaseThatArrivesWhileDirtyIsNotAppliedButFlagged()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setBrightness(10);
+        DeckProfile other = baseProfile();
+        other.brightness = 50;
+        e.setBase(other);
+        QCOMPARE(e.brightness(), 10); // our edit is kept
+        QVERIFY(e.externalChange());
+        QVERIFY(e.dirty());
+        e.revert(); // taking the daemon's version clears the flag
+        QCOMPARE(e.brightness(), 50);
+        QVERIFY(!e.externalChange());
+    }
+    void anEditThatEqualsWhatTheDaemonSendsIsNotAConflict()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setBrightness(50);
+        DeckProfile other = baseProfile();
+        other.brightness = 50; // someone else made the same change
+        e.setBase(other);
+        QVERIFY(!e.externalChange());
+        QVERIFY(!e.dirty());
+    }
+    void theConflictFlagClearsWhenOurEditsBecomeTheDaemonsVersion()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setBrightness(10);
+        DeckProfile other = baseProfile();
+        other.brightness = 50;
+        e.setBase(other);
+        QVERIFY(e.externalChange());
+        e.setBrightness(50); // we now agree with it
+        QVERIFY(!e.dirty());
+        QVERIFY(!e.externalChange());
+    }
+    void theDaemonEchoOfOurOwnSaveIsNotAnExternalChange()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setBrightness(10);
+        const DeckProfile sent = e.profile();
+        e.markSaved();
+        e.setBrightness(40); // edited again while the save was in flight
+        e.setBase(sent);     // the daemon announces what we sent
+        QVERIFY(!e.externalChange());
+        QCOMPARE(e.brightness(), 40);
+    }
+
+    // --- shared settings -------------------------------------------------------------------
+    void sharedSettingsAreEditable()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setBrightness(5);
+        e.setWrap(true);
+        e.setFontSize(14);
+        e.setFontWeight(40);
+        e.setFontColor(0xFF0000);
+        e.setFontName("Noto Sans");
+        e.setAlign("top");
+        e.setShowTitle(false);
+        const DeckProfile p = e.profile();
+        QCOMPARE(p.brightness, 5);
+        QVERIFY(p.wrap);
+        QCOMPARE(p.labelStyle.size, 14);
+        QCOMPARE(p.labelStyle.weight, 40);
+        QCOMPARE(p.labelStyle.color, 0xFF0000);
+        QCOMPARE(p.labelStyle.fontName, QString("Noto Sans"));
+        QCOMPARE(p.labelStyle.align, QString("top"));
+        QVERIFY(!p.labelStyle.showTitle);
+    }
+    void outOfRangeSettingsAreClamped()
+    {
+        ProfileEditor e;
+        e.setBrightness(500);
+        QCOMPARE(e.brightness(), 100);
+        e.setBrightness(-5);
+        QCOMPARE(e.brightness(), 0);
+        e.setFontSize(0);
+        QCOMPARE(e.profile().labelStyle.size, 1);
+        e.setFontSize(999);
+        QCOMPARE(e.profile().labelStyle.size, 200);
+    }
+    void theResultAlwaysValidates()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setBrightness(1);
+        e.setWrap(true);
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+    }
+
+    // --- pages -----------------------------------------------------------------------------
+    void aNewPageGetsAGeneratedUniqueIdAndAName()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        const QString one = e.addPage("Games");
+        const QString two = e.addPage("Games");
+        QVERIFY(!one.isEmpty());
+        QVERIFY(one != two);
+        QVERIFY(one != "a" && one != "b" && one != "c");
+        QCOMPARE(e.profile().pages.size(), 5);
+        QCOMPARE(e.profile().page(one)->name, QString("Games"));
+        QVERIFY(e.dirty());
+        QCOMPARE(e.selectedPage(), two); // the new page is selected for editing
+    }
+    void aBlankNameGetsADefault()
+    {
+        ProfileEditor e;
+        const QString id = e.addPage("   ");
+        QVERIFY(!e.profile().page(id)->name.trimmed().isEmpty());
+    }
+    void renamingChangesTheNameNeverTheId()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.renamePage("b", "Work"));
+        QCOMPARE(e.profile().page("b")->name, QString("Work"));
+        QVERIFY(e.profile().page("b")->id == "b");
+        QVERIFY(!e.renamePage("nope", "x"));
+        QVERIFY(e.renamePage("c", "  Spaced out  "));
+        QCOMPARE(e.profile().page("c")->name, QString("Spaced out"));
+    }
+    void removingAPageRemovesItAndFixesWhatPointedAtIt()
+    {
+        DeckProfile p = baseProfile();
+        NavAction go;
+        go.op = NavAction::Goto;
+        go.page = "b";
+        NavAction folder = go;
+        folder.op = NavAction::Folder;
+        DeckKeySpec k1;
+        k1.index = 1;
+        k1.text = "go";
+        k1.nav = go;
+        DeckKeySpec k2;
+        k2.index = 2;
+        k2.nav = folder;
+        NavAction next;
+        next.op = NavAction::Next;
+        DeckKeySpec k3;
+        k3.index = 3;
+        k3.nav = next;
+        p.pages[0].keys += {k1, k2, k3};
+        ProfileEditor e;
+        e.setBase(p);
+        QCOMPARE(e.removePage("b"), 2); // two keys pointed at it
+        QVERIFY(!e.profile().page("b"));
+        QVERIFY(keyOf(e.profile(), "a", 1) != nullptr);
+        QVERIFY(!keyOf(e.profile(), "a", 1)->nav); // no longer navigates
+        QCOMPARE(keyOf(e.profile(), "a", 1)->text, QString("go")); // but keeps its label
+        QVERIFY(keyOf(e.profile(), "a", 2) == nullptr); // nothing left on it: tidied away
+        QVERIFY(keyOf(e.profile(), "a", 3)->nav.has_value()); // next has no target and stays
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+    }
+    void removingTheStartPageMovesTheStart()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QCOMPARE(e.removePage("a"), 0);
+        QCOMPARE(e.profile().start, QString("b"));
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+    }
+    void theLastPageCannotBeRemoved()
+    {
+        ProfileEditor e;
+        QCOMPARE(e.removePage("main"), -1);
+        QCOMPARE(e.profile().pages.size(), 1);
+        e.setBase(baseProfile());
+        QCOMPARE(e.removePage("zzz"), -1);
+    }
+    void removingTheSelectedPageSelectsANeighbour()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.selectPage("b");
+        e.removePage("b");
+        QCOMPARE(e.selectedPage(), QString("c")); // the page that took its place
+        e.removePage("c");                        // the last one: the one before it
+        QCOMPARE(e.selectedPage(), QString("a"));
+    }
+    void pagesCanBeReordered()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.movePage(0, 2);
+        QCOMPARE(e.profile().pages[0].id, QString("b"));
+        QCOMPARE(e.profile().pages[2].id, QString("a"));
+        e.movePage(2, 0);
+        QVERIFY(e.profile() == baseProfile());
+        QVERIFY(!e.dirty());
+        e.movePage(0, 9); // out of range: ignored
+        e.movePage(-1, 0);
+        QVERIFY(e.profile() == baseProfile());
+    }
+    void theStartPageMustExist()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setStartPage("c"));
+        QCOMPARE(e.profile().start, QString("c"));
+        QVERIFY(!e.setStartPage("zzz"));
+        QCOMPARE(e.profile().start, QString("c"));
+    }
+    void selectingAnUnknownPageIsIgnored()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.selectPage("zzz");
+        QCOMPARE(e.selectedPage(), QString("a"));
+        QSignalSpy sel(&e, &ProfileEditor::selectedPageChanged);
+        e.selectPage("c");
+        QCOMPARE(sel.count(), 1);
+        e.selectPage("c");
+        QCOMPARE(sel.count(), 1);
+    }
+    void pagesModelListsPagesWithNameStartAndKeyCount()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        auto *m = e.pages();
+        QCOMPARE(m->rowCount(), 3);
+        QCOMPARE(role(m, 0, "pageId").toString(), QString("a"));
+        QCOMPARE(role(m, 1, "name").toString(), QString("B page"));
+        QCOMPARE(role(m, 0, "isStart").toBool(), true);
+        QCOMPARE(role(m, 1, "isStart").toBool(), false);
+        QCOMPARE(role(m, 2, "keyCount").toInt(), 1);
+        e.setStartPage("c");
+        QCOMPARE(role(m, 2, "isStart").toBool(), true);
+        QCOMPARE(role(m, 0, "isStart").toBool(), false);
+        e.setKeyText(5, "x");
+        QCOMPARE(role(m, 0, "keyCount").toInt(), 2);
+    }
+
+    // --- keys model ------------------------------------------------------------------------
+    void theKeysModelHasFourteenCellsInOrder()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        auto *m = e.keys();
+        QCOMPARE(m->rowCount(), 14);
+        for (int i = 0; i < 14; ++i)
+            QCOMPARE(role(m, i, "index").toInt(), i);
+        QCOMPARE(role(m, 0, "text").toString(), QString("a"));
+        QCOMPARE(role(m, 1, "text").toString(), QString());
+        QCOMPARE(role(m, 13, "isLarge").toBool(), true);
+        QCOMPARE(role(m, 12, "isLarge").toBool(), false);
+    }
+    void theKeysFollowTheSelectedPage()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.selectPage("c");
+        QCOMPARE(role(e.keys(), 0, "text").toString(), QString("c"));
+        e.selectPage("b");
+        QCOMPARE(role(e.keys(), 0, "text").toString(), QString("b"));
+    }
+    void editingAKeyUpdatesTheModelAndAnnouncesIt()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QSignalSpy changed(e.keys(), &QAbstractItemModel::dataChanged);
+        QSignalSpy reset(e.keys(), &QAbstractItemModel::modelReset);
+        QVERIFY(e.setKeyText(4, "Hello").isEmpty());
+        QVERIFY(changed.count() + reset.count() >= 1);
+        QCOMPARE(role(e.keys(), 4, "text").toString(), QString("Hello"));
+    }
+
+    // --- key text and icon -----------------------------------------------------------------
+    void keyTextIsStoredOnTheSelectedPageOnly()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.selectPage("b");
+        QVERIFY(e.setKeyText(6, "Six").isEmpty());
+        QCOMPARE(keyOf(e.profile(), "b", 6)->text, QString("Six"));
+        QVERIFY(keyOf(e.profile(), "a", 6) == nullptr);
+    }
+    void clearingTextAndIconAndActionRemovesTheKeyEntry()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setKeyText(0, "");
+        QVERIFY(keyOf(e.profile(), "a", 0) == nullptr);
+        QVERIFY(e.dirty());
+        e.setKeyText(0, "a");
+        QVERIFY(!e.dirty()); // exactly as it was
+    }
+    void theLargeCellTakesNeitherTextNorIcon()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(!e.setKeyText(13, "big").isEmpty());
+        QVERIFY(!e.setKeyIcon(13, "/x.png").isEmpty());
+        QVERIFY(keyOf(e.profile(), "a", 13) == nullptr);
+        QVERIFY(!e.dirty());
+    }
+    void keyIndexesOutOfRangeAreRefused()
+    {
+        ProfileEditor e;
+        QVERIFY(!e.setKeyText(-1, "x").isEmpty());
+        QVERIFY(!e.setKeyText(14, "x").isEmpty());
+        QVERIFY(!e.setKeyAction(14, "next", "", false, 1).isEmpty());
+        QVERIFY(!e.dirty());
+    }
+    void anIconPathIsStoredAndCanBeCleared()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyIcon(2, "/icons/x.png").isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 2)->iconPath, QString("/icons/x.png"));
+        QCOMPARE(role(e.keys(), 2, "iconPath").toString(), QString("/icons/x.png"));
+        QVERIFY(e.setKeyIcon(2, "").isEmpty());
+        QVERIFY(keyOf(e.profile(), "a", 2) == nullptr);
+    }
+    void clearKeyRemovesEverythingOnIt()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setKeyAction(0, "keys", "ctrl+z", false, 1);
+        e.clearKey(0);
+        QVERIFY(keyOf(e.profile(), "a", 0) == nullptr);
+    }
+
+    // --- key actions -----------------------------------------------------------------------
+    void aKeyComboActionIsParsedFromText()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY2(e.setKeyAction(1, "keys", "ctrl+shift+z", false, 1).isEmpty(), "keys");
+        const DeckKeySpec *k = keyOf(e.profile(), "a", 1);
+        QVERIFY(k && k->action && !k->nav);
+        QCOMPARE(k->action->type, Action::Keys);
+        QCOMPARE(k->action->keyText(), QString("ctrl+shift+z"));
+        QVERIFY(!k->action->hold);
+        QCOMPARE(role(e.keys(), 1, "kind").toString(), QString("keys"));
+        QCOMPARE(role(e.keys(), 1, "actionText").toString(), QString("ctrl+shift+z"));
+        QVERIFY(!role(e.keys(), 1, "summary").toString().isEmpty());
+        e.setKeyAction(1, "keys", "space", true, 1);
+        QVERIFY(keyOf(e.profile(), "a", 1)->action->hold);
+        QCOMPARE(role(e.keys(), 1, "hold").toBool(), true);
+    }
+    void aBadKeyComboIsRefusedWithAReasonAndChangesNothing()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        const QString err = e.setKeyAction(1, "keys", "ctrl+nonsense", false, 1);
+        QVERIFY(!err.isEmpty());
+        QVERIFY(keyOf(e.profile(), "a", 1) == nullptr);
+        QVERIFY(!e.dirty());
+    }
+    void clickAndScrollActions()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyAction(1, "click", "middle", false, 1).isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 1)->action->type, Action::Click);
+        QCOMPARE(keyOf(e.profile(), "a", 1)->action->mouseButton, int(BTN_MIDDLE));
+        QCOMPARE(role(e.keys(), 1, "actionText").toString(), QString("middle"));
+        QVERIFY(e.setKeyAction(2, "click", "left", true, 1).isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 2)->action->mouseButton, int(BTN_LEFT));
+        QVERIFY(keyOf(e.profile(), "a", 2)->action->hold);
+        QVERIFY(e.setKeyAction(3, "click", "right", false, 1).isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 3)->action->mouseButton, int(BTN_RIGHT));
+        QVERIFY(!e.setKeyAction(4, "click", "sideways", false, 1).isEmpty());
+
+        QVERIFY(e.setKeyAction(5, "scroll", "down", true, 3).isEmpty());
+        const Action *s = &*keyOf(e.profile(), "a", 5)->action;
+        QCOMPARE(s->type, Action::Scroll);
+        QCOMPARE(s->scrollDirection, int(Action::ScrollDown));
+        QCOMPARE(s->notches, 3);
+        QVERIFY(s->hold);
+        QCOMPARE(role(e.keys(), 5, "actionText").toString(), QString("down"));
+        QCOMPARE(role(e.keys(), 5, "amount").toInt(), 3);
+        const QList<std::pair<const char *, int>> directions = {{"up", Action::ScrollUp}, {"down", Action::ScrollDown},
+                                                                {"left", Action::ScrollLeft}, {"right", Action::ScrollRight}};
+        for (const auto &d : directions) {
+            QVERIFY2(e.setKeyAction(6, "scroll", d.first, false, 1).isEmpty(), d.first);
+            QCOMPARE(keyOf(e.profile(), "a", 6)->action->scrollDirection, d.second);
+            QCOMPARE(role(e.keys(), 6, "actionText").toString(), QString(d.first));
+        }
+        QVERIFY(!e.setKeyAction(6, "scroll", "diagonal", false, 1).isEmpty());
+        QVERIFY(!e.setKeyAction(6, "scroll", "up", false, 0).isEmpty());
+        QVERIFY(!e.setKeyAction(6, "scroll", "up", false, 999).isEmpty());
+    }
+    void runAndMacroActionsComeFromText()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyAction(1, "run", "firefox --new-window \"a b\"", false, 1).isEmpty());
+        const DeckKeySpec *k = keyOf(e.profile(), "a", 1);
+        QCOMPARE(k->action->type, Action::Run);
+        QCOMPARE(k->action->program, QString("firefox"));
+        QCOMPARE(k->action->args, (QStringList{"--new-window", "a b"}));
+        QCOMPARE(role(e.keys(), 1, "kind").toString(), QString("run"));
+        QVERIFY(!e.setKeyAction(2, "run", "   ", false, 1).isEmpty());
+
+        QVERIFY(e.setKeyAction(3, "macro", "ctrl+a; wait 100; click left", false, 1).isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 3)->action->type, Action::Macro);
+        QCOMPARE(keyOf(e.profile(), "a", 3)->action->steps.size(), 3);
+        QCOMPARE(role(e.keys(), 3, "kind").toString(), QString("macro"));
+        QVERIFY(!e.setKeyAction(4, "macro", "wait forever", false, 1).isEmpty());
+    }
+    void pageActionsSetNavigationAndClearAnyAction()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setKeyAction(1, "keys", "a", false, 1);
+        QVERIFY(e.setKeyAction(1, "next", "", false, 1).isEmpty());
+        const DeckKeySpec *k = keyOf(e.profile(), "a", 1);
+        QVERIFY(k->nav && !k->action); // one or the other, never both
+        QCOMPARE(k->nav->op, NavAction::Next);
+        QCOMPARE(role(e.keys(), 1, "kind").toString(), QString("next"));
+        QVERIFY(e.setKeyAction(1, "prev", "", false, 1).isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 1)->nav->op, NavAction::Prev);
+        QVERIFY(e.setKeyAction(1, "back", "", false, 1).isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 1)->nav->op, NavAction::Back);
+        QVERIFY(e.setKeyAction(1, "goto", "c", false, 1).isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 1)->nav->op, NavAction::Goto);
+        QCOMPARE(keyOf(e.profile(), "a", 1)->nav->page, QString("c"));
+        QCOMPARE(role(e.keys(), 1, "target").toString(), QString("c"));
+        QVERIFY(e.setKeyAction(1, "folder", "b", false, 1).isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 1)->nav->op, NavAction::Folder);
+        e.setKeyAction(1, "keys", "a", false, 1);
+        QVERIFY(keyOf(e.profile(), "a", 1)->action && !keyOf(e.profile(), "a", 1)->nav);
+        QVERIFY(e.setKeyAction(1, "none", "", false, 1).isEmpty());
+        QVERIFY(keyOf(e.profile(), "a", 1) == nullptr);
+    }
+    void gotoAndFolderNeedAnExistingTarget()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(!e.setKeyAction(1, "goto", "zzz", false, 1).isEmpty());
+        QVERIFY(!e.setKeyAction(1, "folder", "", false, 1).isEmpty());
+        QVERIFY(keyOf(e.profile(), "a", 1) == nullptr);
+    }
+    void anUnknownKindIsRefused()
+    {
+        ProfileEditor e;
+        QVERIFY(!e.setKeyAction(1, "teleport", "", false, 1).isEmpty());
+    }
+    void theLargeCellCanHaveAnActionOrNavigation()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyAction(13, "keys", "f5", false, 1).isEmpty());
+        QVERIFY(keyOf(e.profile(), "a", 13)->action);
+        QVERIFY(e.setKeyAction(13, "next", "", false, 1).isEmpty());
+        QVERIFY(keyOf(e.profile(), "a", 13)->nav);
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+    }
+    void anActionKeepsItsLabel()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setKeyText(1, "Undo");
+        e.setKeyAction(1, "keys", "ctrl+z", false, 1);
+        QCOMPARE(keyOf(e.profile(), "a", 1)->text, QString("Undo"));
+        e.setKeyText(1, "Undo!");
+        QVERIFY(keyOf(e.profile(), "a", 1)->action.has_value());
+    }
+    void everyEditLeavesAProfileTheDaemonWouldAccept()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setKeyAction(1, "folder", "b", false, 1);
+        e.addPage("New");
+        e.removePage("c");
+        e.setKeyAction(2, "run", "kdialog --msgbox hi", false, 1);
+        e.setKeyIcon(3, "/x.png");
+        e.setStartPage("b");
+        e.setWrap(true);
+        const auto r = DeckStore::parseProfile(e.toJson().toUtf8());
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(r.profile == e.profile());
+    }
+};
+
+QTEST_GUILESS_MAIN(TstProfileEditor)
+#include "tst_profileeditor.moc"

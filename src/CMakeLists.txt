@@ -3,4 +3,6 @@
 
 add_subdirectory(core)
 add_subdirectory(actions)
+add_subdirectory(store)
+add_subdirectory(model)
 add_subdirectory(daemon)

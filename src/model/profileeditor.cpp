@@ -1,0 +1,550 @@
+// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
+
+#include "profileeditor.h"
+
+#include <QUuid>
+#include <algorithm>
+#include <linux/input-event-codes.h>
+
+namespace {
+
+enum PageRole { PageIdRole = Qt::UserRole + 1, NameRole, IsStartRole, KeyCountRole, IsSelectedRole };
+enum KeyRole {
+    IndexRole = Qt::UserRole + 1, TextRole, IconPathRole, KindRole, ActionTextRole, SummaryRole, HoldRole, AmountRole,
+    TargetRole, IsLargeRole, HasContentRole
+};
+
+QString kindOf(const DeckKeySpec *k)
+{
+    if (!k)
+        return QStringLiteral("none");
+    if (k->nav) {
+        switch (k->nav->op) {
+        case NavAction::Next: return QStringLiteral("next");
+        case NavAction::Prev: return QStringLiteral("prev");
+        case NavAction::Back: return QStringLiteral("back");
+        case NavAction::Goto: return QStringLiteral("goto");
+        case NavAction::Folder: return QStringLiteral("folder");
+        }
+    }
+    if (k->action) {
+        switch (k->action->type) {
+        case Action::Keys: return QStringLiteral("keys");
+        case Action::Click: return QStringLiteral("click");
+        case Action::Scroll: return QStringLiteral("scroll");
+        case Action::Run: return QStringLiteral("run");
+        case Action::Macro: return QStringLiteral("macro");
+        }
+    }
+    return QStringLiteral("none");
+}
+
+QString actionTextOf(const DeckKeySpec *k)
+{
+    if (!k || !k->action)
+        return {};
+    const Action &a = *k->action;
+    switch (a.type) {
+    case Action::Keys: return a.keyText();
+    case Action::Click:
+        return a.mouseButton == BTN_RIGHT ? QStringLiteral("right") : a.mouseButton == BTN_MIDDLE ? QStringLiteral("middle") : QStringLiteral("left");
+    case Action::Scroll:
+        switch (a.scrollDirection) {
+        case Action::ScrollDown: return QStringLiteral("down");
+        case Action::ScrollLeft: return QStringLiteral("left");
+        case Action::ScrollRight: return QStringLiteral("right");
+        default: return QStringLiteral("up");
+        }
+    case Action::Run: return a.commandText();
+    case Action::Macro: return a.macroText();
+    }
+    return {};
+}
+
+} // namespace
+
+// --- PagesModel -------------------------------------------------------------------------------
+PagesModel::PagesModel(ProfileEditor *editor)
+    : QAbstractListModel(editor)
+    , m_editor(editor)
+{
+}
+int PagesModel::rowCount(const QModelIndex &parent) const { return parent.isValid() ? 0 : int(m_editor->profile().pages.size()); }
+QHash<int, QByteArray> PagesModel::roleNames() const
+{
+    return {{PageIdRole, "pageId"}, {NameRole, "name"}, {IsStartRole, "isStart"}, {KeyCountRole, "keyCount"}, {IsSelectedRole, "isSelected"}};
+}
+QVariant PagesModel::data(const QModelIndex &index, int role) const
+{
+    const auto &pages = m_editor->profile().pages;
+    if (!index.isValid() || index.row() < 0 || index.row() >= pages.size())
+        return {};
+    const DeckPage &p = pages[index.row()];
+    switch (role) {
+    case PageIdRole: return p.id;
+    case NameRole: return p.name;
+    case IsStartRole: return p.id == m_editor->profile().start;
+    case KeyCountRole: return int(p.keys.size());
+    case IsSelectedRole: return p.id == m_editor->selectedPage();
+    }
+    return {};
+}
+void PagesModel::refresh()
+{
+    beginResetModel();
+    endResetModel();
+}
+
+// --- KeysModel --------------------------------------------------------------------------------
+KeysModel::KeysModel(ProfileEditor *editor)
+    : QAbstractListModel(editor)
+    , m_editor(editor)
+{
+}
+int KeysModel::rowCount(const QModelIndex &parent) const { return parent.isValid() ? 0 : DeckStore::MaxKeyIndex + 1; }
+QHash<int, QByteArray> KeysModel::roleNames() const
+{
+    return {{IndexRole, "index"}, {TextRole, "text"}, {IconPathRole, "iconPath"}, {KindRole, "kind"}, {ActionTextRole, "actionText"},
+            {SummaryRole, "summary"}, {HoldRole, "hold"}, {AmountRole, "amount"}, {TargetRole, "target"}, {IsLargeRole, "isLarge"},
+            {HasContentRole, "hasContent"}};
+}
+QVariant KeysModel::data(const QModelIndex &index, int role) const
+{
+    if (!index.isValid() || index.row() < 0 || index.row() > DeckStore::MaxKeyIndex)
+        return {};
+    const int i = index.row();
+    const DeckKeySpec *k = m_editor->keySpec(i);
+    switch (role) {
+    case IndexRole: return i;
+    case TextRole: return k ? k->text : QString();
+    case IconPathRole: return k ? k->iconPath : QString();
+    case KindRole: return kindOf(k);
+    case ActionTextRole: return actionTextOf(k);
+    case HoldRole: return k && k->action && k->action->hold;
+    case AmountRole: return k && k->action && k->action->type == Action::Scroll ? k->action->notches : 1;
+    case TargetRole: return k && k->nav ? k->nav->page : QString();
+    case IsLargeRole: return i == DeckStore::MaxKeyIndex;
+    case HasContentRole: return k != nullptr;
+    case SummaryRole: {
+        if (!k)
+            return QString();
+        if (k->action)
+            return k->action->summary();
+        if (k->nav) {
+            const DeckPage *target = k->nav->page.isEmpty() ? nullptr : m_editor->profile().page(k->nav->page);
+            const QString name = target ? (target->name.isEmpty() ? target->id : target->name) : k->nav->page;
+            switch (k->nav->op) {
+            case NavAction::Next: return QStringLiteral("Next page");
+            case NavAction::Prev: return QStringLiteral("Previous page");
+            case NavAction::Back: return QStringLiteral("Back");
+            case NavAction::Goto: return QStringLiteral("Go to %1").arg(name);
+            case NavAction::Folder: return QStringLiteral("Open %1").arg(name);
+            }
+        }
+        return QString();
+    }
+    }
+    return {};
+}
+void KeysModel::refresh()
+{
+    beginResetModel();
+    endResetModel();
+}
+void KeysModel::refreshKey(int index)
+{
+    if (index < 0 || index > DeckStore::MaxKeyIndex)
+        return;
+    const QModelIndex i = createIndex(index, 0);
+    Q_EMIT dataChanged(i, i);
+}
+
+// --- ProfileEditor ----------------------------------------------------------------------------
+ProfileEditor::ProfileEditor(QObject *parent)
+    : QObject(parent)
+    , m_p(DeckStore::defaultProfile())
+    , m_base(m_p)
+    , m_selected(m_p.start)
+    , m_pages(this)
+    , m_keys(this)
+{
+}
+
+QString ProfileEditor::toJson() const
+{
+    return QString::fromUtf8(DeckStore::serializeProfile(m_p));
+}
+
+const DeckKeySpec *ProfileEditor::keySpec(int index) const
+{
+    const DeckPage *page = m_p.page(m_selected);
+    if (!page)
+        return nullptr;
+    for (const DeckKeySpec &k : page->keys)
+        if (k.index == index)
+            return &k;
+    return nullptr;
+}
+
+DeckPage *ProfileEditor::selectedPageData()
+{
+    for (DeckPage &p : m_p.pages)
+        if (p.id == m_selected)
+            return &p;
+    return nullptr;
+}
+
+DeckKeySpec *ProfileEditor::keyForEdit(int index)
+{
+    DeckPage *page = selectedPageData();
+    if (!page)
+        return nullptr;
+    for (DeckKeySpec &k : page->keys)
+        if (k.index == index)
+            return &k;
+    DeckKeySpec spec;
+    spec.index = index;
+    page->keys.append(spec);
+    std::sort(page->keys.begin(), page->keys.end(), [](const DeckKeySpec &a, const DeckKeySpec &b) { return a.index < b.index; });
+    for (DeckKeySpec &k : page->keys)
+        if (k.index == index)
+            return &k;
+    return nullptr;
+}
+
+void ProfileEditor::tidy()
+{
+    for (DeckPage &p : m_p.pages)
+        p.keys.removeIf([](const DeckKeySpec &k) { return k.text.isEmpty() && k.iconPath.isEmpty() && !k.action && !k.nav; });
+}
+
+void ProfileEditor::setExternal(bool on)
+{
+    if (m_external == on)
+        return;
+    m_external = on;
+    Q_EMIT externalChangeChanged();
+}
+
+void ProfileEditor::edited(int keyIndex)
+{
+    tidy();
+    if (!dirty())
+        setExternal(false); // our copy now equals the daemon's: nothing is in conflict
+    if (keyIndex >= 0) {
+        m_keys.refreshKey(keyIndex);
+        m_pages.refresh();
+    } else {
+        m_keys.refresh();
+        m_pages.refresh();
+    }
+    Q_EMIT profileChanged();
+    const bool now = dirty();
+    if (now != m_wasDirty) {
+        m_wasDirty = now;
+        Q_EMIT dirtyChanged();
+    }
+}
+
+void ProfileEditor::follow(const DeckProfile &p)
+{
+    m_p = p;
+    if (!m_p.page(m_selected)) {
+        m_selected = m_p.start;
+        Q_EMIT selectedPageChanged();
+    }
+    Q_EMIT settingsChanged();
+    edited();
+}
+
+void ProfileEditor::setBase(const DeckProfile &base)
+{
+    if (base == m_base)
+        return; // nothing new (for example the daemon repeating what we sent)
+    const bool clean = !dirty();
+    m_base = base;
+    if (clean) {
+        follow(base);
+    } else {
+        setExternal(true);
+        edited(); // dirty is measured against the new base; this also clears the flag when we already agree
+    }
+}
+
+void ProfileEditor::markSaved()
+{
+    m_base = m_p;
+    setExternal(false);
+    edited();
+}
+
+void ProfileEditor::revert()
+{
+    setExternal(false);
+    follow(m_base);
+}
+
+void ProfileEditor::selectPage(const QString &id)
+{
+    if (id == m_selected || !m_p.page(id))
+        return;
+    m_selected = id;
+    m_keys.refresh();
+    m_pages.refresh();
+    Q_EMIT selectedPageChanged();
+}
+
+QString ProfileEditor::addPage(const QString &name)
+{
+    QString id;
+    do {
+        id = QStringLiteral("p") + QUuid::createUuid().toString(QUuid::Id128).left(8);
+    } while (m_p.page(id));
+    DeckPage page;
+    page.id = id;
+    page.name = name.trimmed().isEmpty() ? QStringLiteral("Page %1").arg(m_p.pages.size() + 1) : name.trimmed();
+    m_p.pages.append(page);
+    m_selected = id;
+    Q_EMIT selectedPageChanged();
+    edited();
+    return id;
+}
+
+bool ProfileEditor::renamePage(const QString &id, const QString &name)
+{
+    for (DeckPage &p : m_p.pages) {
+        if (p.id == id) {
+            p.name = name.trimmed();
+            edited(-1);
+            return true;
+        }
+    }
+    return false;
+}
+
+int ProfileEditor::removePage(const QString &id)
+{
+    int at = -1;
+    for (int i = 0; i < m_p.pages.size(); ++i)
+        if (m_p.pages[i].id == id)
+            at = i;
+    if (at < 0 || m_p.pages.size() <= 1)
+        return -1;
+    m_p.pages.removeAt(at);
+    int cleared = 0;
+    for (DeckPage &p : m_p.pages)
+        for (DeckKeySpec &k : p.keys)
+            if (k.nav && k.nav->page == id) {
+                k.nav.reset();
+                ++cleared;
+            }
+    if (m_p.start == id)
+        m_p.start = m_p.pages.first().id;
+    if (m_selected == id) {
+        m_selected = m_p.pages[std::min(at, int(m_p.pages.size()) - 1)].id;
+        Q_EMIT selectedPageChanged();
+    }
+    Q_EMIT settingsChanged();
+    edited();
+    return cleared;
+}
+
+void ProfileEditor::movePage(int from, int to)
+{
+    const int n = int(m_p.pages.size());
+    if (from < 0 || from >= n || to < 0 || to >= n || from == to)
+        return;
+    m_p.pages.move(from, to);
+    edited(-1);
+}
+
+bool ProfileEditor::setStartPage(const QString &id)
+{
+    if (!m_p.page(id))
+        return false;
+    if (m_p.start != id) {
+        m_p.start = id;
+        Q_EMIT settingsChanged();
+        edited(-1);
+    }
+    return true;
+}
+
+QString ProfileEditor::setKeyText(int index, const QString &text)
+{
+    if (index < 0 || index > DeckStore::MaxKeyIndex)
+        return QStringLiteral("There is no key %1").arg(index);
+    if (index == DeckStore::MaxKeyIndex)
+        return QStringLiteral("The large cell cannot show text yet");
+    if (DeckKeySpec *k = keyForEdit(index))
+        k->text = text;
+    edited(index);
+    return {};
+}
+
+QString ProfileEditor::setKeyIcon(int index, const QString &path)
+{
+    if (index < 0 || index > DeckStore::MaxKeyIndex)
+        return QStringLiteral("There is no key %1").arg(index);
+    if (index == DeckStore::MaxKeyIndex)
+        return QStringLiteral("The large cell cannot show an icon yet");
+    if (DeckKeySpec *k = keyForEdit(index))
+        k->iconPath = path;
+    edited(index);
+    return {};
+}
+
+void ProfileEditor::clearKey(int index)
+{
+    DeckPage *page = selectedPageData();
+    if (!page)
+        return;
+    page->keys.removeIf([index](const DeckKeySpec &k) { return k.index == index; });
+    edited(index);
+}
+
+QString ProfileEditor::setKeyAction(int index, const QString &kind, const QString &text, bool hold, int amount)
+{
+    if (index < 0 || index > DeckStore::MaxKeyIndex)
+        return QStringLiteral("There is no key %1").arg(index);
+
+    std::optional<Action> action;
+    std::optional<NavAction> nav;
+    if (kind == QLatin1String("none")) {
+        // both stay empty
+    } else if (kind == QLatin1String("keys")) {
+        action = Action::fromKeyText(text, hold);
+        if (!action)
+            return Action::keyTextProblem(text);
+    } else if (kind == QLatin1String("click")) {
+        Action a;
+        a.type = Action::Click;
+        a.hold = hold;
+        if (text == QLatin1String("left"))
+            a.mouseButton = BTN_LEFT;
+        else if (text == QLatin1String("right"))
+            a.mouseButton = BTN_RIGHT;
+        else if (text == QLatin1String("middle"))
+            a.mouseButton = BTN_MIDDLE;
+        else
+            return QStringLiteral("Choose left, middle or right");
+        action = a;
+    } else if (kind == QLatin1String("scroll")) {
+        Action a;
+        a.type = Action::Scroll;
+        a.hold = hold;
+        if (text == QLatin1String("up"))
+            a.scrollDirection = Action::ScrollUp;
+        else if (text == QLatin1String("down"))
+            a.scrollDirection = Action::ScrollDown;
+        else if (text == QLatin1String("left"))
+            a.scrollDirection = Action::ScrollLeft;
+        else if (text == QLatin1String("right"))
+            a.scrollDirection = Action::ScrollRight;
+        else
+            return QStringLiteral("Choose up, down, left or right");
+        if (amount < 1 || amount > Action::maxNotches())
+            return QStringLiteral("Scroll between 1 and %1 notches").arg(Action::maxNotches());
+        a.notches = amount;
+        action = a;
+    } else if (kind == QLatin1String("run")) {
+        action = Action::fromCommandText(text);
+        if (!action)
+            return Action::commandTextProblem(text);
+    } else if (kind == QLatin1String("macro")) {
+        action = Action::fromMacroText(text);
+        if (!action)
+            return Action::macroTextProblem(text);
+    } else if (kind == QLatin1String("next") || kind == QLatin1String("prev") || kind == QLatin1String("back")) {
+        NavAction n;
+        n.op = kind == QLatin1String("next") ? NavAction::Next : kind == QLatin1String("prev") ? NavAction::Prev : NavAction::Back;
+        nav = n;
+    } else if (kind == QLatin1String("goto") || kind == QLatin1String("folder")) {
+        if (text.isEmpty() || !m_p.page(text))
+            return QStringLiteral("Choose a page");
+        NavAction n;
+        n.op = kind == QLatin1String("goto") ? NavAction::Goto : NavAction::Folder;
+        n.page = text;
+        nav = n;
+    } else {
+        return QStringLiteral("Unknown kind of action \"%1\"").arg(kind);
+    }
+
+    DeckKeySpec *k = keyForEdit(index);
+    if (!k)
+        return QStringLiteral("There is no page to edit");
+    k->action = action;
+    k->nav = nav;
+    edited(index);
+    return {};
+}
+
+void ProfileEditor::setBrightness(int percent)
+{
+    percent = std::clamp(percent, 0, 100);
+    if (percent == m_p.brightness)
+        return;
+    m_p.brightness = percent;
+    Q_EMIT settingsChanged();
+    edited(-2);
+}
+void ProfileEditor::setWrap(bool wrap)
+{
+    if (wrap == m_p.wrap)
+        return;
+    m_p.wrap = wrap;
+    Q_EMIT settingsChanged();
+    edited(-2);
+}
+void ProfileEditor::setFontName(const QString &name)
+{
+    if (name.isEmpty() || name == m_p.labelStyle.fontName)
+        return;
+    m_p.labelStyle.fontName = name;
+    Q_EMIT settingsChanged();
+    edited(-2);
+}
+void ProfileEditor::setFontSize(int size)
+{
+    size = std::clamp(size, 1, 200);
+    if (size == m_p.labelStyle.size)
+        return;
+    m_p.labelStyle.size = size;
+    Q_EMIT settingsChanged();
+    edited(-2);
+}
+void ProfileEditor::setFontWeight(int weight)
+{
+    weight = std::clamp(weight, 1, 1000);
+    if (weight == m_p.labelStyle.weight)
+        return;
+    m_p.labelStyle.weight = weight;
+    Q_EMIT settingsChanged();
+    edited(-2);
+}
+void ProfileEditor::setFontColor(int rgb)
+{
+    rgb = std::clamp(rgb, 0, 0xFFFFFF);
+    if (rgb == m_p.labelStyle.color)
+        return;
+    m_p.labelStyle.color = rgb;
+    Q_EMIT settingsChanged();
+    edited(-2);
+}
+void ProfileEditor::setAlign(const QString &align)
+{
+    if (align.isEmpty() || align == m_p.labelStyle.align)
+        return;
+    m_p.labelStyle.align = align;
+    Q_EMIT settingsChanged();
+    edited(-2);
+}
+void ProfileEditor::setShowTitle(bool show)
+{
+    if (show == m_p.labelStyle.showTitle)
+        return;
+    m_p.labelStyle.showTitle = show;
+    Q_EMIT settingsChanged();
+    edited(-2);
+}
