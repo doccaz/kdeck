@@ -119,8 +119,8 @@ void DeckManager::apply()
         Q_EMIT errorOccurred(page.error);
         return;
     }
-    if (page.keys.isEmpty())
-        return; // nothing to draw
+    if (!DeckStore::hasVisibleContent(m_settings))
+        return; // nothing to draw: leave whatever the device shows alone
     QString err;
     if (!m_client.uploadPage(page.keys, false, &err))
         Q_EMIT errorOccurred(QStringLiteral("page upload failed: %1").arg(err));
@@ -141,7 +141,7 @@ void DeckManager::setSettings(const DeckSettings &settings)
         QString err;
         if (!page.ok())
             Q_EMIT errorOccurred(page.error);
-        else if (!page.keys.isEmpty() && !m_client.uploadPage(page.keys, false, &err))
+        else if (!m_client.uploadPage(page.keys, false, &err))
             Q_EMIT errorOccurred(QStringLiteral("page upload failed: %1").arg(err));
     }
 }

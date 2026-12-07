@@ -15,7 +15,12 @@ kspacemouse (tests first, mutation checks, KCM verified with offscreen screensho
 Phases 0 to 3 are done and verified on a real D200: the core layer, the settings store, the device manager, the
 settings service, the D-Bus interface and a running tray daemon (commits 5ab6d50 .. df49eca, 10 test targets,
 all mutation-checked). See docs/protocol.md for what is verified on hardware versus reported by third parties.
-Next: phase 5 (actions), started 2026-12-07.
+Phase 5 (host-side actions) is done and verified live (2026-12-07, commit 432fbb8): Run actions on key 0 and the
+large cell fired from real presses, and the uinput device was created. The F24 key tap was not observed by any
+application (no visible effect), so key delivery is covered by tests only. Environment notes: `notify-send` is not
+installed here (a Run action of it reports through D-Bus `ActionsError`); KNotification events stay silent until
+`kulanzi.notifyrc` is installed, so build-tree runs use `kdialog --passivepopup` for visible feedback.
+Next: phase 4 (page model: several pages, folders, navigation), started 2026-12-07.
 
 ## Phases
 0. **Repo + findings** (done): `docs/protocol.md`, `tools/extract_installer.py`, udev rule.
@@ -32,7 +37,7 @@ Next: phase 5 (actions), started 2026-12-07.
    Open: enable/test the systemd user unit with systemctl, translation catalogs, tray tooltip details.
 4. **Content** `src/deck`: layout model (5x3 + large cell), `.ulanziDeckProfile` import/export, icon pipeline
    (196x196 PNG), pages and folders.
-5. **Actions** (in progress): uinput `InputSender` (port from kspacemouse), hotkeys, run command, multi-action, pages,
+5. **Actions** (done: keys, click, scroll, run, macro; open: hotkeys beyond keys, long/double-press, sound, system actions): uinput `InputSender` (port from kspacemouse), hotkeys, run command, multi-action, pages,
    long/double-press, sound, system actions. Host-side only: the device's factory keys type macOS-style chords.
 6. **Plugin host** `src/plugin`: WebSocket server on 127.0.0.1:3906 (QtWebSockets), plugin launcher (system node/python,
    argv = address port language), manifest loader, property-inspector hosting, built-in plugins reimplemented natively.
@@ -45,6 +50,24 @@ Next: phase 5 (actions), started 2026-12-07.
    manager, device info. Visual checks via offscreen screenshots like kspacemouse's tst_kcmqml.
 8. **Packaging**: udev rule, systemd user unit, OBS (openSUSE), REUSE compliance.
 9. **Later**: OBS plugin, small-window rendering (stats), firmware info (read-only, never flashing), other models.
+
+## Page model (design, 2026-12-07)
+Source: the profiles bundled in the installer (`*.ulanziProfile`, zip). A profile = top `manifest.json`
+`{Name, Icon, Device{Model,UUID}, Pages{Current, Pages[uuid...]}, Version 2}` plus `Profiles/<uuid>/manifest.json` per page
+(`Controllers[0].Actions{"col_row": {Action, ActionID, ActionParam, Name, State, ViewParam[{Icon,IconDef,Text}], LinkedTitle}}`,
+`Images/`, `Files/`). Navigation actions: `com.ulanzi.ulanzideck.page.next|prev|back` (no params) and `page.folder`
+(`ActionParam.ProfileUUID` = a page uuid). Other action ids seen: system.website (Url), system.hotkey (Hotkey), system.text (Text),
+system.open (Path), system.multimedia, keylogic.trigger and popkey.pop (nested Actions). Most bundled profiles target knob devices.
+Decisions: (1) every content upload addresses all 13 keys, empty keys as blanks (done, below); (2) the current page / folder
+stack is runtime state in the daemon, never written to deck.json (avoids a save + watcher + re-apply per press); (3) navigation
+actions are handled by the daemon, not by InputSender; (4) deck.json v2 = `pages[]` with ids, v1 (`page`) still loads as one page;
+(5) the manager and engine keep seeing one effective page, so navigation does not touch them.
+Done: blank keys. `DeckStore::toPageKeys` always returns the 13 keys in index order, keys that show nothing are a black 196x196 PNG with
+no text (a shared zip entry), `hasVisibleContent()` decides whether a page is uploaded at all (a page that never showed anything is
+left alone so the factory theme survives; emptying a page that did show something uploads blanks). Verified on hardware (2026-12-07): with A and B shown, removing B from the config made that key go black while A stayed, so the black
+PNG blank replaces a picture. Not tested: whether an entry with empty Text and no Icon would clear a key by itself (cheaper). One earlier run
+(old daemon killed and the new one started in the same command) showed A but never B; it did not reproduce when run step by step, cause unknown
+(possibly a race with the old daemon releasing the device).
 
 ## Open questions
 - Keep-alive timeout between 10 s and about 40 s (measure by watching the screens revert).

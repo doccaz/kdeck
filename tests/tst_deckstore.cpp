@@ -4,6 +4,7 @@
 #include "deckstore.h"
 
 #include <QFile>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -226,14 +227,16 @@ private Q_SLOTS:
         QVERIFY(b.get(13) && *b.get(13) == keysAction({KEY_F6}));
         QVERIFY(DeckStore::bindingsFrom(DeckSettings{}).isEmpty());
     }
-    void anActionOnlyKeyIsLeftOutOfThePageUpload()
+    void anActionOnlyKeyIsBlankAndTheLargeCellIsNotDrawn()
     {
         DeckSettings s;
         s.page = {{0, "Mute", {}, keysAction({KEY_M})}, {1, {}, {}, keysAction({KEY_F5})}, {13, "big", {}, keysAction({KEY_F6})}};
         const auto r = DeckStore::toPageKeys(s);
         QVERIFY2(r.ok(), qPrintable(r.error));
-        QCOMPARE(r.keys.size(), 1); // key 1 has nothing to show, key 13 cannot be drawn yet
-        QCOMPARE(r.keys[0].index, 0);
+        QCOMPARE(r.keys.size(), D200::ButtonCount); // the large cell (13) cannot be drawn yet
+        QCOMPARE(r.keys[0].text, QString("Mute"));
+        QVERIFY(r.keys[1].text.isEmpty()); // key 1 has an action but nothing to show: a blank
+        QVERIFY(!r.keys[1].iconData.isEmpty());
     }
     void changingOnlyAnActionDoesNotChangeThePageContent()
     {
@@ -317,11 +320,68 @@ private Q_SLOTS:
         s.page = {{3, "Hi", {}}};
         const auto r = DeckStore::toPageKeys(s);
         QVERIFY2(r.ok(), qPrintable(r.error));
-        QCOMPARE(r.keys.size(), 1);
-        QCOMPARE(r.keys[0].index, 3);
-        QCOMPARE(r.keys[0].text, QString("Hi"));
-        QVERIFY(r.keys[0].iconName.isEmpty());
-        QVERIFY(r.keys[0].iconData.isEmpty());
+        QCOMPARE(r.keys.size(), D200::ButtonCount);
+        QCOMPARE(r.keys[3].index, 3);
+        QCOMPARE(r.keys[3].text, QString("Hi"));
+        QVERIFY(r.keys[3].iconName.isEmpty());
+        QVERIFY(r.keys[3].iconData.isEmpty());
+    }
+    // An upload merges into what is already on the device, so a key that shows nothing must be sent
+    // explicitly (as a blank) or it keeps its old picture.
+    void everyKeyIsAlwaysSentInIndexOrder()
+    {
+        DeckSettings s;
+        s.page = {{9, "z", {}}, {2, "a", {}}, {13, {}, {}, keysAction({KEY_A})}};
+        const auto r = DeckStore::toPageKeys(s);
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(r.keys.size(), D200::ButtonCount);
+        for (int i = 0; i < r.keys.size(); ++i)
+            QCOMPARE(r.keys[i].index, i); // the large cell (13) is never among them
+        QCOMPARE(r.keys[2].text, QString("a"));
+        QCOMPARE(r.keys[9].text, QString("z"));
+    }
+    void aKeyThatShowsNothingIsABlankIconWithNoText()
+    {
+        DeckSettings s;
+        s.page = {{3, "Hi", {}}};
+        const auto r = DeckStore::toPageKeys(s);
+        const auto &blank = r.keys[4];
+        QVERIFY(blank.text.isEmpty());
+        QVERIFY(blank.iconName.endsWith(".png"));
+        QImage img;
+        QVERIFY(img.loadFromData(blank.iconData, "PNG"));
+        QCOMPARE(img.size(), QSize(196, 196));
+        QCOMPARE(img.pixelColor(0, 0), QColor(Qt::black));
+        QCOMPARE(img.pixelColor(100, 100), QColor(Qt::black));
+        for (int i = 0; i < r.keys.size(); ++i) // every blank is the same zip entry
+            if (i != 3) {
+                QCOMPARE(r.keys[i].iconName, blank.iconName);
+                QCOMPARE(r.keys[i].iconData, blank.iconData);
+            }
+        QVERIFY(D200::buildPageZip(r.keys).error.isEmpty());
+    }
+    void anEmptiedKeyIsStillSentSoItsOldPictureIsReplaced()
+    {
+        DeckSettings before, after;
+        before.page = {{3, "Old", {}}};
+        after.page = {{4, "New", {}}}; // key 3 no longer shows anything
+        const auto b = DeckStore::toPageKeys(before);
+        const auto a = DeckStore::toPageKeys(after);
+        QCOMPARE(b.keys[3].text, QString("Old"));
+        QVERIFY(a.keys[3].text.isEmpty());
+        QVERIFY(!a.keys[3].iconData.isEmpty());
+        QVERIFY(D200::buildPageZip(a.keys).error.isEmpty());
+    }
+    void hasVisibleContentIgnoresActionsAndTheLargeCell()
+    {
+        DeckSettings s;
+        QVERIFY(!DeckStore::hasVisibleContent(s));
+        s.page = {{2, {}, {}, keysAction({KEY_A})}, {13, {}, {}, keysAction({KEY_B})}};
+        QVERIFY(!DeckStore::hasVisibleContent(s));
+        s.page.append({5, "x", {}});
+        QVERIFY(DeckStore::hasVisibleContent(s));
+        s.page = {{6, {}, "/i.png"}};
+        QVERIFY(DeckStore::hasVisibleContent(s));
     }
     void iconsAreReadAndNamedByContent()
     {

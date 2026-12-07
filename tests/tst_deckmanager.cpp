@@ -281,7 +281,8 @@ private Q_SLOTS:
         m.setSettings(s);
         QCOMPARE(commands(f->written), (QList<quint16>{D200::SetButtons}));
     }
-    void clearingAllVisibleContentDoesNotUploadAnEmptyPage()
+    // The device merges uploads, so emptying the page has to send blanks or the old pictures stay.
+    void clearingAllVisibleContentUploadsBlanks()
     {
         World w;
         DeckManager m(w.hooks());
@@ -293,7 +294,21 @@ private Q_SLOTS:
         DeckSettings s = withPage();
         s.page.clear(); // nothing left to draw
         m.setSettings(s);
+        QCOMPARE(commands(f->written), (QList<quint16>{D200::SetButtons}));
+        f->written.clear();
+        m.setSettings(s); // and then it stays quiet
         QVERIFY(f->written.isEmpty());
+    }
+    void aPageThatNeverShowedAnythingIsNeverUploadedEvenWhenApplied()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        auto *f = w.last();
+        f->written.clear();
+        m.applyNow();
+        QVERIFY(!commands(f->written).contains(D200::SetButtons)); // the factory theme is left alone
     }
     void aPageOfOnlyActionKeysIsNotUploaded()
     {

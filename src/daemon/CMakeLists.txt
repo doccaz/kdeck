@@ -3,7 +3,7 @@
 
 add_library(kulanzi_daemoncore STATIC deckstore.h deckstore.cpp deckmanager.h deckmanager.cpp deckservice.h deckservice.cpp deckdbus.h deckdbus.cpp deckactions.h deckactions.cpp)
 target_include_directories(kulanzi_daemoncore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(kulanzi_daemoncore PUBLIC kulanzi_core kulanzi_actions Qt6::DBus)
+target_link_libraries(kulanzi_daemoncore PUBLIC kulanzi_core kulanzi_actions Qt6::DBus Qt6::Gui)
 set_target_properties(kulanzi_daemoncore PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Widgets)

@@ -65,9 +65,14 @@ ActionBindings bindingsFrom(const DeckSettings &settings);
 // show nothing. A page upload is only needed when this is false.
 bool samePageContent(const DeckSettings &a, const DeckSettings &b);
 
+// Does any of the 13 keys show something (text or icon)? Actions and the large cell do not count.
+bool hasVisibleContent(const DeckSettings &settings);
+
 // Reads the icon files. Icons must be PNG; each is stored in the zip under a name made from
 // its content hash, so identical files share one entry and different files never collide.
-// Keys with no text and no icon, and the large cell, are left out: there is nothing to draw on them.
+// An upload MERGES into what the device already shows, so all 13 keys are always returned, in index order:
+// a key that shows nothing becomes a blank (a black 196x196 PNG, no text) that replaces its old picture.
+// The large cell is never included: there is nothing to draw on it yet.
 PageResult toPageKeys(const DeckSettings &settings);
 
 } // namespace DeckStore

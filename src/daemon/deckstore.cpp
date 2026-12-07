@@ -3,10 +3,12 @@
 
 #include "deckstore.h"
 
+#include <QBuffer>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -14,6 +16,7 @@
 #include <QSet>
 #include <QStandardPaths>
 
+#include <algorithm>
 #include <cmath>
 
 namespace {
@@ -221,25 +224,64 @@ bool DeckStore::samePageContent(const DeckSettings &a, const DeckSettings &b)
     return visual(a) == visual(b);
 }
 
+namespace {
+bool showsSomething(const DeckKeySpec &k)
+{
+    return k.index < D200::ButtonCount && (!k.text.isEmpty() || !k.iconPath.isEmpty());
+}
+
+QString contentName(const QByteArray &png)
+{
+    return QString::fromLatin1(QCryptographicHash::hash(png, QCryptographicHash::Sha1).toHex().left(16)) + QStringLiteral(".png");
+}
+
+// Solid black, the size of a key; built once.
+const QByteArray &blankIcon()
+{
+    static const QByteArray png = [] {
+        QImage img(196, 196, QImage::Format_RGB32);
+        img.fill(Qt::black);
+        QByteArray data;
+        QBuffer buf(&data);
+        buf.open(QIODevice::WriteOnly);
+        img.save(&buf, "PNG");
+        return data;
+    }();
+    return png;
+}
+} // namespace
+
+bool DeckStore::hasVisibleContent(const DeckSettings &s)
+{
+    return std::any_of(s.page.cbegin(), s.page.cend(), showsSomething);
+}
+
 DeckStore::PageResult DeckStore::toPageKeys(const DeckSettings &s)
 {
     PageResult r;
-    for (const DeckKeySpec &k : s.page) {
-        if (k.index >= D200::ButtonCount || (k.text.isEmpty() && k.iconPath.isEmpty()))
-            continue;
+    QList<const DeckKeySpec *> byIndex(D200::ButtonCount, nullptr);
+    for (const DeckKeySpec &k : s.page)
+        if (showsSomething(k))
+            byIndex[k.index] = &k;
+    for (int i = 0; i < D200::ButtonCount; ++i) {
         D200::PageKey key;
-        key.index = k.index;
-        key.text = k.text;
-        if (!k.iconPath.isEmpty()) {
-            QFile f(k.iconPath);
-            if (!f.open(QIODevice::ReadOnly))
-                return {{}, QStringLiteral("cannot read icon %1: %2").arg(k.iconPath, f.errorString())};
-            const QByteArray data = f.readAll();
-            if (!data.startsWith(PngMagic))
-                return {{}, QStringLiteral("icon %1 is not a PNG file").arg(k.iconPath)};
-            key.iconData = data;
-            key.iconName = QString::fromLatin1(QCryptographicHash::hash(data, QCryptographicHash::Sha1).toHex().left(16))
-                + QStringLiteral(".png");
+        key.index = i;
+        const DeckKeySpec *k = byIndex[i];
+        if (!k) {
+            key.iconData = blankIcon();
+            key.iconName = contentName(key.iconData);
+        } else {
+            key.text = k->text;
+            if (!k->iconPath.isEmpty()) {
+                QFile f(k->iconPath);
+                if (!f.open(QIODevice::ReadOnly))
+                    return {{}, QStringLiteral("cannot read icon %1: %2").arg(k->iconPath, f.errorString())};
+                const QByteArray data = f.readAll();
+                if (!data.startsWith(PngMagic))
+                    return {{}, QStringLiteral("icon %1 is not a PNG file").arg(k->iconPath)};
+                key.iconData = data;
+                key.iconName = contentName(data);
+            }
         }
         r.keys.append(key);
     }
