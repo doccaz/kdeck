@@ -114,13 +114,13 @@ void DeckManager::drop()
 void DeckManager::apply()
 {
     m_client.setBrightness(m_settings.brightness);
-    if (m_settings.page.isEmpty())
-        return;
     const auto page = DeckStore::toPageKeys(m_settings);
     if (!page.ok()) {
         Q_EMIT errorOccurred(page.error);
         return;
     }
+    if (page.keys.isEmpty())
+        return; // nothing to draw
     QString err;
     if (!m_client.uploadPage(page.keys, false, &err))
         Q_EMIT errorOccurred(QStringLiteral("page upload failed: %1").arg(err));
@@ -136,12 +136,12 @@ void DeckManager::setSettings(const DeckSettings &settings)
         return;
     if (old.brightness != settings.brightness)
         m_client.setBrightness(settings.brightness);
-    if (old.page != settings.page && !settings.page.isEmpty()) {
+    if (!DeckStore::samePageContent(old, settings)) {
         const auto page = DeckStore::toPageKeys(settings);
         QString err;
         if (!page.ok())
             Q_EMIT errorOccurred(page.error);
-        else if (!m_client.uploadPage(page.keys, false, &err))
+        else if (!page.keys.isEmpty() && !m_client.uploadPage(page.keys, false, &err))
             Q_EMIT errorOccurred(QStringLiteral("page upload failed: %1").arg(err));
     }
 }

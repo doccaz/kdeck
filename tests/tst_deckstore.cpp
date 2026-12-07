@@ -9,6 +9,7 @@
 #include <QJsonObject>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <linux/input-event-codes.h>
 
 namespace {
 const QByteArray PngMagic = QByteArray::fromHex("89504e470d0a1a0a");
@@ -107,13 +108,19 @@ private Q_SLOTS:
         QTest::newRow("brightness string") << QByteArray(R"({"version":1,"brightness":"50"})");
         QTest::newRow("brightness fraction") << QByteArray(R"({"version":1,"brightness":50.5})");
         QTest::newRow("page not array") << QByteArray(R"({"version":1,"page":{}})");
-        QTest::newRow("key index high") << QByteArray(R"({"version":1,"page":[{"index":13}]})");
+        QTest::newRow("key index high") << QByteArray(R"({"version":1,"page":[{"index":14}]})");
         QTest::newRow("key index negative") << QByteArray(R"({"version":1,"page":[{"index":-1}]})");
         QTest::newRow("key index missing") << QByteArray(R"({"version":1,"page":[{"text":"x"}]})");
         QTest::newRow("duplicate index") << QByteArray(R"({"version":1,"page":[{"index":1},{"index":1}]})");
         QTest::newRow("text not string") << QByteArray(R"({"version":1,"page":[{"index":1,"text":5}]})");
         QTest::newRow("icon not string") << QByteArray(R"({"version":1,"page":[{"index":1,"icon":[]}]})");
         QTest::newRow("key not object") << QByteArray(R"({"version":1,"page":[3]})");
+        QTest::newRow("large cell with text") << QByteArray(R"({"version":1,"page":[{"index":13,"text":"x"}]})");
+        QTest::newRow("large cell with icon") << QByteArray(R"({"version":1,"page":[{"index":13,"icon":"/x.png"}]})");
+        QTest::newRow("action not object") << QByteArray(R"({"version":1,"page":[{"index":1,"action":"ctrl+c"}]})");
+        QTest::newRow("action unknown type") << QByteArray(R"({"version":1,"page":[{"index":1,"action":{"type":"nope"}}]})");
+        QTest::newRow("action keys empty") << QByteArray(R"({"version":1,"page":[{"index":1,"action":{"type":"keys","keys":[]}}]})");
+        QTest::newRow("action macro held") << QByteArray(R"({"version":1,"page":[{"index":1,"action":{"type":"macro","hold":true,"steps":[{"keys":["a"]}]}}]})");
         QTest::newRow("style not object") << QByteArray(R"({"version":1,"labelStyle":"big"})");
         QTest::newRow("style size") << QByteArray(R"({"version":1,"labelStyle":{"size":0}})");
         QTest::newRow("style showTitle") << QByteArray(R"({"version":1,"labelStyle":{"showTitle":"yes"}})");
@@ -156,6 +163,103 @@ private Q_SLOTS:
     {
         QTemporaryDir d;
         QVERIFY(!DeckStore::load(d.path()).ok()); // a directory
+    }
+
+    // --- actions ----------------------------------------------------------------------------------
+    static Action keysAction(std::initializer_list<int> codes, bool hold = false)
+    {
+        Action a;
+        a.type = Action::Keys;
+        a.keys = QList<int>(codes);
+        a.hold = hold;
+        return a;
+    }
+    void everyKindOfActionRoundTrips()
+    {
+        DeckSettings s;
+        s.page = {{0, "Undo", {}, keysAction({KEY_LEFTCTRL, KEY_Z})},
+                  {1, {}, {}, *Action::fromKeyText("shift+space", true)},
+                  {2, "Run", {}, *Action::fromCommandText("notify-send \"two words\"")},
+                  {3, "Macro", {}, *Action::fromMacroText("ctrl+a; wait 100; click left; scroll down 2")}};
+        Action click;
+        click.type = Action::Click;
+        click.mouseButton = BTN_MIDDLE;
+        s.page.append({4, {}, {}, click});
+        Action scroll;
+        scroll.type = Action::Scroll;
+        scroll.scrollDirection = Action::ScrollRight;
+        scroll.notches = 3;
+        scroll.hold = true;
+        s.page.append({5, {}, {}, scroll});
+        const auto r = DeckStore::parse(DeckStore::serialize(s));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(r.settings == s);
+        for (int i = 0; i < s.page.size(); ++i)
+            QVERIFY2(r.settings.page[i].action && *r.settings.page[i].action == *s.page[i].action, qPrintable(QString::number(i)));
+    }
+    void aKeyWithoutAnActionHasNone()
+    {
+        const auto r = DeckStore::parse(R"({"version":1,"page":[{"index":1,"text":"x"}]})");
+        QVERIFY(r.ok());
+        QVERIFY(!r.settings.page[0].action);
+        QVERIFY(!QJsonDocument::fromJson(DeckStore::serialize(r.settings)).object()["page"].toArray()[0].toObject().contains("action"));
+    }
+    void theLargeCellMayHaveAnAction()
+    {
+        const auto r = DeckStore::parse(R"({"version":1,"page":[{"index":13,"action":{"type":"keys","keys":["f5"]}}]})");
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(r.settings.page[0].index, 13);
+    }
+    void anActionErrorNamesTheKey()
+    {
+        const auto r = DeckStore::parse(R"({"version":1,"page":[{"index":7,"action":{"type":"nope"}}]})");
+        QVERIFY(!r.ok());
+        QVERIFY(r.error.contains("7"));
+    }
+    void bindingsComeFromTheKeysThatHaveAnAction()
+    {
+        DeckSettings s;
+        s.page = {{0, "plain", {}}, {3, {}, {}, keysAction({KEY_F5})}, {13, {}, {}, keysAction({KEY_F6})}};
+        const ActionBindings b = DeckStore::bindingsFrom(s);
+        QVERIFY(!b.get(0));
+        QVERIFY(b.get(3) && *b.get(3) == keysAction({KEY_F5}));
+        QVERIFY(b.get(13) && *b.get(13) == keysAction({KEY_F6}));
+        QVERIFY(DeckStore::bindingsFrom(DeckSettings{}).isEmpty());
+    }
+    void anActionOnlyKeyIsLeftOutOfThePageUpload()
+    {
+        DeckSettings s;
+        s.page = {{0, "Mute", {}, keysAction({KEY_M})}, {1, {}, {}, keysAction({KEY_F5})}, {13, "big", {}, keysAction({KEY_F6})}};
+        const auto r = DeckStore::toPageKeys(s);
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(r.keys.size(), 1); // key 1 has nothing to show, key 13 cannot be drawn yet
+        QCOMPARE(r.keys[0].index, 0);
+    }
+    void changingOnlyAnActionDoesNotChangeThePageContent()
+    {
+        DeckSettings a, b;
+        a.page = {{0, "x", "/i.png", keysAction({KEY_A})}, {1, "y", {}}};
+        b = a;
+        b.page[0].action = keysAction({KEY_B});
+        QVERIFY(!(a == b));
+        QVERIFY(DeckStore::samePageContent(a, b));
+        b.page[0].text = "z";
+        QVERIFY(!DeckStore::samePageContent(a, b));
+        b = a;
+        b.page[1].iconPath = "/j.png";
+        QVERIFY(!DeckStore::samePageContent(a, b));
+        b = a;
+        b.page.removeLast();
+        QVERIFY(!DeckStore::samePageContent(a, b));
+        b = a;
+        b.page[0].action.reset(); // dropping an action is also not a visual change
+        QVERIFY(DeckStore::samePageContent(a, b));
+        b = a;
+        b.page.append({13, {}, {}, keysAction({KEY_F7})}); // nor is an action-only large cell
+        QVERIFY(DeckStore::samePageContent(a, b));
+        b = a;
+        b.page.append({7, {}, {}, keysAction({KEY_F8})}); // nor an action-only key that shows nothing
+        QVERIFY(DeckStore::samePageContent(a, b));
     }
 
     // --- bytes in, bytes out ---------------------------------------------------------------

@@ -1,8 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Kulanzi contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
+#include "deckactions.h"
 #include "deckdbus.h"
 #include "deckservice.h"
+#include "uinputsender.h"
 
 #include <KAboutData>
 #include <KDBusService>
@@ -97,7 +99,11 @@ int main(int argc, char **argv)
         hooks = {[] { return QStringList(); }, [](const QString &) -> D200Transport * { return nullptr; }};
     DeckService service(hooks,
                         parser.isSet(configOpt) ? parser.value(configOpt) : DeckStore::defaultPath());
+    // What the keys do on the desktop. The virtual input device is only created the first time an action fires.
+    UInputSender inputSender;
+    DeckActions actions(&service, &inputSender);
     DeckDBus dbus(&service);
+    dbus.setActions(&actions);
     if (!dbus.exportObject(QDBusConnection::sessionBus()))
         qWarning("could not export /Kulanzi on the session bus");
 
@@ -133,6 +139,12 @@ int main(int argc, char **argv)
             notify(QStringLiteral("deviceconnected"), i18n("Ulanzi D200"), i18n("The device is connected."));
         else
             notify(QStringLiteral("devicedisconnected"), i18n("Ulanzi D200"), i18n("The device was removed."));
+    });
+    QObject::connect(&actions, &DeckActions::errorChanged, &trayScope, [&actions] {
+        if (!actions.error().isEmpty()) {
+            qWarning("kulanzi: %s", qPrintable(actions.error()));
+            notify(QStringLiteral("error"), i18n("Ulanzi D200"), actions.error());
+        }
     });
     QObject::connect(&service, &DeckService::errorOccurred, &trayScope, [](const QString &message) {
         qWarning("kulanzi: %s", qPrintable(message));

@@ -258,6 +258,57 @@ private Q_SLOTS:
         QCOMPARE(commands(f->written), (QList<quint16>{D200::SetButtons}));
         QCOMPARE(m.settings().page.size(), 3);
     }
+    void changingOnlyAnActionDoesNotRedrawThePage()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        DeckSettings s = withPage();
+        m.setSettings(s);
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        auto *f = w.last();
+        f->written.clear();
+        Action a;
+        a.type = Action::Keys;
+        a.keys = {30};
+        s.page[0].action = a;
+        m.setSettings(s);
+        QVERIFY(f->written.isEmpty()); // an action is not drawn on the device
+        s.page.append({13, {}, {}, a}); // the large cell: an action only
+        m.setSettings(s);
+        QVERIFY(f->written.isEmpty());
+        s.page[1].text = "Camera";
+        m.setSettings(s);
+        QCOMPARE(commands(f->written), (QList<quint16>{D200::SetButtons}));
+    }
+    void clearingAllVisibleContentDoesNotUploadAnEmptyPage()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        m.setSettings(withPage());
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        auto *f = w.last();
+        f->written.clear();
+        DeckSettings s = withPage();
+        s.page.clear(); // nothing left to draw
+        m.setSettings(s);
+        QVERIFY(f->written.isEmpty());
+    }
+    void aPageOfOnlyActionKeysIsNotUploaded()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        DeckSettings s;
+        Action a;
+        a.type = Action::Keys;
+        a.keys = {30};
+        s.page = {{2, {}, {}, a}, {13, {}, {}, a}};
+        m.setSettings(s);
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        QCOMPARE(commands(w.last()->written), (QList<quint16>{D200::SetLabelStyle, D200::SmallWindowData, D200::SetBrightness}));
+    }
     void settingsGivenBeforeConnectingAreJustStored()
     {
         World w;

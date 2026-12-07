@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kulanzi contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
+#include "deckactions.h"
 #include "deckdbus.h"
 #include "deckworld.h"
 
@@ -34,6 +35,13 @@ public Q_SLOTS:
         ++count;
         names += changed.keys();
     }
+};
+
+struct BrokenSender : InputSender {
+    bool available() override { return false; }
+    QString error() const override { return QStringLiteral("Cannot open /dev/uinput: test"); }
+    void press(int) override {}
+    void release(int) override {}
 };
 
 struct Keys : QObject {
@@ -215,6 +223,33 @@ private Q_SLOTS:
         QCOMPARE(r.errorName(), QString("org.freedesktop.DBus.Error.Failed"));
         QDBusConnection::sessionBus().unregisterService(Service);
         delete svc;
+    }
+
+    // --- actions ---------------------------------------------------------------------------------
+    void withoutAnActionEngineTheActionsErrorIsEmpty()
+    {
+        m_svc->start();
+        QCOMPARE(prop("ActionsError").toString(), QString());
+    }
+    void anActionThatCannotRunIsExposedAndAnnounced()
+    {
+        BrokenSender broken;
+        DeckActions actions(m_svc, &broken);
+        m_bus->setActions(&actions);
+        Action a;
+        a.type = Action::Keys;
+        a.keys = {30};
+        DeckSettings s;
+        s.page = {{0, {}, {}, a}};
+        QVERIFY(m_svc->updateSettings(s));
+        m_world.paths = {"/dev/hidraw15"};
+        m_svc->start();
+        QTRY_COMPARE(prop("Connected").toBool(), true);
+        m_changes.names.clear();
+        m_world.last()->inject(keyReport(0, true));
+        QTRY_VERIFY(m_changes.names.contains("ActionsError"));
+        QCOMPARE(prop("ActionsError").toString(), QString("Cannot open /dev/uinput: test"));
+        m_bus->setActions(nullptr);
     }
 
     // --- methods -----------------------------------------------------------------------------

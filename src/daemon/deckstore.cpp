@@ -115,8 +115,8 @@ DeckStore::LoadResult DeckStore::parse(const QByteArray &json)
                 return fail(QStringLiteral("page entries must be objects"));
             const QJsonObject k = v.toObject();
             DeckKeySpec spec;
-            if (!asInt(k[QLatin1String("index")], 0, D200::ButtonCount - 1, &spec.index))
-                return fail(QStringLiteral("page entry needs an integer index 0..%1").arg(D200::ButtonCount - 1));
+            if (!asInt(k[QLatin1String("index")], 0, MaxKeyIndex, &spec.index))
+                return fail(QStringLiteral("page entry needs an integer index 0..%1").arg(MaxKeyIndex));
             if (seen.contains(spec.index))
                 return fail(QStringLiteral("key %1 appears twice").arg(spec.index));
             seen.insert(spec.index);
@@ -129,6 +129,15 @@ DeckStore::LoadResult DeckStore::parse(const QByteArray &json)
                 if (!k[QLatin1String("icon")].isString())
                     return fail(QStringLiteral("key %1: icon must be a string").arg(spec.index));
                 spec.iconPath = k[QLatin1String("icon")].toString();
+            }
+            if (spec.index == MaxKeyIndex && (!spec.text.isEmpty() || !spec.iconPath.isEmpty()))
+                return fail(QStringLiteral("key %1 is the large cell: it cannot show text or an icon yet").arg(spec.index));
+            if (k.contains(QLatin1String("action"))) {
+                const QJsonValue av = k[QLatin1String("action")];
+                const auto action = av.isObject() ? Action::fromJson(av.toObject()) : std::nullopt;
+                if (!action)
+                    return fail(QStringLiteral("key %1: unusable action").arg(spec.index));
+                spec.action = action;
             }
             r.settings.page.append(spec);
         }
@@ -155,6 +164,8 @@ QByteArray DeckStore::serialize(const DeckSettings &s)
             o.insert(QStringLiteral("text"), k.text);
         if (!k.iconPath.isEmpty())
             o.insert(QStringLiteral("icon"), k.iconPath);
+        if (k.action)
+            o.insert(QStringLiteral("action"), k.action->toJson());
         page.append(o);
     }
     QJsonObject root;
@@ -184,10 +195,38 @@ bool DeckStore::save(const QString &path, const DeckSettings &s, QString *error)
     return true;
 }
 
+ActionBindings DeckStore::bindingsFrom(const DeckSettings &s)
+{
+    ActionBindings b;
+    for (const DeckKeySpec &k : s.page)
+        if (k.action)
+            b.set(k.index, *k.action);
+    return b;
+}
+
+namespace {
+// What the display of a key shows, in page order; keys that show nothing do not appear.
+QList<QStringList> visual(const DeckSettings &s)
+{
+    QList<QStringList> v;
+    for (const DeckKeySpec &k : s.page)
+        if (k.index < D200::ButtonCount && (!k.text.isEmpty() || !k.iconPath.isEmpty()))
+            v.append({QString::number(k.index), k.text, k.iconPath});
+    return v;
+}
+} // namespace
+
+bool DeckStore::samePageContent(const DeckSettings &a, const DeckSettings &b)
+{
+    return visual(a) == visual(b);
+}
+
 DeckStore::PageResult DeckStore::toPageKeys(const DeckSettings &s)
 {
     PageResult r;
     for (const DeckKeySpec &k : s.page) {
+        if (k.index >= D200::ButtonCount || (k.text.isEmpty() && k.iconPath.isEmpty()))
+            continue;
         D200::PageKey key;
         key.index = k.index;
         key.text = k.text;

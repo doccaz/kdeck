@@ -12,8 +12,10 @@ kspacemouse (tests first, mutation checks, KCM verified with offscreen screensho
   against the bundled plugins. Do not commit Ulanzi binaries, images or firmware.
 
 ## Status (2026-12-07)
-Phases 0 to 2 are done and verified on a real D200 (95 tests, mutation-checked). See docs/protocol.md for what is
-verified on hardware versus reported by third parties.
+Phases 0 to 3 are done and verified on a real D200: the core layer, the settings store, the device manager, the
+settings service, the D-Bus interface and a running tray daemon (commits 5ab6d50 .. df49eca, 10 test targets,
+all mutation-checked). See docs/protocol.md for what is verified on hardware versus reported by third parties.
+Next: phase 5 (actions), started 2026-12-07.
 
 ## Phases
 0. **Repo + findings** (done): `docs/protocol.md`, `tools/extract_installer.py`, udev rule.
@@ -23,12 +25,14 @@ verified on hardware versus reported by third parties.
 2. **Core** `src/core` (done): `D200Frame` codec, `PageZip` builder (continuation-byte workaround), `D200Transport`
    interface, `HidrawTransport` (sysfs discovery, QSocketNotifier), `FakeD200` (tests), `D200Client` (session,
    keep-alive, key events, brightness, upload, replug).
-3. **Daemon** `src/daemon` (next): udev hotplug, `D200Client` lifecycle, D-Bus `org.kde.kulanzi`, tray
+3. **Daemon** `src/daemon` (done, except what is marked open): hotplug by polling (udev later), `D200Client` lifecycle, D-Bus `org.kde.kulanzi`, tray
    (KStatusNotifierItem), page/profile store (JSON v1, atomic save, file watching), per-app profile switching via
-   the KWin tracker ported from kspacemouse, re-upload of the current page after a replug or session loss.
+   the KWin tracker ported from kspacemouse (open), re-upload of the current page after a replug (done).
+   Done: DeckStore/DeckManager/DeckService, D-Bus org.kde.kulanzi.Daemon, tray + notifications, install files.
+   Open: enable/test the systemd user unit with systemctl, translation catalogs, tray tooltip details.
 4. **Content** `src/deck`: layout model (5x3 + large cell), `.ulanziDeckProfile` import/export, icon pipeline
    (196x196 PNG), pages and folders.
-5. **Actions**: uinput `InputSender` (port from kspacemouse), hotkeys, run command, multi-action, pages,
+5. **Actions** (in progress): uinput `InputSender` (port from kspacemouse), hotkeys, run command, multi-action, pages,
    long/double-press, sound, system actions. Host-side only: the device's factory keys type macOS-style chords.
 6. **Plugin host** `src/plugin`: WebSocket server on 127.0.0.1:3906 (QtWebSockets), plugin launcher (system node/python,
    argv = address port language), manifest loader, property-inspector hosting, built-in plugins reimplemented natively.

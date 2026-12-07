@@ -1,0 +1,424 @@
+// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
+// What a key of the deck can do on the desktop: press a key combination, click, scroll, run a program or play a macro.
+#include "action.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QTest>
+#include <linux/input-event-codes.h>
+
+class TstAction : public QObject
+{
+    Q_OBJECT
+private Q_SLOTS:
+    void namesMapToPhysicalKeys_data()
+    {
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<int>("code");
+        QTest::newRow("ctrl") << "ctrl" << int(KEY_LEFTCTRL);
+        QTest::newRow("shift") << "shift" << int(KEY_LEFTSHIFT);
+        QTest::newRow("alt") << "alt" << int(KEY_LEFTALT);
+        QTest::newRow("meta") << "meta" << int(KEY_LEFTMETA);
+        QTest::newRow("a") << "a" << int(KEY_A);
+        QTest::newRow("z") << "z" << int(KEY_Z);
+        QTest::newRow("0") << "0" << int(KEY_0);
+        QTest::newRow("9") << "9" << int(KEY_9);
+        QTest::newRow("f1") << "f1" << int(KEY_F1);
+        QTest::newRow("f12") << "f12" << int(KEY_F12);
+        QTest::newRow("f24") << "f24" << int(KEY_F24);
+        QTest::newRow("enter") << "enter" << int(KEY_ENTER);
+        QTest::newRow("esc") << "esc" << int(KEY_ESC);
+        QTest::newRow("tab") << "tab" << int(KEY_TAB);
+        QTest::newRow("space") << "space" << int(KEY_SPACE);
+        QTest::newRow("backspace") << "backspace" << int(KEY_BACKSPACE);
+        QTest::newRow("delete") << "delete" << int(KEY_DELETE);
+        QTest::newRow("home") << "home" << int(KEY_HOME);
+        QTest::newRow("pageup") << "pageup" << int(KEY_PAGEUP);
+        QTest::newRow("pagedown") << "pagedown" << int(KEY_PAGEDOWN);
+        QTest::newRow("up") << "up" << int(KEY_UP);
+        QTest::newRow("right") << "right" << int(KEY_RIGHT);
+        QTest::newRow("minus") << "minus" << int(KEY_MINUS);
+        QTest::newRow("equal") << "equal" << int(KEY_EQUAL);
+        QTest::newRow("slash") << "slash" << int(KEY_SLASH);
+        QTest::newRow("grave") << "grave" << int(KEY_GRAVE);
+    }
+    void namesMapToPhysicalKeys()
+    {
+        QFETCH(QString, name);
+        QFETCH(int, code);
+        QCOMPARE(KeyNames::codeFor(name), code);
+        QCOMPARE(KeyNames::nameFor(code), name); // and back
+    }
+
+    void unknownNamesAreRefusedAndCaseDoesNotMatter()
+    {
+        QCOMPARE(KeyNames::codeFor(QStringLiteral("Ctrl")), int(KEY_LEFTCTRL));
+        QCOMPARE(KeyNames::codeFor(QStringLiteral(" Z ")), int(KEY_Z));
+        QCOMPARE(KeyNames::codeFor(QStringLiteral("banana")), 0);
+        QCOMPARE(KeyNames::codeFor(QString()), 0);
+        QCOMPARE(KeyNames::codeFor(QStringLiteral("f25")), 0);
+        QCOMPARE(KeyNames::nameFor(99999), QString());
+    }
+
+    void everyNameInTheTableRoundTripsAndCodesAreUnique()
+    {
+        QSet<int> codes;
+        const QStringList names = KeyNames::allNames();
+        QVERIFY(names.size() > 80);
+        for (const QString &n : names) {
+            const int c = KeyNames::codeFor(n);
+            QVERIFY2(c > 0, qPrintable(n));
+            QVERIFY2(!codes.contains(c), qPrintable(n));
+            codes.insert(c);
+            QCOMPARE(KeyNames::nameFor(c), n);
+        }
+    }
+
+    void aKeyComboParsesFromJson()
+    {
+        const auto a = Action::fromJson(QJsonDocument::fromJson("{\"type\":\"keys\",\"keys\":[\"ctrl\",\"shift\",\"z\"]}").object());
+        QVERIFY(a);
+        QCOMPARE(a->type, Action::Keys);
+        QCOMPARE(a->keys, (QList<int>{KEY_LEFTCTRL, KEY_LEFTSHIFT, KEY_Z}));
+        QVERIFY(!a->hold);
+        const auto h = Action::fromJson(QJsonDocument::fromJson("{\"type\":\"keys\",\"keys\":[\"space\"],\"hold\":true}").object());
+        QVERIFY(h && h->hold);
+    }
+
+    void aClickParsesFromJson()
+    {
+        const auto a = Action::fromJson(QJsonDocument::fromJson("{\"type\":\"click\",\"button\":\"middle\"}").object());
+        QVERIFY(a);
+        QCOMPARE(a->type, Action::Click);
+        QCOMPARE(a->mouseButton, int(BTN_MIDDLE));
+        QVERIFY(!a->hold);
+        QCOMPARE(Action::fromJson(QJsonDocument::fromJson("{\"type\":\"click\",\"button\":\"left\",\"hold\":true}").object())->mouseButton, int(BTN_LEFT));
+        QCOMPARE(Action::fromJson(QJsonDocument::fromJson("{\"type\":\"click\",\"button\":\"right\"}").object())->mouseButton, int(BTN_RIGHT));
+    }
+
+    void badActionsAreRefused_data()
+    {
+        QTest::addColumn<QByteArray>("json");
+        QTest::newRow("empty") << QByteArray("{}");
+        QTest::newRow("unknown type") << QByteArray("{\"type\":\"explode\"}");
+        QTest::newRow("type not a string") << QByteArray("{\"type\":5}");
+        QTest::newRow("no keys") << QByteArray("{\"type\":\"keys\",\"keys\":[]}");
+        QTest::newRow("keys missing") << QByteArray("{\"type\":\"keys\"}");
+        QTest::newRow("keys not an array") << QByteArray("{\"type\":\"keys\",\"keys\":\"ctrl\"}");
+        QTest::newRow("unknown key") << QByteArray("{\"type\":\"keys\",\"keys\":[\"ctrl\",\"banana\"]}");
+        QTest::newRow("a key that is not a string") << QByteArray("{\"type\":\"keys\",\"keys\":[\"ctrl\",7]}");
+        QTest::newRow("too many keys") << QByteArray("{\"type\":\"keys\",\"keys\":[\"a\",\"b\",\"c\",\"d\",\"e\",\"f\",\"g\"]}");
+        QTest::newRow("the same key twice") << QByteArray("{\"type\":\"keys\",\"keys\":[\"ctrl\",\"ctrl\"]}");
+        QTest::newRow("unknown mouse button") << QByteArray("{\"type\":\"click\",\"button\":\"side\"}");
+        QTest::newRow("no mouse button") << QByteArray("{\"type\":\"click\"}");
+        QTest::newRow("hold is not a bool") << QByteArray("{\"type\":\"keys\",\"keys\":[\"a\"],\"hold\":\"yes\"}");
+    }
+    void badActionsAreRefused()
+    {
+        QFETCH(QByteArray, json);
+        QVERIFY(!Action::fromJson(QJsonDocument::fromJson(json).object()));
+    }
+
+    void anActionRoundTripsThroughJson()
+    {
+        Action a;
+        a.type = Action::Keys;
+        a.keys = {KEY_LEFTCTRL, KEY_Z};
+        a.hold = true;
+        const auto back = Action::fromJson(a.toJson());
+        QVERIFY(back);
+        QVERIFY(*back == a);
+        QCOMPARE(a.toJson().value(QStringLiteral("keys")).toArray(), (QJsonArray{QStringLiteral("ctrl"), QStringLiteral("z")}));
+        Action c;
+        c.type = Action::Click;
+        c.mouseButton = BTN_RIGHT;
+        QVERIFY(*Action::fromJson(c.toJson()) == c);
+        QCOMPARE(c.toJson().value(QStringLiteral("button")).toString(), QStringLiteral("right"));
+    }
+
+    void aReadableSummary()
+    {
+        Action a;
+        a.type = Action::Keys;
+        a.keys = {KEY_LEFTCTRL, KEY_LEFTSHIFT, KEY_Z};
+        QCOMPARE(a.summary(), QStringLiteral("Ctrl+Shift+Z"));
+        a.hold = true;
+        QCOMPARE(a.summary(), QStringLiteral("Hold Ctrl+Shift+Z"));
+        Action c;
+        c.type = Action::Click;
+        c.mouseButton = BTN_MIDDLE;
+        QCOMPARE(c.summary(), QStringLiteral("Middle click"));
+    }
+
+    // ---- typing a combination as text ("ctrl+shift+z") ----
+    void keyTextParsesToAKeyCombo()
+    {
+        const auto a = Action::fromKeyText(QStringLiteral("ctrl+shift+z"), false);
+        QVERIFY(a);
+        QCOMPARE(a->type, Action::Keys);
+        QCOMPARE(a->keys, (QList<int>{KEY_LEFTCTRL, KEY_LEFTSHIFT, KEY_Z}));
+        QVERIFY(!a->hold);
+        QVERIFY(Action::fromKeyText(QStringLiteral("space"), true)->hold);
+        QCOMPARE(Action::fromKeyText(QStringLiteral("  Ctrl + Z "), false)->keys, (QList<int>{KEY_LEFTCTRL, KEY_Z})); // case and spaces do not matter
+        QCOMPARE(Action::fromKeyText(QStringLiteral("f5"), false)->keys, QList<int>{KEY_F5});
+    }
+
+    void keyTextProblemsAreExplained_data()
+    {
+        QTest::addColumn<QString>("text");
+        QTest::addColumn<QString>("mention");
+        QTest::newRow("empty") << "" << "combination";
+        QTest::newRow("only spaces") << "   " << "combination";
+        QTest::newRow("unknown key") << "ctrl+banana" << "banana";
+        QTest::newRow("empty part") << "ctrl++z" << "joined";
+        QTest::newRow("leading plus") << "+z" << "joined";
+        QTest::newRow("trailing plus") << "ctrl+" << "joined";
+        QTest::newRow("same key twice") << "ctrl+ctrl" << "ctrl";
+        QTest::newRow("too many keys") << "a+b+c+d+e+f+g" << "6";
+        QTest::newRow("just a plus") << "+" << "joined";
+    }
+    void keyTextProblemsAreExplained()
+    {
+        QFETCH(QString, text);
+        QFETCH(QString, mention);
+        QVERIFY(!Action::fromKeyText(text, false));
+        const QString why = Action::keyTextProblem(text);
+        QVERIFY2(!why.isEmpty(), "a bad text must come with a reason");
+        if (!mention.isEmpty()) QVERIFY2(why.contains(mention, Qt::CaseInsensitive), qPrintable(why));
+    }
+
+    void validKeyTextHasNoProblem()
+    {
+        QVERIFY(Action::keyTextProblem(QStringLiteral("ctrl+shift+z")).isEmpty());
+        QVERIFY(Action::keyTextProblem(QStringLiteral("f12")).isEmpty());
+    }
+
+    void aKeyComboCanBeShownAsTextAndReadBack()
+    {
+        const auto a = Action::fromKeyText(QStringLiteral("ctrl+alt+delete"), false);
+        QCOMPARE(a->keyText(), QStringLiteral("ctrl+alt+delete"));
+        QCOMPARE(Action::fromKeyText(a->keyText(), false)->keys, a->keys);
+        Action click;
+        click.type = Action::Click;
+        click.mouseButton = BTN_LEFT;
+        QCOMPARE(click.keyText(), QString()); // only key combos have key text
+    }
+
+    // ---- scrolling ----
+    void aScrollParsesAndRoundTrips()
+    {
+        const auto a = Action::fromJson(QJsonDocument::fromJson("{\"type\":\"scroll\",\"direction\":\"down\",\"notches\":3,\"hold\":true}").object());
+        QVERIFY(a);
+        QCOMPARE(a->type, Action::Scroll);
+        QCOMPARE(a->scrollDirection, int(Action::ScrollDown));
+        QCOMPARE(a->notches, 3);
+        QVERIFY(a->hold);
+        QVERIFY(*Action::fromJson(a->toJson()) == *a);
+        const auto d = Action::fromJson(QJsonDocument::fromJson("{\"type\":\"scroll\",\"direction\":\"left\"}").object());
+        QCOMPARE(d->notches, 1); // one notch unless said otherwise
+        QCOMPARE(d->summary(), QStringLiteral("Scroll left"));
+        QCOMPARE(a->summary(), QStringLiteral("Hold Scroll down x3"));
+    }
+
+    void badScrollsAreRefused_data()
+    {
+        QTest::addColumn<QByteArray>("json");
+        QTest::newRow("no direction") << QByteArray("{\"type\":\"scroll\"}");
+        QTest::newRow("unknown direction") << QByteArray("{\"type\":\"scroll\",\"direction\":\"sideways\"}");
+        QTest::newRow("zero notches") << QByteArray("{\"type\":\"scroll\",\"direction\":\"up\",\"notches\":0}");
+        QTest::newRow("too many notches") << QByteArray("{\"type\":\"scroll\",\"direction\":\"up\",\"notches\":99}");
+        QTest::newRow("notches not a number") << QByteArray("{\"type\":\"scroll\",\"direction\":\"up\",\"notches\":\"3\"}");
+    }
+    void badScrollsAreRefused()
+    {
+        QFETCH(QByteArray, json);
+        QVERIFY(!Action::fromJson(QJsonDocument::fromJson(json).object()));
+    }
+
+    // ---- running a command ----
+    void aCommandParsesFromTextWithQuotesAndRoundTrips()
+    {
+        const auto a = Action::fromCommandText(QStringLiteral("/usr/bin/notify-send \"Hello there\" body"));
+        QVERIFY(a);
+        QCOMPARE(a->type, Action::Run);
+        QCOMPARE(a->program, QStringLiteral("/usr/bin/notify-send"));
+        QCOMPARE(a->args, (QStringList{QStringLiteral("Hello there"), QStringLiteral("body")}));
+        QCOMPARE(a->commandText(), QStringLiteral("/usr/bin/notify-send \"Hello there\" body"));
+        QVERIFY(*Action::fromJson(a->toJson()) == *a);
+        QCOMPARE(a->summary(), QStringLiteral("Run /usr/bin/notify-send"));
+        // a command is never run through a shell, so shell syntax is just text for the program
+        const auto b = Action::fromCommandText(QStringLiteral("echo a | b; rm -rf x"));
+        QCOMPARE(b->program, QStringLiteral("echo"));
+        QCOMPARE(b->args.size(), 6);
+    }
+
+    void badCommandsAreRefusedWithAReason_data()
+    {
+        QTest::addColumn<QString>("text");
+        QTest::newRow("empty") << "";
+        QTest::newRow("spaces") << "   ";
+        QTest::newRow("unterminated quote") << "foo \"bar";
+        QTest::newRow("too long") << QString(2000, QLatin1Char('x'));
+        QTest::newRow("too many arguments") << QString(QStringLiteral("a ")).repeated(40);
+    }
+    void badCommandsAreRefusedWithAReason()
+    {
+        QFETCH(QString, text);
+        QVERIFY(!Action::fromCommandText(text));
+        QVERIFY(!Action::commandTextProblem(text).isEmpty());
+    }
+
+    void validCommandsHaveNoProblem()
+    {
+        QVERIFY(Action::commandTextProblem(QStringLiteral("firefox --new-window")).isEmpty());
+    }
+
+    void commandJsonIsValidated()
+    {
+        QVERIFY(!Action::fromJson(QJsonDocument::fromJson("{\"type\":\"run\"}").object()));
+        QVERIFY(!Action::fromJson(QJsonDocument::fromJson("{\"type\":\"run\",\"program\":\"\"}").object()));
+        QVERIFY(!Action::fromJson(QJsonDocument::fromJson("{\"type\":\"run\",\"program\":\"x\",\"args\":\"y\"}").object()));
+        QVERIFY(!Action::fromJson(QJsonDocument::fromJson("{\"type\":\"run\",\"program\":\"x\",\"args\":[1]}").object()));
+        QJsonArray many;
+        for (int i = 0; i < 40; ++i) many.append(QStringLiteral("a"));
+        QVERIFY(!Action::fromJson(QJsonObject{{QStringLiteral("type"), QStringLiteral("run")}, {QStringLiteral("program"), QStringLiteral("x")}, {QStringLiteral("args"), many}}));
+        QVERIFY(Action::fromJson(QJsonDocument::fromJson("{\"type\":\"run\",\"program\":\"x\"}").object())); // no args is fine
+        QVERIFY(!Action::fromJson(QJsonObject{{QStringLiteral("type"), QStringLiteral("run")}, {QStringLiteral("program"), QStringLiteral("x")},
+                                              {QStringLiteral("args"), QJsonArray{QString(1001, QLatin1Char('z'))}}})); // an absurdly long argument
+        QVERIFY(!Action::fromJson(QJsonObject{{QStringLiteral("type"), QStringLiteral("run")}, {QStringLiteral("program"), QString(501, QLatin1Char('p'))}}));
+    }
+
+    // ---- macros: a short sequence ----
+    void aMacroParsesFromText()
+    {
+        const auto a = Action::fromMacroText(QStringLiteral("ctrl+a; wait 100; click left; scroll down 2; f5"));
+        QVERIFY(a);
+        QCOMPARE(a->type, Action::Macro);
+        QCOMPARE(a->steps.size(), 5);
+        QCOMPARE(a->steps.at(0).kind, MacroStep::KeyCombo);
+        QCOMPARE(a->steps.at(0).keys, (QList<int>{KEY_LEFTCTRL, KEY_A}));
+        QCOMPARE(a->steps.at(1).kind, MacroStep::Wait);
+        QCOMPARE(a->steps.at(1).ms, 100);
+        QCOMPARE(a->steps.at(2).kind, MacroStep::ClickStep);
+        QCOMPARE(a->steps.at(2).mouseButton, int(BTN_LEFT));
+        QCOMPARE(a->steps.at(3).kind, MacroStep::ScrollStep);
+        QCOMPARE(a->steps.at(3).scrollDirection, int(Action::ScrollDown));
+        QCOMPARE(a->steps.at(3).notches, 2);
+        QCOMPARE(a->steps.at(4).keys, QList<int>{KEY_F5});
+        QCOMPARE(a->macroText(), QStringLiteral("ctrl+a; wait 100; click left; scroll down 2; f5"));
+        QVERIFY(*Action::fromJson(a->toJson()) == *a);
+        QCOMPARE(a->summary(), QStringLiteral("Macro: ctrl+a; wait 100; click left; scroll down 2; f5"));
+    }
+
+    void macroTextToleratesSpacingAndCase()
+    {
+        const auto a = Action::fromMacroText(QStringLiteral("  CTRL+A ;WAIT   50;  Click   Right  "));
+        QVERIFY(a);
+        QCOMPARE(a->steps.size(), 3);
+        QCOMPARE(a->steps.at(1).ms, 50);
+        QCOMPARE(a->steps.at(2).mouseButton, int(BTN_RIGHT));
+    }
+
+    void badMacroTextComesWithAReason_data()
+    {
+        QTest::addColumn<QString>("text");
+        QTest::addColumn<QString>("mention");
+        QTest::newRow("empty") << "" << "macro";
+        QTest::newRow("empty step") << "ctrl+a;;f5" << "empty";
+        QTest::newRow("unknown key") << "ctrl+a; ctrl+banana" << "banana";
+        QTest::newRow("wait without a number") << "wait" << "wait";
+        QTest::newRow("wait not a number") << "wait soon" << "wait";
+        QTest::newRow("wait zero") << "wait 0" << "wait";
+        QTest::newRow("wait too long") << "wait 99999" << "wait";
+        QTest::newRow("unknown mouse button") << "click side" << "side";
+        QTest::newRow("unknown scroll direction") << "scroll sideways" << "sideways";
+        QTest::newRow("scroll without a direction") << "scroll" << "direction";
+        QTest::newRow("scroll with too many words") << "scroll up 2 3" << "direction";
+        QTest::newRow("too many notches") << "scroll up 99" << "99";
+        QTest::newRow("too many steps") << QString(QStringLiteral("a; ")).repeated(40) << "32";
+        QTest::newRow("too much waiting") << "wait 5000; wait 5000; wait 5000; wait 5000" << "long";
+    }
+    void badMacroTextComesWithAReason()
+    {
+        QFETCH(QString, text);
+        QFETCH(QString, mention);
+        QVERIFY(!Action::fromMacroText(text));
+        const QString why = Action::macroTextProblem(text);
+        QVERIFY2(!why.isEmpty(), "a bad macro must come with a reason");
+        QVERIFY2(why.contains(mention, Qt::CaseInsensitive), qPrintable(why));
+    }
+
+    void aMacroCannotBeHeld()
+    {
+        QVERIFY(!Action::fromJson(QJsonDocument::fromJson("{\"type\":\"macro\",\"hold\":true,\"steps\":[{\"keys\":[\"a\"]}]}").object()));
+        QVERIFY(Action::fromJson(QJsonDocument::fromJson("{\"type\":\"macro\",\"steps\":[{\"keys\":[\"a\"]}]}").object()));
+    }
+
+    void macroJsonIsValidated()
+    {
+        QVERIFY(!Action::fromJson(QJsonDocument::fromJson("{\"type\":\"macro\"}").object()));
+        QVERIFY(!Action::fromJson(QJsonDocument::fromJson("{\"type\":\"macro\",\"steps\":[]}").object()));
+        QVERIFY(!Action::fromJson(QJsonDocument::fromJson("{\"type\":\"macro\",\"steps\":[5]}").object()));
+        QVERIFY(!Action::fromJson(QJsonDocument::fromJson("{\"type\":\"macro\",\"steps\":[{\"nope\":1}]}").object()));
+        QVERIFY(!Action::fromJson(QJsonDocument::fromJson("{\"type\":\"macro\",\"steps\":[{\"wait\":0}]}").object()));
+        QVERIFY(!Action::fromJson(QJsonDocument::fromJson("{\"type\":\"macro\",\"steps\":[{\"keys\":[\"banana\"]}]}").object()));
+        // the same limits as the typed form, for macros that come from a file
+        QVERIFY(!Action::fromJson(QJsonDocument::fromJson("{\"type\":\"macro\",\"steps\":[{\"scroll\":\"up\",\"notches\":99}]}").object()));
+        QVERIFY(!Action::fromJson(QJsonDocument::fromJson("{\"type\":\"macro\",\"steps\":[{\"scroll\":\"up\",\"notches\":0}]}").object()));
+        QVERIFY(!Action::fromJson(QJsonDocument::fromJson("{\"type\":\"macro\",\"steps\":[{\"wait\":99999}]}").object()));
+        QVERIFY(!Action::fromJson(QJsonDocument::fromJson("{\"type\":\"macro\",\"steps\":[{\"wait\":5001}]}").object())); // one wait over its own limit, though the total is fine
+        QVERIFY(!Action::fromJson(QJsonDocument::fromJson("{\"type\":\"macro\",\"steps\":[{\"wait\":5000},{\"wait\":5000},{\"wait\":5000},{\"wait\":5000}]}").object()));
+        QVERIFY(Action::fromJson(QJsonDocument::fromJson("{\"type\":\"macro\",\"steps\":[{\"wait\":5000},{\"wait\":5000},{\"wait\":5000}]}").object())); // 15 s is the most
+        QJsonArray many;
+        for (int i = 0; i < 40; ++i) many.append(QJsonObject{{QStringLiteral("keys"), QJsonArray{QStringLiteral("a")}}});
+        QVERIFY(!Action::fromJson(QJsonObject{{QStringLiteral("type"), QStringLiteral("macro")}, {QStringLiteral("steps"), many}}));
+    }
+
+    // ---- which action each key runs ----
+    void actionsAreKeptPerButtonAndValidated()
+    {
+        ActionBindings b;
+        QVERIFY(b.isEmpty());
+        Action undo;
+        undo.type = Action::Keys;
+        undo.keys = {KEY_LEFTCTRL, KEY_Z};
+        QVERIFY(b.set(1, undo));
+        QVERIFY(!b.set(1, undo));                    // same again: no change
+        QVERIFY(b.get(1) && *b.get(1) == undo);
+        QVERIFY(!b.get(0));
+        QVERIFY(!b.set(-1, undo));
+        QVERIFY(!b.set(ActionBindings::maxButtons(), undo));
+        Action empty; // a key action without keys is not an action
+        empty.type = Action::Keys;
+        QVERIFY(!b.set(2, empty));
+        QVERIFY(b.clear(1));
+        QVERIFY(!b.clear(1));
+        QVERIFY(b.isEmpty());
+    }
+
+    void bindingsRoundTripAndTolerateJunk()
+    {
+        ActionBindings b;
+        Action a;
+        a.type = Action::Keys;
+        a.keys = {KEY_F5};
+        b.set(0, a);
+        Action c;
+        c.type = Action::Click;
+        c.mouseButton = BTN_LEFT;
+        c.hold = true;
+        b.set(3, c);
+        QVERIFY(ActionBindings::fromJson(b.toJson()) == b);
+        const auto messy = QJsonDocument::fromJson("{\"0\":{\"type\":\"keys\",\"keys\":[\"f5\"]},\"x\":{\"type\":\"keys\",\"keys\":[\"a\"]},"
+                                                   "\"1\":5,\"2\":{\"type\":\"nope\"},\"-1\":{\"type\":\"keys\",\"keys\":[\"a\"]},\"99999\":{\"type\":\"keys\",\"keys\":[\"a\"]}}").object();
+        const ActionBindings got = ActionBindings::fromJson(messy);
+        QVERIFY(got.get(0));
+        QVERIFY(!got.get(1) && !got.get(2));
+        QCOMPARE(got.toJson().keys(), QStringList{QStringLiteral("0")});
+    }
+
+};
+
+QTEST_GUILESS_MAIN(TstAction)
+#include "tst_action.moc"

@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Kulanzi contributors
 # SPDX-License-Identifier: BSD-3-Clause
 
-add_library(kulanzi_daemoncore STATIC deckstore.h deckstore.cpp deckmanager.h deckmanager.cpp deckservice.h deckservice.cpp deckdbus.h deckdbus.cpp)
+add_library(kulanzi_daemoncore STATIC deckstore.h deckstore.cpp deckmanager.h deckmanager.cpp deckservice.h deckservice.cpp deckdbus.h deckdbus.cpp deckactions.h deckactions.cpp)
 target_include_directories(kulanzi_daemoncore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(kulanzi_daemoncore PUBLIC kulanzi_core Qt6::DBus)
+target_link_libraries(kulanzi_daemoncore PUBLIC kulanzi_core kulanzi_actions Qt6::DBus)
 set_target_properties(kulanzi_daemoncore PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Widgets)
@@ -25,3 +25,5 @@ install(FILES ${CMAKE_SOURCE_DIR}/data/icons/kulanzi-symbolic.svg DESTINATION ${
 # The control channel is a hidraw node; this lets the person at the machine open it.
 set(KULANZI_UDEV_RULES_DIR "${CMAKE_INSTALL_PREFIX}/lib/udev/rules.d" CACHE PATH "Where the udev rule for the D200 is installed")
 install(FILES ${CMAKE_SOURCE_DIR}/data/70-ulanzi-d200.rules DESTINATION ${KULANZI_UDEV_RULES_DIR})
+# Key actions send input through /dev/uinput.
+install(FILES ${CMAKE_SOURCE_DIR}/data/70-kulanzi-uinput.rules DESTINATION ${KULANZI_UDEV_RULES_DIR})

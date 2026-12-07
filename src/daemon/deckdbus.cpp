@@ -3,6 +3,8 @@
 
 #include "deckdbus.h"
 
+#include "deckactions.h"
+
 #include <QDBusError>
 #include <QDBusMessage>
 
@@ -49,6 +51,20 @@ bool DeckDBus::registerOn(const QDBusConnection &bus, const QString &service)
 QString DeckDBus::settingsJson() const
 {
     return QString::fromUtf8(DeckStore::serialize(m_service->settings()));
+}
+
+QString DeckDBus::actionsError() const
+{
+    return m_actions ? m_actions->error() : QString();
+}
+
+void DeckDBus::setActions(DeckActions *actions)
+{
+    if (m_actions)
+        disconnect(m_actions, nullptr, this, nullptr);
+    m_actions = actions;
+    if (m_actions)
+        connect(m_actions, &DeckActions::errorChanged, this, [this] { notify({{QStringLiteral("ActionsError"), actionsError()}}); });
 }
 
 bool DeckDBus::SetBrightness(int percent)

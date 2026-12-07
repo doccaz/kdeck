@@ -1,0 +1,28 @@
+// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
+
+#pragma once
+
+#include "actionengine.h"
+#include "deckservice.h"
+
+// Makes the keys of the deck do things: key events from the service go to the ActionEngine, the engine's
+// bindings follow the settings, and whatever is held is let go when the device goes away or the daemon stops.
+class DeckActions : public QObject
+{
+    Q_OBJECT
+public:
+    DeckActions(DeckService *service, InputSender *sender, QObject *parent = nullptr);
+
+    ActionEngine *engine() { return &m_engine; }
+    QString error() const { return m_engine.error(); }
+
+Q_SIGNALS:
+    void errorChanged();
+
+private:
+    void refreshBindings();
+
+    DeckService *m_service;
+    ActionEngine m_engine;
+};

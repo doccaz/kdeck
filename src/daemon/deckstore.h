@@ -3,19 +3,25 @@
 
 #pragma once
 
+#include "action.h"
 #include "d200client.h"
 
 #include <QList>
 #include <QString>
+#include <optional>
 
 // What the daemon puts on the device: brightness, label style and the current page.
 // Stored as JSON v1 (default ~/.config/kulanzi/deck.json). Icons are referenced by
 // file path and read when the page is uploaded.
 struct DeckKeySpec {
-    int index = 0;      // 0..12
+    int index = 0;      // 0..12 = the keys, 13 = the large cell (an action only: it cannot be drawn on yet)
     QString text;
     QString iconPath;   // PNG file, empty = no icon
-    bool operator==(const DeckKeySpec &o) const { return index == o.index && text == o.text && iconPath == o.iconPath; }
+    std::optional<Action> action; // what pressing the key does on the desktop
+    bool operator==(const DeckKeySpec &o) const
+    {
+        return index == o.index && text == o.text && iconPath == o.iconPath && action == o.action;
+    }
 };
 
 struct DeckSettings {
@@ -30,6 +36,8 @@ struct DeckSettings {
 };
 
 namespace DeckStore {
+
+constexpr int MaxKeyIndex = 13; // the large cell
 
 struct LoadResult {
     DeckSettings settings;
@@ -51,8 +59,15 @@ struct PageResult {
     bool ok() const { return error.isEmpty(); }
 };
 
+// The action of every key that has one.
+ActionBindings bindingsFrom(const DeckSettings &settings);
+// Do the two settings put the same thing on the keys' displays? Actions do not count, and neither do keys that
+// show nothing. A page upload is only needed when this is false.
+bool samePageContent(const DeckSettings &a, const DeckSettings &b);
+
 // Reads the icon files. Icons must be PNG; each is stored in the zip under a name made from
 // its content hash, so identical files share one entry and different files never collide.
+// Keys with no text and no icon, and the large cell, are left out: there is nothing to draw on them.
 PageResult toPageKeys(const DeckSettings &settings);
 
 } // namespace DeckStore

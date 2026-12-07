@@ -1,0 +1,95 @@
+// SPDX-FileCopyrightText: 2026 Kulanzi contributors
+// SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
+#pragma once
+#include <QJsonObject>
+#include <QList>
+#include <QString>
+#include <QStringList>
+#include <map>
+#include <optional>
+
+/// Keys are stored as physical keys (Linux evdev codes) with short names, not as the characters they produce: what a
+/// layout does with them is the compositor's business. The names are the ones in the table, lower case.
+namespace KeyNames {
+int codeFor(const QString &name);   ///< 0 if unknown; case and surrounding spaces do not matter
+QString nameFor(int code);          ///< empty if the code is not in the table
+QString displayFor(int code);       ///< "Ctrl", "Z", "Page Up"...
+QStringList allNames();
+} // namespace KeyNames
+
+/// One step of a macro.
+struct MacroStep {
+    enum Kind { KeyCombo, ClickStep, ScrollStep, Wait };
+    Kind kind = KeyCombo;
+    QList<int> keys;           ///< KeyCombo: pressed in order, released in reverse
+    int mouseButton = 0;       ///< ClickStep
+    int scrollDirection = 0;   ///< ScrollStep (an Action::ScrollDirection)
+    int notches = 1;           ///< ScrollStep
+    int ms = 0;                ///< Wait
+    bool operator==(const MacroStep &o) const
+    {
+        return kind == o.kind && keys == o.keys && mouseButton == o.mouseButton && scrollDirection == o.scrollDirection && notches == o.notches && ms == o.ms;
+    }
+};
+
+/// One thing a device button can do on the desktop: press a key combination, click or scroll, run a program, or play a
+/// short macro. For keys, clicks and scrolls a "tap" happens when the button goes down, and a "hold" keeps the keys or
+/// the mouse button down (or keeps scrolling) until the button comes up.
+struct Action {
+    enum Type { Keys, Click, Scroll, Run, Macro };
+    enum ScrollDirection { ScrollUp, ScrollDown, ScrollLeft, ScrollRight };
+    static int maxKeys() { return 6; }
+    static int maxNotches() { return 20; }
+    static int maxSteps() { return 32; }
+    static int maxWaitMs() { return 5000; }
+    static int maxTotalWaitMs() { return 15000; }
+
+    Type type = Keys;
+    QList<int> keys;       ///< Keys: evdev key codes, pressed in this order and released in reverse
+    int mouseButton = 0;   ///< Click: BTN_LEFT / BTN_RIGHT / BTN_MIDDLE
+    bool hold = false;
+    int scrollDirection = ScrollUp; ///< Scroll
+    int notches = 1;                ///< Scroll: wheel notches per step (a hold repeats the step)
+    QString program;       ///< Run: never passed through a shell
+    QStringList args;
+    QList<MacroStep> steps; ///< Macro
+
+    bool isValid() const;
+    QJsonObject toJson() const;
+    /// nullopt for anything that is not a valid action.
+    static std::optional<Action> fromJson(const QJsonObject &json);
+    /// A combination typed as text: "ctrl+shift+z". nullopt for anything that is not valid; keyTextProblem says why.
+    static std::optional<Action> fromKeyText(const QString &text, bool hold);
+    static QString keyTextProblem(const QString &text); ///< empty when the text is a valid combination
+    QString keyText() const;                            ///< "ctrl+shift+z"; empty unless this is a key action
+    /// A command typed as text: firefox --new-window "a b". Words are split on spaces, double quotes group, a backslash
+    /// escapes the next character. It is run directly, with no shell.
+    static std::optional<Action> fromCommandText(const QString &text);
+    static QString commandTextProblem(const QString &text);
+    QString commandText() const; ///< empty unless this is a Run action
+    /// A macro typed as steps separated by ";": ctrl+a; wait 100; click left; scroll down 2.
+    static std::optional<Action> fromMacroText(const QString &text);
+    static QString macroTextProblem(const QString &text);
+    QString macroText() const; ///< empty unless this is a Macro
+    /// "Ctrl+Shift+Z", "Hold Space", "Middle click", "Scroll down x3", "Run firefox", "Macro: ctrl+a; wait 100"
+    QString summary() const;
+    bool operator==(const Action &o) const;
+};
+
+/// The action of each device button (a global default; profiles may override later).
+class ActionBindings
+{
+public:
+    static int maxButtons() { return 14; } ///< the D200: keys 0..12 and the large cell (13)
+
+    bool set(int button, const Action &action); ///< false if invalid or unchanged
+    bool clear(int button);
+    std::optional<Action> get(int button) const;
+    bool isEmpty() const { return m_map.empty(); }
+    bool operator==(const ActionBindings &o) const { return m_map == o.m_map; }
+    QJsonObject toJson() const;
+    static ActionBindings fromJson(const QJsonObject &json); ///< keeps what is valid
+
+private:
+    std::map<int, Action> m_map;
+};
