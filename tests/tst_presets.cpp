@@ -3,7 +3,11 @@
 
 // The profiles that ship with the system (data/presets), checked as data: they must load, make sense and fit the deck.
 #include "presetstore.h"
+#include "themeicon.h"
 
+#include <QDir>
+#include <QDirIterator>
+#include <QRegularExpression>
 #include <QSet>
 #include <QtTest>
 
@@ -72,6 +76,73 @@ private Q_SLOTS:
             for (const DeckPage &page : prof.pages)
                 for (const DeckKeySpec &k : page.keys)
                     QVERIFY2(k.action.has_value() != k.nav.has_value(), qPrintable(QString("%1/%2 key %3").arg(i.id, page.id).arg(k.index)));
+        }
+    }
+
+    // --- icons ------------------------------------------------------------------------------------
+    void everyKeyButTheLargeCellHasAThemeIconAndTheLargeCellHasNone()
+    {
+        for (const PresetInfo &i : store.list()) {
+            const DeckProfile prof = load(i.id);
+            for (const DeckPage &page : prof.pages)
+                for (const DeckKeySpec &k : page.keys) {
+                    const QString where = QString("%1/%2 key %3").arg(i.id, page.id).arg(k.index);
+                    if (k.index == 13) {
+                        QVERIFY2(k.iconPath.isEmpty(), qPrintable(where + ": the large cell shows no key icon"));
+                        continue;
+                    }
+                    QVERIFY2(isThemeIcon(k.iconPath), qPrintable(where + ": " + k.iconPath));
+                    const QStringList names = themeIconNames(k.iconPath);
+                    QVERIFY2(!names.isEmpty(), qPrintable(where));
+                    for (const QString &n : names)
+                        QVERIFY2(QRegularExpression("^[a-z0-9][a-z0-9._-]*$").match(n).hasMatch(), qPrintable(where + ": bad icon name \"" + n + "\""));
+                }
+        }
+    }
+    void noTwoKeysOnAPageShareAnIcon()
+    {
+        for (const PresetInfo &i : store.list()) {
+            const DeckProfile prof = load(i.id);
+            for (const DeckPage &page : prof.pages) {
+                QSet<QString> seen;
+                for (const DeckKeySpec &k : page.keys) {
+                    if (k.iconPath.isEmpty())
+                        continue;
+                    QVERIFY2(!seen.contains(k.iconPath), qPrintable(i.id + "/" + page.id + ": " + k.iconPath));
+                    seen.insert(k.iconPath);
+                }
+            }
+        }
+    }
+    // Every key needs at least one name of its chain in the standard theme: a typo would otherwise leave a bare label.
+    // The other names are application icons that exist only when the application is installed. Skipped without Breeze.
+    void everyIconChainHasANameThatTheBreezeThemeShips()
+    {
+        QStringList roots;
+        for (const char *r : {"/usr/share/icons/breeze", "/usr/share/icons/hicolor"})
+            if (QDir(QString::fromLatin1(r)).exists())
+                roots << QString::fromLatin1(r);
+        if (!QDir("/usr/share/icons/breeze").exists())
+            QSKIP("the Breeze icon theme is not installed here");
+        QSet<QString> available;
+        for (const QString &root : roots) {
+            QDirIterator it(root, {"*.svg", "*.png"}, QDir::Files, QDirIterator::Subdirectories);
+            while (it.hasNext()) {
+                it.next();
+                available.insert(it.fileInfo().completeBaseName());
+            }
+        }
+        for (const PresetInfo &i : store.list()) {
+            const DeckProfile prof = load(i.id);
+            for (const DeckPage &page : prof.pages)
+                for (const DeckKeySpec &k : page.keys) {
+                    if (k.iconPath.isEmpty())
+                        continue;
+                    bool any = false;
+                    for (const QString &n : themeIconNames(k.iconPath))
+                        any |= available.contains(n);
+                    QVERIFY2(any, qPrintable(QString("%1/%2 key %3 (%4): no such icon in Breeze").arg(i.id, page.id).arg(k.index).arg(k.iconPath)));
+                }
         }
     }
 

@@ -918,6 +918,109 @@ private Q_SLOTS:
         QTRY_COMPARE(field->property("text").toString(), QString("Other")); // follows changes made elsewhere
         shot("settings");
     }
+    // --- icons --------------------------------------------------------------------------------------
+    void aThemeIconIsDrawnByNameAndAFileIconFromItsFile()
+    {
+        QTemporaryDir d;
+        QImage img(20, 20, QImage::Format_RGB32);
+        img.fill(Qt::red);
+        QVERIFY(img.save(d.filePath("pic.png")));
+        QVERIFY(m_editor->setKeyThemeIcon(5, "edit-copy").isEmpty());
+        QVERIFY(m_editor->setKeyThemeIcon(6, "chromium|internet-web-browser").isEmpty());
+        QVERIFY(m_editor->setKeyIcon(7, d.filePath("pic.png")).isEmpty());
+        m_view = makeView();
+        QVERIFY(m_view);
+        auto c = cells();
+        auto child = [&](int cell, const char *name) {
+            QList<QQuickItem *> found;
+            collect(c[cell], QString::fromLatin1(name), found);
+            return found.isEmpty() ? nullptr : found.first();
+        };
+        QVERIFY(c[5]->property("hasThemeIcon").toBool());
+        QCOMPARE(c[5]->property("themeIconName").toString(), QString("edit-copy"));
+        QCOMPARE(c[5]->property("themeIconFallback").toString(), QString());
+        QVERIFY(child(5, "themeIcon")->isVisible());
+        QCOMPARE(child(5, "themeIcon")->property("source").toString(), QString("edit-copy"));
+        QVERIFY(!child(5, "fileIcon")->isVisible());
+        QCOMPARE(c[6]->property("themeIconName").toString(), QString("chromium"));
+        QCOMPARE(c[6]->property("themeIconFallback").toString(), QString("internet-web-browser"));
+        QCOMPARE(child(6, "themeIcon")->property("fallback").toString(), QString("internet-web-browser"));
+        QVERIFY(!c[7]->property("hasThemeIcon").toBool());
+        QVERIFY(child(7, "fileIcon")->isVisible());
+        QVERIFY(!child(7, "themeIcon")->isVisible());
+        QVERIFY(!c[8]->property("hasThemeIcon").toBool()); // a key with no icon at all
+        QVERIFY(!child(8, "themeIcon")->isVisible() && !child(8, "fileIcon")->isVisible());
+        shot("theme_icons");
+    }
+    void withALabelTheIconSitsHigherAndSmallerThanWithout()
+    {
+        QVERIFY(m_editor->setKeyThemeIcon(5, "edit-copy").isEmpty());   // no label
+        QVERIFY(m_editor->setKeyText(6, "Label").isEmpty());
+        QVERIFY(m_editor->setKeyThemeIcon(6, "edit-copy").isEmpty());   // with a label
+        m_view = makeView();
+        QVERIFY(m_view);
+        auto c = cells();
+        auto icon = [&](int cell) {
+            QList<QQuickItem *> found;
+            collect(c[cell], "themeIcon", found);
+            return found.first();
+        };
+        QVERIFY(icon(6)->height() < icon(5)->height());   // the label needs room, like on the deck
+        QVERIFY(icon(6)->y() < icon(5)->y());
+        QVERIFY(icon(5)->y() + icon(5)->height() <= c[5]->height()); // inside the cell
+        QVERIFY(icon(6)->y() + icon(6)->height() < c[6]->height() * 0.75);
+    }
+    void anIconIsChosenByNameForTheSelectedKey()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        QVERIFY(item("themeIconButton")->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(item("keyEditor"), "useThemeIcon", Q_ARG(QVariant, QString("edit-copy"))));
+        QCOMPARE(keyOn("a", 3)->iconPath, QString("theme:edit-copy"));
+        QVERIFY(item("iconError")->property("text").toString().isEmpty());
+        QTRY_VERIFY(cells()[3]->property("hasThemeIcon").toBool());
+        QVERIFY(item("removeIconButton")->isEnabled()); // a theme icon can be removed like a picture
+        click(item("removeIconButton"));
+        QVERIFY(!keyOn("a", 3));
+        QVERIFY(QMetaObject::invokeMethod(item("keyEditor"), "useThemeIcon", Q_ARG(QVariant, QString("Not An Icon"))));
+        QVERIFY(!item("iconError")->property("text").toString().isEmpty());
+        QVERIFY(!keyOn("a", 3));
+    }
+    // KDE's icon dialog only sets its (read-only) iconName itself, so a test cannot make it choose; the one line that passes
+    // its choice to useThemeIcon is checked by hand on a real screen. This guards that the dialog is there at all.
+    void theKeyEditorHasKDEsIconDialog()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        auto *dialog = m_view->rootObject()->findChild<QObject *>(QStringLiteral("iconDialog"));
+        QVERIFY(dialog);
+        QVERIFY(dialog->metaObject()->indexOfProperty("iconName") >= 0);
+        QVERIFY(dialog->metaObject()->indexOfMethod("open()") >= 0);
+    }
+    void aFilePathThatMerelyContainsThemeIsStillAFile()
+    {
+        QTemporaryDir d;
+        QVERIFY(QDir().mkpath(d.filePath("theme:dir")));
+        QImage img(10, 10, QImage::Format_RGB32);
+        img.fill(Qt::blue);
+        QVERIFY(img.save(d.filePath("theme:dir/pic.png")));
+        QVERIFY(m_editor->setKeyIcon(9, d.filePath("theme:dir/pic.png")).isEmpty());
+        m_view = makeView();
+        QVERIFY(m_view);
+        QVERIFY(!cells()[9]->property("hasThemeIcon").toBool());
+        QCOMPARE(cells()[9]->property("themeIconName").toString(), QString());
+    }
+    void theLargeCellHasNoIconChooserEither()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(13);
+        QVERIFY(!item("themeIconButton")->isEnabled());
+        selectKey(3);
+        QVERIFY(item("themeIconButton")->isEnabled());
+    }
+
     // --- presets ----------------------------------------------------------------------------------
     void writePreset(const QString &dir, const QString &id, const QByteArray &json)
     {
@@ -925,6 +1028,24 @@ private Q_SLOTS:
         QFile f(dir + "/" + id + ".json");
         QVERIFY(f.open(QIODevice::WriteOnly));
         f.write(json);
+    }
+    void presetsAreOnTheFirstTabNotInTheSettings()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "alpha", R"({"version":2,"name":"Alpha","pages":[{"id":"x"}]})");
+        m_editor->setPresetStore(PresetStore({d.path()}));
+        m_view = makeView();
+        QVERIFY(m_view);
+        QVERIFY(item("deckPage")->isVisible()); // the Deck tab is the first one and the one shown
+        QVERIFY(item("presetPicker")->isVisible());
+        QVERIFY(item("presetBox")->isVisible());
+        QList<QQuickItem *> inSettings;
+        collect(item("settingsPage"), "presetBox", inSettings);
+        QVERIFY(inSettings.isEmpty()); // and no longer in the settings
+        collect(item("settingsPage"), "loadPresetButton", inSettings);
+        QVERIFY(inSettings.isEmpty());
+        QVERIFY(item("presetPicker")->y() < item("deckGrid")->y()); // above the deck, where it is seen first
+        shot("presets_first_tab");
     }
     void presetsAreOfferedAndShowTheirDescription()
     {
@@ -934,7 +1055,6 @@ private Q_SLOTS:
         m_editor->setPresetStore(PresetStore({d.path()}));
         m_view = makeView();
         QVERIFY(m_view);
-        click(item("settingsTab"));
         auto *box = item("presetBox");
         QVERIFY(box);
         QCOMPARE(box->property("count").toInt(), 2);
@@ -942,9 +1062,7 @@ private Q_SLOTS:
         QCOMPARE(item("presetDescription")->property("text").toString(), QString("The first preset"));
         pick(box, "beta");
         QCOMPARE(item("presetDescription")->property("text").toString(), QString("The second preset"));
-        QVERIFY(!item("noPresets")->isVisible());
         QVERIFY(item("loadPresetButton")->isEnabled());
-        shot("settings_presets");
     }
     void loadingAPresetReplacesThePagesAsAnUnsavedEdit()
     {
@@ -954,12 +1072,12 @@ private Q_SLOTS:
         m_view = makeView();
         QVERIFY(m_view);
         QVERIFY(!m_editor->dirty());
-        click(item("settingsTab"));
         click(item("loadPresetButton"));
         QCOMPARE(m_editor->profile().pages.size(), 1);
         QCOMPARE(m_editor->profile().pages[0].id, QString("x"));
         QVERIFY(m_editor->dirty()); // nothing is sent until Apply
         QVERIFY(item("presetError")->property("text").toString().isEmpty());
+        QTRY_COMPARE(all("pageChip").size(), 1); // the page buttons show it at once
         m_editor->revert();
         QCOMPARE(m_editor->profile().pages.size(), 3);
     }
@@ -970,7 +1088,6 @@ private Q_SLOTS:
         m_editor->setPresetStore(PresetStore({d.path()}));
         m_view = makeView();
         QVERIFY(m_view);
-        click(item("settingsTab"));
         QVERIFY(QFile::remove(d.filePath("alpha.json"))); // gone after the list was made
         click(item("loadPresetButton"));
         QVERIFY(!item("presetError")->property("text").toString().isEmpty());
@@ -978,16 +1095,15 @@ private Q_SLOTS:
         QCOMPARE(m_editor->profile().pages.size(), 3); // nothing changed
         QVERIFY(!m_editor->dirty());
     }
-    void withoutPresetsTheSectionSaysSoAndTheButtonIsOff()
+    void withoutPresetsTheChooserIsNotShownAtAll()
     {
         QTemporaryDir empty;
         m_editor->setPresetStore(PresetStore({empty.path()}));
         m_view = makeView();
         QVERIFY(m_view);
-        click(item("settingsTab"));
-        QVERIFY(item("noPresets")->isVisible());
+        QVERIFY(!item("presetPicker")->isVisible()); // nothing to offer: no clutter on the main tab
         QVERIFY(!item("presetBox")->isVisible());
-        QVERIFY(!item("loadPresetButton")->isEnabled());
+        QVERIFY(!item("loadPresetButton")->isVisible());
     }
     void aChosenColourBecomesTheLabelColour()
     {

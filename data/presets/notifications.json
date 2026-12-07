@@ -14,7 +14,8 @@
           "action": {
             "type": "notify",
             "title": "Hello from the deck"
-          }
+          },
+          "icon": "theme:preferences-desktop-notification"
         },
         {
           "index": 1,
@@ -23,7 +24,8 @@
             "type": "notify",
             "title": "Deck",
             "text": "This notification has a title and a body."
-          }
+          },
+          "icon": "theme:dialog-information"
         },
         {
           "index": 2,
@@ -32,7 +34,8 @@
             "type": "notify",
             "title": "A longer one",
             "text": "This is a much longer notification body, to see how the desktop wraps and truncates text: the quick brown fox jumps over the lazy dog, again and again, until the line is long enough to wrap onto a few lines."
-          }
+          },
+          "icon": "theme:format-justify-fill|view-list-text"
         },
         {
           "index": 3,
@@ -41,7 +44,8 @@
             "type": "notify",
             "title": "Ünïcödé ✓",
             "text": "Olá, mundo! こんにちは 🎛"
-          }
+          },
+          "icon": "theme:preferences-desktop-locale|accessories-character-map"
         },
         {
           "index": 4,
@@ -50,7 +54,8 @@
             "type": "notify",
             "title": "🎉 Party time",
             "text": "Everything works."
-          }
+          },
+          "icon": "theme:emblem-favorite|face-smile"
         },
         {
           "index": 5,
@@ -59,7 +64,8 @@
             "type": "notify",
             "title": "Build finished",
             "text": "All 21 test targets passed."
-          }
+          },
+          "icon": "theme:run-build|applications-development"
         },
         {
           "index": 6,
@@ -68,7 +74,8 @@
             "type": "notify",
             "title": "Stand up",
             "text": "Time to stretch your legs."
-          }
+          },
+          "icon": "theme:appointment-soon|chronometer"
         },
         {
           "index": 7,
@@ -77,7 +84,8 @@
             "type": "notify",
             "title": "Battery low",
             "text": "Plug in the charger soon."
-          }
+          },
+          "icon": "theme:dialog-warning"
         },
         {
           "index": 8,
@@ -86,7 +94,8 @@
             "type": "notify",
             "title": "New message",
             "text": "Anna: are we still on for lunch?"
-          }
+          },
+          "icon": "theme:mail-unread|mail-message-new"
         },
         {
           "index": 9,
@@ -95,7 +104,8 @@
             "type": "notify",
             "title": "Download complete",
             "text": "archive.tar.zst (1.2 GB)"
-          }
+          },
+          "icon": "theme:download|folder-download"
         },
         {
           "index": 10,
@@ -104,7 +114,8 @@
             "type": "notify",
             "title": "Symbols & <b>markup</b>",
             "text": "Ampersand & less-than < greater-than >"
-          }
+          },
+          "icon": "theme:format-text-code|tools-wizard"
         },
         {
           "index": 11,
@@ -113,7 +124,8 @@
             "type": "notify",
             "title": "\"Quoted\" title",
             "text": "It's a 'quoted' body."
-          }
+          },
+          "icon": "theme:format-text-blockquote|dialog-question"
         },
         {
           "index": 12,
@@ -122,7 +134,8 @@
             "type": "notify",
             "title": "Counter: 1 2 3",
             "text": "0123456789"
-          }
+          },
+          "icon": "theme:format-list-ordered|accessories-calculator"
         },
         {
           "index": 13,

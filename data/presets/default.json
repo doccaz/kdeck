@@ -15,7 +15,8 @@
           "action": {
             "type": "run",
             "program": "firefox"
-          }
+          },
+          "icon": "theme:firefox|internet-web-browser"
         },
         {
           "index": 1,
@@ -23,7 +24,8 @@
           "action": {
             "type": "run",
             "program": "google-chrome-stable"
-          }
+          },
+          "icon": "theme:google-chrome|internet-web-browser"
         },
         {
           "index": 2,
@@ -31,7 +33,8 @@
           "action": {
             "type": "run",
             "program": "chromium"
-          }
+          },
+          "icon": "theme:chromium|internet-web-browser"
         },
         {
           "index": 3,
@@ -39,7 +42,8 @@
           "action": {
             "type": "run",
             "program": "brave"
-          }
+          },
+          "icon": "theme:brave-browser|internet-web-browser"
         },
         {
           "index": 4,
@@ -47,7 +51,8 @@
           "action": {
             "type": "run",
             "program": "dolphin"
-          }
+          },
+          "icon": "theme:system-file-manager"
         },
         {
           "index": 5,
@@ -55,7 +60,8 @@
           "action": {
             "type": "run",
             "program": "konsole"
-          }
+          },
+          "icon": "theme:utilities-terminal"
         },
         {
           "index": 6,
@@ -63,7 +69,8 @@
           "action": {
             "type": "run",
             "program": "kate"
-          }
+          },
+          "icon": "theme:kate|accessories-text-editor"
         },
         {
           "index": 7,
@@ -71,7 +78,8 @@
           "action": {
             "type": "run",
             "program": "systemsettings"
-          }
+          },
+          "icon": "theme:preferences-system"
         },
         {
           "index": 8,
@@ -79,7 +87,8 @@
           "action": {
             "type": "run",
             "program": "plasma-discover"
-          }
+          },
+          "icon": "theme:plasmadiscover|system-software-install"
         },
         {
           "index": 9,
@@ -87,7 +96,8 @@
           "action": {
             "type": "run",
             "program": "plasma-systemmonitor"
-          }
+          },
+          "icon": "theme:utilities-system-monitor"
         },
         {
           "index": 10,
@@ -95,7 +105,8 @@
           "action": {
             "type": "page",
             "op": "prev"
-          }
+          },
+          "icon": "theme:arrow-left-double"
         },
         {
           "index": 11,
@@ -103,7 +114,8 @@
           "action": {
             "type": "run",
             "program": "spectacle"
-          }
+          },
+          "icon": "theme:applets-screenshooter|camera-photo"
         },
         {
           "index": 12,
@@ -111,7 +123,8 @@
           "action": {
             "type": "run",
             "program": "kcalc"
-          }
+          },
+          "icon": "theme:accessories-calculator"
         },
         {
           "index": 13,
@@ -135,7 +148,8 @@
               "ctrl",
               "t"
             ]
-          }
+          },
+          "icon": "theme:tab-new"
         },
         {
           "index": 1,
@@ -146,7 +160,8 @@
               "ctrl",
               "w"
             ]
-          }
+          },
+          "icon": "theme:tab-close"
         },
         {
           "index": 2,
@@ -158,7 +173,8 @@
               "shift",
               "t"
             ]
-          }
+          },
+          "icon": "theme:view-restore"
         },
         {
           "index": 3,
@@ -169,7 +185,8 @@
               "ctrl",
               "pageup"
             ]
-          }
+          },
+          "icon": "theme:go-previous-view"
         },
         {
           "index": 4,
@@ -180,7 +197,8 @@
               "ctrl",
               "pagedown"
             ]
-          }
+          },
+          "icon": "theme:go-next-view"
         },
         {
           "index": 5,
@@ -191,7 +209,8 @@
               "alt",
               "left"
             ]
-          }
+          },
+          "icon": "theme:go-previous"
         },
         {
           "index": 6,
@@ -202,7 +221,8 @@
               "alt",
               "right"
             ]
-          }
+          },
+          "icon": "theme:go-next"
         },
         {
           "index": 7,
@@ -212,7 +232,8 @@
             "keys": [
               "f5"
             ]
-          }
+          },
+          "icon": "theme:view-refresh"
         },
         {
           "index": 8,
@@ -223,7 +244,8 @@
               "ctrl",
               "l"
             ]
-          }
+          },
+          "icon": "theme:go-jump-locationbar"
         },
         {
           "index": 9,
@@ -234,7 +256,8 @@
               "ctrl",
               "f"
             ]
-          }
+          },
+          "icon": "theme:edit-find"
         },
         {
           "index": 10,
@@ -242,7 +265,8 @@
           "action": {
             "type": "page",
             "op": "prev"
-          }
+          },
+          "icon": "theme:arrow-left-double"
         },
         {
           "index": 11,
@@ -253,7 +277,8 @@
               "ctrl",
               "minus"
             ]
-          }
+          },
+          "icon": "theme:zoom-out"
         },
         {
           "index": 12,
@@ -264,7 +289,8 @@
               "ctrl",
               "equal"
             ]
-          }
+          },
+          "icon": "theme:zoom-in"
         },
         {
           "index": 13,
@@ -287,7 +313,8 @@
             "keys": [
               "playpause"
             ]
-          }
+          },
+          "icon": "theme:media-playback-start"
         },
         {
           "index": 1,
@@ -297,7 +324,8 @@
             "keys": [
               "previoussong"
             ]
-          }
+          },
+          "icon": "theme:media-skip-backward"
         },
         {
           "index": 2,
@@ -307,7 +335,8 @@
             "keys": [
               "nextsong"
             ]
-          }
+          },
+          "icon": "theme:media-skip-forward"
         },
         {
           "index": 3,
@@ -317,7 +346,8 @@
             "keys": [
               "stopcd"
             ]
-          }
+          },
+          "icon": "theme:media-playback-stop"
         },
         {
           "index": 4,
@@ -327,7 +357,8 @@
             "keys": [
               "mute"
             ]
-          }
+          },
+          "icon": "theme:audio-volume-muted"
         },
         {
           "index": 5,
@@ -337,7 +368,8 @@
             "keys": [
               "volumedown"
             ]
-          }
+          },
+          "icon": "theme:audio-volume-low"
         },
         {
           "index": 6,
@@ -347,7 +379,8 @@
             "keys": [
               "volumeup"
             ]
-          }
+          },
+          "icon": "theme:audio-volume-high"
         },
         {
           "index": 7,
@@ -357,7 +390,8 @@
             "keys": [
               "micmute"
             ]
-          }
+          },
+          "icon": "theme:microphone-sensitivity-muted"
         },
         {
           "index": 8,
@@ -367,7 +401,8 @@
             "keys": [
               "brightnessdown"
             ]
-          }
+          },
+          "icon": "theme:brightness-low"
         },
         {
           "index": 9,
@@ -377,7 +412,8 @@
             "keys": [
               "brightnessup"
             ]
-          }
+          },
+          "icon": "theme:brightness-high"
         },
         {
           "index": 10,
@@ -385,7 +421,8 @@
           "action": {
             "type": "page",
             "op": "prev"
-          }
+          },
+          "icon": "theme:arrow-left-double"
         },
         {
           "index": 13,
@@ -409,7 +446,8 @@
               "ctrl",
               "c"
             ]
-          }
+          },
+          "icon": "theme:edit-copy"
         },
         {
           "index": 1,
@@ -420,7 +458,8 @@
               "ctrl",
               "x"
             ]
-          }
+          },
+          "icon": "theme:edit-cut"
         },
         {
           "index": 2,
@@ -431,7 +470,8 @@
               "ctrl",
               "v"
             ]
-          }
+          },
+          "icon": "theme:edit-paste"
         },
         {
           "index": 3,
@@ -442,7 +482,8 @@
               "ctrl",
               "z"
             ]
-          }
+          },
+          "icon": "theme:edit-undo"
         },
         {
           "index": 4,
@@ -454,7 +495,8 @@
               "shift",
               "z"
             ]
-          }
+          },
+          "icon": "theme:edit-redo"
         },
         {
           "index": 5,
@@ -465,7 +507,8 @@
               "ctrl",
               "a"
             ]
-          }
+          },
+          "icon": "theme:edit-select-all"
         },
         {
           "index": 6,
@@ -476,7 +519,8 @@
               "ctrl",
               "s"
             ]
-          }
+          },
+          "icon": "theme:document-save"
         },
         {
           "index": 7,
@@ -487,7 +531,8 @@
               "ctrl",
               "f"
             ]
-          }
+          },
+          "icon": "theme:edit-find"
         },
         {
           "index": 8,
@@ -498,7 +543,8 @@
               "ctrl",
               "r"
             ]
-          }
+          },
+          "icon": "theme:edit-find-replace"
         },
         {
           "index": 9,
@@ -509,7 +555,8 @@
               "ctrl",
               "p"
             ]
-          }
+          },
+          "icon": "theme:document-print"
         },
         {
           "index": 10,
@@ -517,7 +564,8 @@
           "action": {
             "type": "page",
             "op": "prev"
-          }
+          },
+          "icon": "theme:arrow-left-double"
         },
         {
           "index": 11,
@@ -528,7 +576,8 @@
               "ctrl",
               "n"
             ]
-          }
+          },
+          "icon": "theme:document-new"
         },
         {
           "index": 12,
@@ -539,7 +588,8 @@
               "ctrl",
               "o"
             ]
-          }
+          },
+          "icon": "theme:document-open"
         },
         {
           "index": 13,
@@ -563,7 +613,8 @@
               "meta",
               "w"
             ]
-          }
+          },
+          "icon": "theme:view-grid"
         },
         {
           "index": 1,
@@ -574,7 +625,8 @@
               "meta",
               "d"
             ]
-          }
+          },
+          "icon": "theme:user-desktop"
         },
         {
           "index": 2,
@@ -585,7 +637,8 @@
               "meta",
               "l"
             ]
-          }
+          },
+          "icon": "theme:system-lock-screen"
         },
         {
           "index": 3,
@@ -596,7 +649,8 @@
               "alt",
               "space"
             ]
-          }
+          },
+          "icon": "theme:system-run"
         },
         {
           "index": 4,
@@ -607,7 +661,8 @@
               "meta",
               "v"
             ]
-          }
+          },
+          "icon": "theme:klipper"
         },
         {
           "index": 5,
@@ -617,7 +672,8 @@
             "keys": [
               "print"
             ]
-          }
+          },
+          "icon": "theme:applets-screenshooter|camera-photo"
         },
         {
           "index": 6,
@@ -629,7 +685,8 @@
               "shift",
               "print"
             ]
-          }
+          },
+          "icon": "theme:select-rectangular"
         },
         {
           "index": 7,
@@ -640,7 +697,8 @@
               "meta",
               "left"
             ]
-          }
+          },
+          "icon": "theme:arrow-left"
         },
         {
           "index": 8,
@@ -651,7 +709,8 @@
               "meta",
               "right"
             ]
-          }
+          },
+          "icon": "theme:arrow-right"
         },
         {
           "index": 9,
@@ -662,7 +721,8 @@
               "meta",
               "up"
             ]
-          }
+          },
+          "icon": "theme:window-maximize"
         },
         {
           "index": 10,
@@ -670,7 +730,8 @@
           "action": {
             "type": "page",
             "op": "prev"
-          }
+          },
+          "icon": "theme:arrow-left-double"
         },
         {
           "index": 11,
@@ -681,7 +742,8 @@
               "alt",
               "f4"
             ]
-          }
+          },
+          "icon": "theme:window-close"
         },
         {
           "index": 12,
@@ -692,7 +754,8 @@
               "ctrl",
               "esc"
             ]
-          }
+          },
+          "icon": "theme:utilities-system-monitor"
         },
         {
           "index": 13,

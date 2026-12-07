@@ -22,12 +22,6 @@ Kirigami.FormLayout {
         onAccepted: sp.useColor(selectedColor)
     }
 
-    function loadPreset() {
-        presetProblem = editor.loadPreset(presetBox.currentValue)
-    }
-    property string presetProblem: ""
-    readonly property var presetList: editor.presets()
-
     RowLayout {
         Kirigami.FormData.label: i18n("Brightness:")
         QQC2.Slider {
@@ -141,51 +135,5 @@ Kirigami.FormLayout {
             color: "#" + ("000000" + sp.editor.fontColor.toString(16)).slice(-6)
             border.color: Kirigami.Theme.disabledTextColor
         }
-    }
-
-    Item { Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Presets") }
-
-    QQC2.Label {
-        objectName: "noPresets"
-        visible: sp.presetList.length === 0
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        text: i18n("No ready-made presets are installed.")
-        color: Kirigami.Theme.disabledTextColor
-    }
-    QQC2.ComboBox {
-        id: presetBox
-        objectName: "presetBox"
-        Kirigami.FormData.label: i18n("Ready-made:")
-        Layout.fillWidth: true
-        visible: sp.presetList.length > 0
-        model: sp.presetList
-        textRole: "name"
-        valueRole: "id"
-    }
-    QQC2.Label {
-        objectName: "presetDescription"
-        Layout.fillWidth: true
-        visible: sp.presetList.length > 0
-        wrapMode: Text.Wrap
-        color: Kirigami.Theme.disabledTextColor
-        text: presetBox.currentIndex >= 0 && presetBox.currentIndex < sp.presetList.length ? sp.presetList[presetBox.currentIndex].description : ""
-    }
-    QQC2.Button {
-        objectName: "loadPresetButton"
-        text: i18n("Replace my pages with this preset")
-        icon.name: "document-import"
-        enabled: sp.presetList.length > 0 && presetBox.currentIndex >= 0
-        onClicked: sp.loadPreset()
-        QQC2.ToolTip.visible: hovered
-        QQC2.ToolTip.text: i18n("Your pages are replaced when you press Apply; Reset takes the change back. Brightness and label style stay as they are.")
-    }
-    QQC2.Label {
-        objectName: "presetError"
-        Layout.fillWidth: true
-        visible: text !== ""
-        wrapMode: Text.Wrap
-        text: sp.presetProblem
-        color: Kirigami.Theme.negativeTextColor
     }
 }

@@ -21,6 +21,10 @@ ColumnLayout {
         function onSelectedPageChanged() { dp.selectedKey = -1 }
     }
 
+    PresetPicker {
+        Layout.fillWidth: true
+        editor: dp.editor
+    }
     PageControls {
         Layout.fillWidth: true
         editor: dp.editor
@@ -28,6 +32,7 @@ ColumnLayout {
     }
     DeckGrid {
         id: deck
+        objectName: "deckGrid"
         Layout.fillWidth: true
         Layout.maximumWidth: Kirigami.Units.gridUnit * 28 // keys need not be huge; this keeps the editor in view
         Layout.alignment: Qt.AlignHCenter

@@ -45,11 +45,28 @@ Rectangle {
         return ""
     }
 
+    // An icon from the desktop's theme ("theme:name", optionally "theme:name|fallback"), or a picture file.
+    readonly property bool hasThemeIcon: iconPath.indexOf("theme:") === 0
+    readonly property var themeNames: hasThemeIcon ? iconPath.substring(6).split("|").filter(n => n.trim() !== "") : []
+    readonly property string themeIconName: themeNames.length > 0 ? themeNames[0].trim() : ""
+    readonly property string themeIconFallback: themeNames.length > 1 ? themeNames[1].trim() : ""
+
+    Kirigami.Icon { // like on the deck: with a label the icon sits higher and smaller, leaving room for the text
+        objectName: "themeIcon"
+        visible: cell.hasThemeIcon && cell.themeIconName !== ""
+        source: cell.themeIconName
+        fallback: cell.themeIconFallback
+        width: cell.height * (cell.label !== "" ? 0.55 : 0.72)
+        height: width
+        x: (cell.width - width) / 2
+        y: cell.label !== "" ? cell.height * 0.07 : (cell.height - height) / 2
+    }
     Image {
+        objectName: "fileIcon"
         anchors.fill: parent
         anchors.margins: 2
-        visible: cell.iconPath !== ""
-        source: cell.iconPath !== "" ? "file://" + cell.iconPath : ""
+        visible: cell.iconPath !== "" && !cell.hasThemeIcon
+        source: visible ? "file://" + cell.iconPath : ""
         fillMode: Image.PreserveAspectFit
         asynchronous: true
     }

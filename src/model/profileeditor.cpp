@@ -3,6 +3,7 @@
 
 #include "profileeditor.h"
 
+#include <QRegularExpression>
 #include <QUrl>
 #include <QUuid>
 #include <algorithm>
@@ -446,6 +447,21 @@ QString ProfileEditor::loadPreset(const QString &id)
     Q_EMIT settingsChanged();
     edited(-1, true);
     return {};
+}
+
+QString ProfileEditor::setKeyThemeIcon(int index, const QString &spec)
+{
+    QStringList names;
+    for (const QString &n : spec.split(QLatin1Char('|')))
+        if (!n.trimmed().isEmpty())
+            names << n.trimmed();
+    if (names.isEmpty())
+        return QStringLiteral("Choose an icon");
+    static const QRegularExpression valid(QStringLiteral("^[a-z0-9][a-z0-9._-]*$"));
+    for (const QString &n : std::as_const(names))
+        if (!valid.match(n).hasMatch())
+            return QStringLiteral("\"%1\" is not an icon name").arg(n);
+    return setKeyIcon(index, QStringLiteral("theme:") + names.join(QLatin1Char('|')));
 }
 
 int ProfileEditor::pageReferences(const QString &id) const

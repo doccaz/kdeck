@@ -116,6 +116,8 @@ public:
     Q_INVOKABLE QString setKeyIcon(int index, const QString &path);
     // Imports a picture the user chose (any format Qt reads) as a 196x196 PNG in the icon store and uses it.
     Q_INVOKABLE QString setKeyIconFromFile(int index, const QUrl &source);
+    // An icon from the desktop's theme (written theme:name); fallbacks are separated by |, as in theme:chromium|internet-web-browser.
+    Q_INVOKABLE QString setKeyThemeIcon(int index, const QString &spec);
     void setIconStore(const IconStore &store) { m_icons = store; }
 
     // Ready-made profiles: a list of {id, name, description}, and loading one. Loading replaces the pages, the start

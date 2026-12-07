@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Dialogs
 import QtQuick.Layouts
+import org.kde.iconthemes as KIconThemes
 import org.kde.kirigami as Kirigami
 
 /// What the selected key shows and does. Edits go straight into the working copy; the KCM's Apply sends them on.
@@ -72,6 +73,10 @@ ColumnLayout {
         error = editor.setKeyAction(keyIndex, draftKind, text, holdBox.checked, notchesBox.value)
     }
 
+    function useThemeIcon(name) {
+        iconProblem = editor.setKeyThemeIcon(keyIndex, name)
+    }
+
     function useIcon(url) {
         iconProblem = editor.setKeyIconFromFile(keyIndex, url)
     }
@@ -88,6 +93,11 @@ ColumnLayout {
         function onAmountChanged() { ed.sync() }
     }
 
+    KIconThemes.IconDialog {
+        id: iconDialog
+        objectName: "iconDialog"
+        onIconNameChanged: if (iconName !== "") ed.useThemeIcon(iconName)
+    }
     FileDialog {
         id: picker
         title: i18n("Choose a picture for the key")
@@ -140,11 +150,22 @@ ColumnLayout {
         RowLayout {
             Kirigami.FormData.label: i18n("Picture:")
             QQC2.Button {
+                objectName: "themeIconButton"
+                text: i18n("Icon…")
+                icon.name: "preferences-desktop-icons"
+                enabled: ed.cell !== null && !ed.cell.isLarge
+                onClicked: iconDialog.open()
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.text: i18n("Choose an icon from your desktop's icon theme")
+            }
+            QQC2.Button {
                 objectName: "iconButton"
-                text: i18n("Choose…")
+                text: i18n("Picture…")
                 icon.name: "document-open"
                 enabled: ed.cell !== null && !ed.cell.isLarge
                 onClicked: picker.open()
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.text: i18n("Use a picture from a file")
             }
             QQC2.Button {
                 objectName: "removeIconButton"

@@ -707,6 +707,58 @@ private Q_SLOTS:
         QVERIFY(keyOf(e.profile(), "a", 1)->iconPath.startsWith(store.path()));
     }
 
+    // --- theme icons --------------------------------------------------------------------------------
+    void aThemeIconIsStoredAsThemeColonName()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY2(e.setKeyThemeIcon(2, "edit-copy").isEmpty(), "set");
+        QCOMPARE(keyOf(e.profile(), "a", 2)->iconPath, QString("theme:edit-copy"));
+        QCOMPARE(role(e.keys(), 2, "iconPath").toString(), QString("theme:edit-copy"));
+        QVERIFY(e.dirty());
+        QVERIFY(e.setKeyThemeIcon(2, "  go-next  ").isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 2)->iconPath, QString("theme:go-next")); // trimmed
+        QVERIFY(e.setKeyThemeIcon(3, "chromium|internet-web-browser").isEmpty()); // a chain
+        QCOMPARE(keyOf(e.profile(), "a", 3)->iconPath, QString("theme:chromium|internet-web-browser"));
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+    }
+    void emptyPartsOfAChainAreDropped()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyThemeIcon(2, "edit-copy|").isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 2)->iconPath, QString("theme:edit-copy"));
+        QVERIFY(e.setKeyThemeIcon(3, "|a| |b|").isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 3)->iconPath, QString("theme:a|b"));
+    }
+    void aThemeIconNeedsAUsableName()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        for (const char *bad : {"", "   ", "|", " | ", "has space", "Upper", "a/b", "../x", "theme:x"})
+            QVERIFY2(!e.setKeyThemeIcon(2, bad).isEmpty(), bad);
+        QVERIFY(keyOf(e.profile(), "a", 2) == nullptr);
+        QVERIFY(!e.dirty());
+    }
+    void theLargeCellAndBadIndexesTakeNoThemeIcon()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(!e.setKeyThemeIcon(13, "edit-copy").isEmpty());
+        QVERIFY(!e.setKeyThemeIcon(14, "edit-copy").isEmpty());
+        QVERIFY(!e.setKeyThemeIcon(-1, "edit-copy").isEmpty());
+        QVERIFY(!e.dirty());
+    }
+    void aThemeIconCanBeRemovedLikeAnyOther()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setKeyThemeIcon(2, "edit-copy");
+        QVERIFY(e.setKeyIcon(2, "").isEmpty());
+        QVERIFY(keyOf(e.profile(), "a", 2) == nullptr);
+        QVERIFY(!e.dirty());
+    }
+
     // --- pages: helpers for the page controls ----------------------------------------------------
     void pageReferencesCountsTheKeysThatPointAtAPage()
     {
