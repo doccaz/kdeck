@@ -154,8 +154,13 @@ PageZip buildPageZip(const QList<PageKey> &keys)
     QMap<QString, QByteArray> icons;
 
     for (const PageKey &k : keys) {
-        if (k.index < 0 || k.index >= ButtonCount) {
-            res.error = QStringLiteral("key index %1 is out of range 0..%2").arg(k.index).arg(ButtonCount - 1);
+        if (k.index < 0 || k.index > LargeCellIndex) {
+            res.error = QStringLiteral("key index %1 is out of range 0..%2").arg(k.index).arg(LargeCellIndex);
+            return res;
+        }
+        if (k.index == LargeCellIndex && (!k.text.isEmpty() || (k.iconName.isEmpty() && k.iconData.isEmpty()))) {
+            // the large cell shows only a picture: there is no label to put on it, and nothing to send without one
+            res.error = QStringLiteral("the large cell takes a picture and no text");
             return res;
         }
         const QString mk = manifestKey(k.index);

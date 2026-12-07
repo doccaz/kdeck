@@ -835,13 +835,14 @@ private Q_SLOTS:
         auto *box = item("largeCellBox");
         QVERIFY(box);
         QCOMPARE(box->property("count").toInt(), 3);
-        QCOMPARE(box->property("currentValue").toString(), QString("background")); // the clean one is the default
-        pick(box, "clock");
-        QCOMPARE(m_editor->largeCell(), QString("clock"));
-        pick(box, "stats");
-        QCOMPARE(m_editor->largeCell(), QString("stats"));
+        QCOMPARE(box->property("currentValue").toString(), QString("clock")); // the time is the default
         pick(box, "background");
         QCOMPARE(m_editor->largeCell(), QString("background"));
+        QVERIFY(m_editor->dirty());
+        pick(box, "stats");
+        QCOMPARE(m_editor->largeCell(), QString("stats"));
+        pick(box, "clock");
+        QCOMPARE(m_editor->largeCell(), QString("clock"));
         QVERIFY(!m_editor->dirty());
         QVERIFY(item("largeCellModeNote")->isVisible());
         shot("settings_large_cell");
@@ -853,8 +854,20 @@ private Q_SLOTS:
         QVERIFY(m_view);
         click(item("settingsTab"));
         QCOMPARE(item("largeCellBox")->property("currentValue").toString(), QString("stats"));
-        m_editor->setLargeCell("clock");
-        QTRY_COMPARE(item("largeCellBox")->property("currentValue").toString(), QString("clock"));
+        m_editor->setLargeCell("background");
+        QTRY_COMPARE(item("largeCellBox")->property("currentValue").toString(), QString("background"));
+    }
+    void theLargeCellChoicesAreNamedForWhatTheyShow()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        const QVariantList model = item("largeCellBox")->property("model").toList();
+        QStringList texts;
+        for (const QVariant &v : model)
+            texts << v.toMap().value("text").toString();
+        QCOMPARE(texts, (QStringList{"Nothing", "The time", "CPU, memory and GPU load"}));
+        QVERIFY(!item("largeCellModeNote")->property("text").toString().contains("logo, which can make"));
     }
     void wrapAndTitlesAreCheckBoxes()
     {

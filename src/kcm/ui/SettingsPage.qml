@@ -57,7 +57,7 @@ Kirigami.FormLayout {
         textRole: "text"
         valueRole: "value"
         model: [
-            { value: "background", text: i18n("Just the logo") },
+            { value: "background", text: i18n("Nothing") },
             { value: "clock", text: i18n("The time") },
             { value: "stats", text: i18n("CPU, memory and GPU load") }
         ]
@@ -75,7 +75,7 @@ Kirigami.FormLayout {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         color: Kirigami.Theme.disabledTextColor
-        text: i18n("The time and the load are drawn over the deck's own logo, which can make them hard to read; \"Just the logo\" is the cleanest.")
+        text: i18n("Shown on a plain black background: the deck's own logo is replaced. The change shows when the deck next connects.")
     }
 
     Item { Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Labels") }

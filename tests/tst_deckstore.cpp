@@ -227,13 +227,14 @@ private Q_SLOTS:
         QVERIFY(b.get(13) && *b.get(13) == keysAction({KEY_F6}));
         QVERIFY(DeckStore::bindingsFrom(DeckSettings{}).isEmpty());
     }
-    void anActionOnlyKeyIsBlankAndTheLargeCellIsNotDrawn()
+    void anActionOnlyKeyIsBlankAndTheLargeCellGetsOnlyItsBlackPicture()
     {
         DeckSettings s;
         s.page = {{0, "Mute", {}, keysAction({KEY_M})}, {1, {}, {}, keysAction({KEY_F5})}, {13, "big", {}, keysAction({KEY_F6})}};
         const auto r = DeckStore::toPageKeys(s);
         QVERIFY2(r.ok(), qPrintable(r.error));
-        QCOMPARE(r.keys.size(), D200::ButtonCount); // the large cell (13) cannot be drawn yet
+        QCOMPARE(r.keys.size(), D200::ButtonCount + 1); // the 13 keys and the large cell's picture; its label and icon settings are ignored
+        QVERIFY(r.keys.last().text.isEmpty());
         QCOMPARE(r.keys[0].text, QString("Mute"));
         QVERIFY(r.keys[1].text.isEmpty()); // key 1 has an action but nothing to show: a blank
         QVERIFY(!r.keys[1].iconData.isEmpty());
@@ -317,7 +318,7 @@ private Q_SLOTS:
             QVERIFY2(r.ok(), qPrintable(r.error));
             QCOMPARE(int(r.settings.largeCell), int(mode));
         }
-        QCOMPARE(int(DeckStore::parse(R"({"version":1})").settings.largeCell), int(D200::SmallWindow::Background));
+        QCOMPARE(int(DeckStore::parse(R"({"version":1})").settings.largeCell), int(D200::SmallWindow::Clock)); // the default: the time
         QVERIFY(!DeckStore::parse(R"({"version":1,"largeCell":"disco"})").ok());
         QVERIFY(!DeckStore::parse(R"({"version":1,"largeCell":3})").ok());
     }
@@ -335,7 +336,7 @@ private Q_SLOTS:
         s.page = {{3, "Hi", {}}};
         const auto r = DeckStore::toPageKeys(s);
         QVERIFY2(r.ok(), qPrintable(r.error));
-        QCOMPARE(r.keys.size(), D200::ButtonCount);
+        QCOMPARE(r.keys.size(), D200::ButtonCount + 1);
         QCOMPARE(r.keys[3].index, 3);
         QCOMPARE(r.keys[3].text, QString("Hi"));
         QVERIFY(r.keys[3].iconName.isEmpty());
@@ -349,11 +350,47 @@ private Q_SLOTS:
         s.page = {{9, "z", {}}, {2, "a", {}}, {13, {}, {}, keysAction({KEY_A})}};
         const auto r = DeckStore::toPageKeys(s);
         QVERIFY2(r.ok(), qPrintable(r.error));
-        QCOMPARE(r.keys.size(), D200::ButtonCount);
+        QCOMPARE(r.keys.size(), D200::ButtonCount + 1);
         for (int i = 0; i < r.keys.size(); ++i)
-            QCOMPARE(r.keys[i].index, i); // the large cell (13) is never among them
+            QCOMPARE(r.keys[i].index, i); // 0..12, then the large cell (13) last
         QCOMPARE(r.keys[2].text, QString("a"));
         QCOMPARE(r.keys[9].text, QString("z"));
+    }
+    // The deck draws its stored logo behind the large cell unless a picture is sent for it. A plain black one (verified on the
+    // device, 2026-12-07) replaces the logo, so the clock and the stats drawn over it can be read.
+    void theLargeCellAlwaysGetsAPlainBlackPictureInsteadOfTheLogo()
+    {
+        DeckSettings s; // even an empty page
+        const auto r = DeckStore::toPageKeys(s);
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        const D200::PageKey &big = r.keys.last();
+        QCOMPARE(big.index, D200::LargeCellIndex);
+        QVERIFY(big.text.isEmpty());
+        QVERIFY(big.iconName.endsWith(".png"));
+        QImage img;
+        QVERIFY(img.loadFromData(big.iconData, "PNG"));
+        QCOMPARE(img.size(), QSize(392, 196)); // two keys wide
+        QCOMPARE(img.pixelColor(0, 0), QColor(Qt::black));
+        QCOMPARE(img.pixelColor(391, 195), QColor(Qt::black));
+        QCOMPARE(img.pixelColor(200, 100), QColor(Qt::black));
+        QVERIFY(big.iconName != r.keys[0].iconName); // not the same file as the small blanks
+        DeckSettings other;
+        other.page = {{3, "Hi", {}}};
+        const auto r2 = DeckStore::toPageKeys(other);
+        QCOMPARE(r2.keys.last().iconName, big.iconName); // the same picture whatever the page shows
+        QCOMPARE(r2.keys.last().iconData, big.iconData);
+        const auto zip = D200::buildPageZip(r.keys);
+        QVERIFY2(zip.error.isEmpty(), qPrintable(zip.error));
+    }
+    void theLargeCellPictureIsIndependentOfAnythingConfiguredOnTheLargeCell()
+    {
+        DeckSettings s;
+        s.page = {{13, {}, {}, keysAction({KEY_F6})}};
+        const auto r = DeckStore::toPageKeys(s);
+        QVERIFY(r.ok());
+        QCOMPARE(r.keys.last().index, D200::LargeCellIndex);
+        QVERIFY(!r.keys.last().iconData.isEmpty());
+        QVERIFY(!DeckStore::hasVisibleContent(s)); // an action on it is still nothing to draw
     }
     void aKeyThatShowsNothingIsABlankIconWithNoText()
     {
@@ -368,7 +405,7 @@ private Q_SLOTS:
         QCOMPARE(img.size(), QSize(196, 196));
         QCOMPARE(img.pixelColor(0, 0), QColor(Qt::black));
         QCOMPARE(img.pixelColor(100, 100), QColor(Qt::black));
-        for (int i = 0; i < r.keys.size(); ++i) // every blank is the same zip entry
+        for (int i = 0; i < D200::ButtonCount; ++i) // every blank is the same zip entry
             if (i != 3) {
                 QCOMPARE(r.keys[i].iconName, blank.iconName);
                 QCOMPARE(r.keys[i].iconData, blank.iconData);

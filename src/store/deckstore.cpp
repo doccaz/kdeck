@@ -374,6 +374,21 @@ const QByteArray &blankIcon()
     }();
     return png;
 }
+
+// Plain black, two keys wide: what goes behind the large cell's clock or stats instead of the deck's stored logo.
+const QByteArray &largeCellPicture()
+{
+    static const QByteArray png = [] {
+        QImage img(392, 196, QImage::Format_RGB32);
+        img.fill(Qt::black);
+        QByteArray data;
+        QBuffer buf(&data);
+        buf.open(QIODevice::WriteOnly);
+        img.save(&buf, "PNG");
+        return data;
+    }();
+    return png;
+}
 } // namespace
 
 bool DeckStore::hasVisibleContent(const DeckSettings &s)
@@ -410,6 +425,11 @@ DeckStore::PageResult DeckStore::toPageKeys(const DeckSettings &s)
         }
         r.keys.append(key);
     }
+    D200::PageKey big;
+    big.index = D200::LargeCellIndex;
+    big.iconData = largeCellPicture();
+    big.iconName = contentName(big.iconData);
+    r.keys.append(big);
     return r;
 }
 

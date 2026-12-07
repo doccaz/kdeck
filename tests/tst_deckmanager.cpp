@@ -74,7 +74,7 @@ private Q_SLOTS:
         QCOMPARE(writtenAtSignal, 4);
     }
     // --- the large cell ----------------------------------------------------------------------------
-    void theLargeCellShowsOnlyTheBackgroundByDefault()
+    void theLargeCellShowsTheTimeByDefault()
     {
         World w;
         DeckManager m(w.hooks());
@@ -83,20 +83,20 @@ private Q_SLOTS:
         const QStringList sw = smallWindows(w.last()->written);
         QVERIFY(!sw.isEmpty());
         for (const QString &s : sw)
-            QVERIFY2(s.startsWith("2|"), qPrintable(s)); // mode 2: the logo, no clock drawn over it
+            QVERIFY2(s.startsWith("1|"), qPrintable(s)); // mode 1: the clock, over the black picture
     }
     void theChosenModeIsSentWhenTheSessionStarts()
     {
         World w;
         DeckManager m(w.hooks());
         DeckSettings s;
-        s.largeCell = D200::SmallWindow::Clock;
+        s.largeCell = D200::SmallWindow::Background;
         m.setSettings(s);
         w.paths = {"/dev/hidraw15"};
         m.start();
         const QStringList sw = smallWindows(w.last()->written);
         QVERIFY(!sw.isEmpty());
-        QVERIFY2(QRegularExpression("^1\\|0\\|0\\|\\d\\d:\\d\\d:\\d\\d\\|0$").match(sw.first()).hasMatch(), qPrintable(sw.first()));
+        QVERIFY2(QRegularExpression("^2\\|0\\|0\\|\\d\\d:\\d\\d:\\d\\d\\|0$").match(sw.first()).hasMatch(), qPrintable(sw.first()));
     }
     void statsModeSendsTheLoadFromTheSampler()
     {
@@ -123,10 +123,10 @@ private Q_SLOTS:
         auto *f = w.last();
         f->written.clear();
         DeckSettings s = withPage();
-        s.largeCell = D200::SmallWindow::Clock;
+        s.largeCell = D200::SmallWindow::Background;
         m.setSettings(s);
         QCOMPARE(commands(f->written), (QList<quint16>{D200::SmallWindowData})); // no page upload, no brightness
-        QVERIFY(smallWindows(f->written).first().startsWith("1|"));
+        QVERIFY(smallWindows(f->written).first().startsWith("2|"));
         f->written.clear();
         s.brightness = 20;
         m.setSettings(s);
@@ -245,13 +245,34 @@ private Q_SLOTS:
         QTest::qWait(150);
         QCOMPARE(calls, c);
     }
-    void anEmptyPageSkipsTheUpload()
+    void anEmptyPageStillSendsTheLargeCellsBlackPictureAndNothingElse()
     {
         World w;
         DeckManager m(w.hooks());
         w.paths = {"/dev/hidraw15"};
         m.start();
-        QCOMPARE(commands(w.last()->written), (QList<quint16>{D200::SetLabelStyle, D200::SmallWindowData, D200::SetBrightness}));
+        QCOMPARE(commands(w.last()->written), (QList<quint16>{D200::SetLabelStyle, D200::SmallWindowData, D200::SetBrightness, D200::SetButtons}));
+        const QStringList entries = lastUploadEntries(w.last()->written);
+        QCOMPARE(entries.size(), 2); // the picture and the manifest: no key was touched, the factory theme stays
+        QVERIFY(entries.contains("manifest.json"));
+        const QString bigName = DeckStore::toPageKeys(DeckSettings{}).keys.last().iconName; // the large cell's picture, not a small blank
+        QVERIFY2(entries.contains("icons/" + bigName), qPrintable(entries.join(",")));
+        QVERIFY(std::any_of(entries.cbegin(), entries.cend(), [](const QString &e) { return e.startsWith("icons/") && e.endsWith(".png"); }));
+    }
+    void aPageWithKeysSendsThemAndTheLargeCellPictureInOneUpload()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        m.setSettings(withPage());
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        QCOMPARE(commands(w.last()->written).count(D200::SetButtons), 1);
+        const QStringList entries = lastUploadEntries(w.last()->written);
+        QVERIFY(entries.size() >= 3); // manifest, the small keys' blank and the large cell's picture
+        int icons = 0;
+        for (const QString &e : entries)
+            icons += e.startsWith("icons/");
+        QCOMPARE(icons, 2);
     }
     void theSavedLabelStyleIsUsedForTheSession()
     {
@@ -472,7 +493,7 @@ private Q_SLOTS:
         m.setSettings(s); // and then it stays quiet
         QVERIFY(f->written.isEmpty());
     }
-    void aPageThatNeverShowedAnythingIsNeverUploadedEvenWhenApplied()
+    void applyingAPageThatNeverShowedAnythingTouchesNoKeyAndSendsOnlyTheLargeCellPicture()
     {
         World w;
         DeckManager m(w.hooks());
@@ -481,9 +502,10 @@ private Q_SLOTS:
         auto *f = w.last();
         f->written.clear();
         m.applyNow();
-        QVERIFY(!commands(f->written).contains(D200::SetButtons)); // the factory theme is left alone
+        QCOMPARE(commands(f->written).count(D200::SetButtons), 1);
+        QCOMPARE(lastUploadEntries(f->written).size(), 2); // the picture and the manifest: the factory theme on the keys stays
     }
-    void aPageOfOnlyActionKeysIsNotUploaded()
+    void aPageOfOnlyActionKeysTouchesNoKeyButStillGetsTheLargeCellPicture()
     {
         World w;
         DeckManager m(w.hooks());
@@ -495,7 +517,10 @@ private Q_SLOTS:
         m.setSettings(s);
         w.paths = {"/dev/hidraw15"};
         m.start();
-        QCOMPARE(commands(w.last()->written), (QList<quint16>{D200::SetLabelStyle, D200::SmallWindowData, D200::SetBrightness}));
+        // nothing visible: only the large cell's picture goes out
+        QCOMPARE(commands(w.last()->written), (QList<quint16>{D200::SetLabelStyle, D200::SmallWindowData, D200::SetBrightness, D200::SetButtons}));
+        QCOMPARE(lastUploadEntries(w.last()->written).size(), 2);
+        QVERIFY(lastUploadEntries(w.last()->written).contains("icons/" + DeckStore::toPageKeys(DeckSettings{}).keys.last().iconName));
     }
     void settingsGivenBeforeConnectingAreJustStored()
     {

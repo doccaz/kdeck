@@ -111,6 +111,12 @@ UlanziTechnology/UlanziDeckPlugin-SDK (Apache-2.0). Our implementation is writte
   unreadable. Mode 1 (clock) draws the time over the logo and looked jumbled to the user, both on its own and after switching back from
   stats. So the cell is a logo background with an overlay; "background" is the only clean state. What an overlay needs to be legible (a
   different background image, other number formats) is unknown.
+- **The large cell has a replaceable picture [V, 2026-12-07, user watching]:** a SetButtons (0x0001) zip with an entry for the slot `3_2`
+  (index 13: `{"State":0,"ViewParam":[{"Icon":"icons/<hash>.png"}]}`, a plain black 392x196 PNG, nothing else in the zip) was accepted
+  and **replaced the stored logo** behind the large cell. In clock mode (1) the time is then readable on the black background. (Found by
+  reading the Windows app: it has a small-window editor with an image picker and treats `3_2` as an ordinary 2x1 slot.) Not verified: the
+  real pixel size and placement of the cell (392x196 only proved a black picture works), whether stats mode is readable on black, and
+  how to get the logo back without reconnecting (an upload merges, so omitting the entry does not restore it).
 - **Keep-alive interval [V, partial]:** a 0x0006 packet every 10 s was enough to keep key events flowing (2 s also worked);
   the real timeout is between 10 s and ~40 s, not measured yet.
 

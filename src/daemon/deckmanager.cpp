@@ -156,10 +156,11 @@ void DeckManager::apply()
         Q_EMIT errorOccurred(page.error);
         return;
     }
-    if (!DeckStore::hasVisibleContent(m_settings))
-        return; // nothing to draw: leave whatever the device shows alone
+    // With nothing to draw on the keys they are left alone (the factory theme stays), but the large cell always gets its
+    // black picture, which is the last entry: otherwise the deck draws its logo behind the clock.
+    const QList<D200::PageKey> toSend = DeckStore::hasVisibleContent(m_settings) ? page.keys : QList<D200::PageKey>{page.keys.last()};
     QString err;
-    if (!m_client.uploadPage(page.keys, false, &err))
+    if (!m_client.uploadPage(toSend, false, &err))
         Q_EMIT errorOccurred(QStringLiteral("page upload failed: %1").arg(err));
 }
 

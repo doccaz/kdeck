@@ -410,6 +410,7 @@ private Q_SLOTS:
         w.paths = {"/dev/hidraw15"};
         DeckService s(w.hooks(), d.filePath("deck.json"));
         s.start();
+        w.last()->written.clear(); // what the connection itself sent (the large cell's picture) is not under test
         QSignalSpy profile(&s, &DeckService::profileChanged);
         QSignalSpy changed(&s, &DeckService::settingsChanged);
 
@@ -474,11 +475,11 @@ private Q_SLOTS:
         s.start();
         w.last()->written.clear();
         DeckProfile p = s.profile();
-        p.largeCell = D200::SmallWindow::Clock;
+        p.largeCell = D200::SmallWindow::Background;
         QVERIFY(s.updateProfile(p));
         QCOMPARE(smallWindows(w.last()->written).size(), 1);
-        QVERIFY(smallWindows(w.last()->written).first().startsWith("1|"));
-        QCOMPARE(int(DeckStore::loadProfile(d.filePath("deck.json")).profile.largeCell), int(D200::SmallWindow::Clock));
+        QVERIFY(smallWindows(w.last()->written).first().startsWith("2|"));
+        QCOMPARE(int(DeckStore::loadProfile(d.filePath("deck.json")).profile.largeCell), int(D200::SmallWindow::Background));
     }
     void updatingTheViewKeepsTheLargeCellModeItCarries()
     {
@@ -503,15 +504,15 @@ private Q_SLOTS:
     {
         QTemporaryDir d;
         DeckProfile p = threePages();
-        p.largeCell = D200::SmallWindow::Clock;
+        p.largeCell = D200::SmallWindow::Background;
         QVERIFY(DeckStore::saveProfile(d.filePath("deck.json"), p));
         World w;
         DeckService s(w.hooks(), d.filePath("deck.json"));
         s.start();
         QVERIFY(s.setBrightness(10));
         s.navigate(navAction(NavAction::Next));
-        QCOMPARE(int(s.profile().largeCell), int(D200::SmallWindow::Clock));
-        QCOMPARE(int(s.settings().largeCell), int(D200::SmallWindow::Clock));
+        QCOMPARE(int(s.profile().largeCell), int(D200::SmallWindow::Background));
+        QCOMPARE(int(s.settings().largeCell), int(D200::SmallWindow::Background));
     }
     void aProfileWithoutPagesIsRejected()
     {

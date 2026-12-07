@@ -319,18 +319,18 @@ private Q_SLOTS:
     }
 
     // --- what the large cell shows -------------------------------------------------------------------
-    void theLargeCellShowsTheBackgroundUnlessToldOtherwise()
+    void theLargeCellShowsTheTimeUnlessToldOtherwise()
     {
-        QCOMPARE(int(DeckProfile().largeCell), int(D200::SmallWindow::Background));
-        QCOMPARE(int(DeckStore::defaultProfile().largeCell), int(D200::SmallWindow::Background));
-        QCOMPARE(int(DeckStore::parseProfile(v2(R"([{"id":"a"}])")).profile.largeCell), int(D200::SmallWindow::Background));
-        QCOMPARE(int(DeckStore::parseProfile(R"({"version":1})").profile.largeCell), int(D200::SmallWindow::Background));
+        QCOMPARE(int(DeckProfile().largeCell), int(D200::SmallWindow::Clock));
+        QCOMPARE(int(DeckStore::defaultProfile().largeCell), int(D200::SmallWindow::Clock));
+        QCOMPARE(int(DeckStore::parseProfile(v2(R"([{"id":"a"}])")).profile.largeCell), int(D200::SmallWindow::Clock));
+        QCOMPARE(int(DeckStore::parseProfile(R"({"version":1})").profile.largeCell), int(D200::SmallWindow::Clock));
     }
     void aVersion1FileWithALargeCellModeKeepsItWhenLoadedAsAProfile()
     {
-        const auto r = DeckStore::parseProfile(R"({"version":1,"largeCell":"clock"})");
+        const auto r = DeckStore::parseProfile(R"({"version":1,"largeCell":"stats"})");
         QVERIFY2(r.ok(), qPrintable(r.error));
-        QCOMPARE(int(r.profile.largeCell), int(D200::SmallWindow::Clock));
+        QCOMPARE(int(r.profile.largeCell), int(D200::SmallWindow::Stats));
     }
     void theLargeCellModeIsReadByName()
     {
@@ -369,9 +369,9 @@ private Q_SLOTS:
     void theViewOfAPageCarriesTheLargeCellMode()
     {
         DeckProfile p = twoPages();
-        p.largeCell = D200::SmallWindow::Clock;
-        QCOMPARE(int(p.settingsFor("main").largeCell), int(D200::SmallWindow::Clock));
-        QCOMPARE(int(p.settingsFor("nope").largeCell), int(D200::SmallWindow::Clock));
+        p.largeCell = D200::SmallWindow::Stats;
+        QCOMPARE(int(p.settingsFor("main").largeCell), int(D200::SmallWindow::Stats));
+        QCOMPARE(int(p.settingsFor("nope").largeCell), int(D200::SmallWindow::Stats));
         DeckSettings a, b;
         b.largeCell = D200::SmallWindow::Stats;
         QVERIFY(!(a == b));

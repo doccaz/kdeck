@@ -36,9 +36,8 @@ struct DeckKeySpec {
 struct DeckSettings {
     int brightness = 86; // the Windows app's default
     D200::LabelStyle labelStyle;
-    // What the large cell shows. Background only is the clean state: the clock and the stats are drawn over the stored logo
-    // and were hard to read on the real device.
-    D200::SmallWindow::Mode largeCell = D200::SmallWindow::Background;
+    // What the large cell shows over its plain black picture (see toPageKeys): the time, the load, or nothing.
+    D200::SmallWindow::Mode largeCell = D200::SmallWindow::Clock;
     QList<DeckKeySpec> page;
     // Page order matters (it is the upload order), label style compares by what is sent to the device.
     bool operator==(const DeckSettings &o) const
@@ -59,7 +58,7 @@ struct DeckProfile {
     int brightness = 86;
     D200::LabelStyle labelStyle;
     QList<DeckPage> pages; // never empty once parsed
-    D200::SmallWindow::Mode largeCell = D200::SmallWindow::Background;
+    D200::SmallWindow::Mode largeCell = D200::SmallWindow::Clock;
     QString start;         // the id of the page shown first
     QString name;          // optional: what a preset is called
     QString description;   // optional: what a preset is for
@@ -128,7 +127,8 @@ bool hasVisibleContent(const DeckSettings &settings);
 // its content hash, so identical files share one entry and different files never collide.
 // An upload MERGES into what the device already shows, so all 13 keys are always returned, in index order:
 // a key that shows nothing becomes a blank (a black 196x196 PNG, no text) that replaces its old picture.
-// The large cell is never included: there is nothing to draw on it yet.
+// The last entry is always the large cell (index 13): a plain black picture. Without one the deck draws its stored logo behind
+// the clock and the stats, which makes them hard to read. Nothing configured on the large cell changes it.
 PageResult toPageKeys(const DeckSettings &settings);
 
 } // namespace DeckStore

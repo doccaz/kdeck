@@ -12,14 +12,45 @@ namespace DeckWorld {
 
 quint16 cmdOf(const QByteArray &rep) { return quint16((quint8(rep[2]) << 8) | quint8(rep[3])); }
 
+// A message starts with 7C 7C; its payload may continue in reports that have no header.
+bool startsMessage(const QByteArray &r) { return r.size() >= 8 && quint8(r[0]) == 0x7c && quint8(r[1]) == 0x7c; }
+
 QList<quint16> commands(const QList<QByteArray> &reports)
 {
-    // Continuation reports of a multi-report message have no header; the page used in
-    // most tests fits one report, so every report here starts with 7C 7C.
     QList<quint16> c;
     for (const auto &r : reports)
-        c.append(cmdOf(r));
+        if (startsMessage(r))
+            c.append(cmdOf(r));
     return c;
+}
+
+// The payload of the last message with this command, put back together from its reports.
+QByteArray lastPayload(const QList<QByteArray> &reports, quint16 command)
+{
+    QByteArray out;
+    for (int i = 0; i < reports.size(); ++i) {
+        const QByteArray &r = reports[i];
+        if (!startsMessage(r) || cmdOf(r) != command)
+            continue;
+        const int len = int(quint32(quint8(r[4])) | quint32(quint8(r[5])) << 8 | quint32(quint8(r[6])) << 16 | quint32(quint8(r[7])) << 24);
+        QByteArray payload = r.mid(8, qMin(len, r.size() - 8));
+        for (int j = i + 1; j < reports.size() && payload.size() < len && !startsMessage(reports[j]); ++j)
+            payload += reports[j].left(len - payload.size());
+        out = payload;
+    }
+    return out;
+}
+
+// The file names inside the zip of the last SetButtons message, read from its central directory.
+QStringList lastUploadEntries(const QList<QByteArray> &reports)
+{
+    const QByteArray zip = lastPayload(reports, D200::SetButtons);
+    QStringList names;
+    for (int p = zip.indexOf(QByteArray("PK\x01\x02", 4)); p >= 0; p = zip.indexOf(QByteArray("PK\x01\x02", 4), p + 4)) {
+        const int nameLen = quint8(zip[p + 28]) | quint8(zip[p + 29]) << 8;
+        names << QString::fromLatin1(zip.mid(p + 46, nameLen));
+    }
+    return names;
 }
 
 // The text of every small-window packet ("mode|cpu|mem|HH:MM:SS|gpu"), in order.
@@ -27,7 +58,7 @@ QStringList smallWindows(const QList<QByteArray> &reports)
 {
     QStringList out;
     for (const auto &r : reports)
-        if (cmdOf(r) == D200::SmallWindowData)
+        if (startsMessage(r) && cmdOf(r) == D200::SmallWindowData)
             out << QString::fromLatin1(r.mid(8).split('\0').first());
     return out;
 }

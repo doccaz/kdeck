@@ -198,17 +198,17 @@ private Q_SLOTS:
     {
         ProfileEditor e;
         e.setBase(baseProfile());
-        QCOMPARE(e.largeCell(), QString("background"));
+        QCOMPARE(e.largeCell(), QString("clock")); // the default: the time
         QSignalSpy changed(&e, &ProfileEditor::settingsChanged);
-        e.setLargeCell("clock");
-        QCOMPARE(e.largeCell(), QString("clock"));
-        QCOMPARE(int(e.profile().largeCell), int(D200::SmallWindow::Clock));
+        e.setLargeCell("background");
+        QCOMPARE(e.largeCell(), QString("background"));
+        QCOMPARE(int(e.profile().largeCell), int(D200::SmallWindow::Background));
         QVERIFY(e.dirty());
         QVERIFY(changed.count() >= 1);
         e.setLargeCell("stats");
         QCOMPARE(int(e.profile().largeCell), int(D200::SmallWindow::Stats));
-        e.setLargeCell("background");
-        QCOMPARE(int(e.profile().largeCell), int(D200::SmallWindow::Background));
+        e.setLargeCell("clock");
+        QCOMPARE(int(e.profile().largeCell), int(D200::SmallWindow::Clock));
         QVERIFY(!e.dirty()); // back to what was saved
     }
     void choosingTheModeItAlreadyHasChangesNothing()
@@ -217,7 +217,7 @@ private Q_SLOTS:
         e.setBase(baseProfile());
         QSignalSpy changed(&e, &ProfileEditor::settingsChanged);
         QSignalSpy profile(&e, &ProfileEditor::profileChanged);
-        e.setLargeCell("background");
+        e.setLargeCell("clock"); // it already shows the time
         QCOMPARE(changed.count(), 0);
         QCOMPARE(profile.count(), 0);
     }
@@ -227,7 +227,7 @@ private Q_SLOTS:
         e.setBase(baseProfile());
         e.setLargeCell("disco");
         e.setLargeCell("");
-        QCOMPARE(e.largeCell(), QString("background"));
+        QCOMPARE(e.largeCell(), QString("clock"));
         QVERIFY(!e.dirty());
     }
     void theLargeCellModeSurvivesTheFileFormatAndRevert()
@@ -239,7 +239,7 @@ private Q_SLOTS:
         QVERIFY2(r.ok(), qPrintable(r.error));
         QCOMPARE(int(r.profile.largeCell), int(D200::SmallWindow::Stats));
         e.revert();
-        QCOMPARE(e.largeCell(), QString("background"));
+        QCOMPARE(e.largeCell(), QString("clock"));
     }
     void loadingAPresetKeepsTheUsersLargeCellMode()
     {
@@ -247,10 +247,10 @@ private Q_SLOTS:
         writePreset(d.path(), "p", R"({"version":2,"largeCell":"stats","pages":[{"id":"only"}]})");
         ProfileEditor e;
         e.setBase(baseProfile());
-        e.setLargeCell("clock");
+        e.setLargeCell("background");
         e.setPresetStore(PresetStore({d.path()}));
         QVERIFY(e.loadPreset("p").isEmpty());
-        QCOMPARE(e.largeCell(), QString("clock")); // a personal setting, like brightness
+        QCOMPARE(e.largeCell(), QString("background")); // a personal setting, like brightness (the preset says stats)
     }
     void outOfRangeSettingsAreClamped()
     {

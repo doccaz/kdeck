@@ -166,8 +166,49 @@ private Q_SLOTS:
     void rejectsBadIndexes()
     {
         QVERIFY(!buildPageZip({{-1, "x", {}, {}}}).error.isEmpty());
-        QVERIFY(!buildPageZip({{13, "x", {}, {}}}).error.isEmpty());
+        QVERIFY(!buildPageZip({{14, "x", {}, {}}}).error.isEmpty());
         QVERIFY(buildPageZip({{-1, "x", {}, {}}}).data.isEmpty());
+    }
+    // The large cell is the 14th slot, "3_2" (two columns wide). Only a picture may go there: it has no label.
+    void theLargeCellCanCarryAPictureUnderItsOwnKey()
+    {
+        const QByteArray png = noise(120, 11);
+        const auto p = buildPageZip({{0, "A", {}, {}}, {LargeCellIndex, {}, "wide.png", png}});
+        QVERIFY2(p.error.isEmpty(), qPrintable(p.error));
+        const auto m = manifestOf(p);
+        QCOMPARE(m.keys(), (QStringList{"0_0", "3_2"}));
+        const auto vp = m["3_2"].toObject()["ViewParam"].toArray();
+        QCOMPARE(vp.size(), 1);
+        QCOMPARE(vp[0].toObject()["Icon"].toString(), QString("icons/wide.png"));
+        QVERIFY(!vp[0].toObject().contains("Text"));
+        QCOMPARE(m["3_2"].toObject()["State"].toInt(-1), 0);
+        QMap<QString, Entry> es;
+        QVERIFY(readZip(p.data, es));
+        QCOMPARE(es["icons/wide.png"].data, png);
+    }
+    void theLargeCellTakesNoTextAndNeedsAPicture()
+    {
+        const auto text = buildPageZip({{LargeCellIndex, "x", "w.png", noise(40, 5)}});
+        QVERIFY(!text.error.isEmpty());
+        QVERIFY(text.error.contains("large cell"));
+        const auto none = buildPageZip({{LargeCellIndex, {}, {}, {}}});
+        QVERIFY(!none.error.isEmpty());
+        QVERIFY(none.error.contains("large cell"));
+        QVERIFY(text.data.isEmpty() && none.data.isEmpty());
+    }
+    void theLargeCellMayShareAPictureWithAKey()
+    {
+        const QByteArray png = noise(60, 9);
+        const auto p = buildPageZip({{2, {}, "same.png", png}, {LargeCellIndex, {}, "same.png", png}});
+        QVERIFY2(p.error.isEmpty(), qPrintable(p.error));
+        QMap<QString, Entry> es;
+        QVERIFY(readZip(p.data, es));
+        QCOMPARE(es.keys(), (QStringList{"icons/same.png", "manifest.json"})); // one file, two users
+    }
+    void indexesBeyondTheLargeCellAreStillRejected()
+    {
+        QVERIFY(!buildPageZip({{LargeCellIndex + 1, {}, "x.png", noise(10, 1)}}).error.isEmpty());
+        QVERIFY(!buildPageZip({{-1, {}, "x.png", noise(10, 1)}}).error.isEmpty());
     }
     void rejectsDuplicateIndexes()
     {
