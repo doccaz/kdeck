@@ -12,11 +12,14 @@ kspacemouse (tests first, mutation checks, KCM verified with offscreen screensho
   against the bundled plugins. Do not commit Ulanzi binaries, images or firmware.
 
 ## Status (2026-12-07)
-The core, the daemon, key actions, pages (model, navigation, D-Bus) and the control panel's editing UI are built and
-tested; all verified on a real D200, including the control panel (run live against the daemon and confirmed by the user). 19 test targets,
-mutation-checked (survivors judged equivalent or defensive and noted in CLAUDE.md). Commits 5ab6d50 .. f251529, then the
-control panel commits up to the K4 polish. See docs/protocol.md for what is verified on hardware versus
-reported by third parties.
+The core, the daemon, key actions, pages (model, navigation, D-Bus), the control panel with editing, the presets, the built-in
+Notify action and the large cell (black picture instead of the logo, analog and digital clocks, stats, a custom picture and caption,
+host-painted key labels with an inset, drag to swap keys) are built; the daemon and panel were run live against a real D200 and
+confirmed by the user at each step. 25 test targets, mutation-checked as they were written (survivors judged equivalent or
+defensive, noted in CLAUDE.md). Checked 2026-12-07 after the user's last three commits (6f2b1ec, b650fc8, 14b15d9): the tree
+builds and all 25 targets pass. Two `tst_deckmanager` assertions that predated the painted key labels were updated (they now count
+messages, not reports, and expect a picture per labelled key); no product change. See docs/protocol.md
+for what is verified on hardware versus reported by third parties.
 Environment notes: `notify-send` is not installed here (a Run action of it reports through D-Bus `ActionsError`);
 KNotification events stay silent until `kdeck.notifyrc` is installed, so build-tree runs use `kdialog --passivepopup`
 for visible feedback. The F24 key tap was not observed by any application (key delivery is covered by tests only).
