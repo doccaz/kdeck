@@ -67,11 +67,15 @@ private Q_SLOTS:
         World w;
         DeckManager m(w.hooks());
         m.setSettings(withPage());
-        int writtenAtSignal = -1;
-        connect(&m, &DeckManager::stateChanged, this, [&] { writtenAtSignal = int(w.last()->written.size()); });
+        // Count messages, not reports: the page upload spans several 1024-byte reports once key labels are painted into pictures.
+        QList<quint16> sentAtSignal;
+        bool signalled = false;
+        connect(&m, &DeckManager::stateChanged, this, [&] { sentAtSignal = commands(w.last()->written); signalled = true; });
         w.paths = {"/dev/hidraw15"};
         m.start();
-        QCOMPARE(writtenAtSignal, 4);
+        QVERIFY(signalled);
+        // everything was sent before the signal, the page last
+        QCOMPARE(sentAtSignal, (QList<quint16>{D200::SetLabelStyle, D200::SmallWindowData, D200::SetBrightness, D200::SetButtons}));
     }
     // --- the large cell ----------------------------------------------------------------------------
     void theLargeCellShowsTheTimeByDefault()
@@ -268,11 +272,15 @@ private Q_SLOTS:
         m.start();
         QCOMPARE(commands(w.last()->written).count(D200::SetButtons), 1);
         const QStringList entries = lastUploadEntries(w.last()->written);
-        QVERIFY(entries.size() >= 3); // manifest, the small keys' blank and the large cell's picture
+        QVERIFY(entries.size() >= 3); // manifest, then pictures
         int icons = 0;
         for (const QString &e : entries)
             icons += e.startsWith("icons/");
-        QCOMPARE(icons, 2);
+        // With a graphical application (this test has one) each labelled key's text is painted into its own picture, so the two
+        // labelled keys ("Mute", "Cam"), the blank shared by the other eleven keys and the large cell's picture make four.
+        QCOMPARE(icons, 4);
+        const QString bigName = DeckStore::toPageKeys(withPage()).keys.last().iconName;
+        QVERIFY2(entries.contains("icons/" + bigName), qPrintable(entries.join(",")));
     }
     void theSavedLabelStyleIsUsedForTheSession()
     {
