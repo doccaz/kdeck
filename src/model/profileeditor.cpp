@@ -13,6 +13,7 @@
 namespace {
 
 enum PageRole { PageIdRole = Qt::UserRole + 1, NameRole, IsStartRole, KeyCountRole, IsSelectedRole };
+enum RuleRole { RuleAppRole = Qt::UserRole + 1, RuleTitleRole, RulePageRole, RulePageNameRole, RuleAppNameRole, RuleAppIconRole };
 enum KeyRole {
     IndexRole = Qt::UserRole + 1, TextRole, IconPathRole, KindRole, ActionTextRole, SummaryRole, HoldRole, AmountRole,
     TargetRole, IsLargeRole, HasContentRole
@@ -107,6 +108,46 @@ void PagesModel::reset()
     endResetModel();
 }
 
+// --- AppRulesModel ----------------------------------------------------------------------------
+AppRulesModel::AppRulesModel(ProfileEditor *editor)
+    : QAbstractListModel(editor)
+    , m_editor(editor)
+{
+}
+int AppRulesModel::rowCount(const QModelIndex &parent) const { return parent.isValid() ? 0 : int(m_editor->profile().apps.size()); }
+QHash<int, QByteArray> AppRulesModel::roleNames() const
+{
+    return {{RuleAppRole, "app"}, {RuleTitleRole, "title"}, {RulePageRole, "page"},
+            {RulePageNameRole, "pageName"}, {RuleAppNameRole, "appName"}, {RuleAppIconRole, "appIcon"}};
+}
+QVariant AppRulesModel::data(const QModelIndex &index, int role) const
+{
+    const auto &rules = m_editor->profile().apps;
+    if (!index.isValid() || index.row() < 0 || index.row() >= rules.size())
+        return {};
+    const AppRule &r = rules[index.row()];
+    switch (role) {
+    case RuleAppRole: return r.app;
+    case RuleTitleRole: return r.title;
+    case RulePageRole: return r.page;
+    case RulePageNameRole: return m_editor->pageName(r.page);
+    case RuleAppNameRole: return m_editor->appInfo(r.app).value(QStringLiteral("name"));
+    case RuleAppIconRole: return m_editor->appInfo(r.app).value(QStringLiteral("icon"));
+    }
+    return {};
+}
+void AppRulesModel::refresh()
+{
+    const int n = rowCount();
+    if (n > 0)
+        Q_EMIT dataChanged(index(0), index(n - 1));
+}
+void AppRulesModel::reset()
+{
+    beginResetModel();
+    endResetModel();
+}
+
 // --- KeysModel --------------------------------------------------------------------------------
 KeysModel::KeysModel(ProfileEditor *editor)
     : QAbstractListModel(editor)
@@ -179,6 +220,7 @@ ProfileEditor::ProfileEditor(QObject *parent)
     , m_selected(m_p.start)
     , m_pages(this)
     , m_keys(this)
+    , m_rules(this)
 {
 }
 
@@ -247,10 +289,14 @@ void ProfileEditor::edited(int keyIndex, bool pagesStructure)
         m_keys.refreshKey(keyIndex);
     else if (keyIndex == -1)
         m_keys.refresh();
-    if (pagesStructure)
+    if (pagesStructure) {
         m_pages.reset();
-    else if (keyIndex != -2)
-        m_pages.refresh();
+        m_rules.reset();
+    } else {
+        if (keyIndex != -2)
+            m_pages.refresh();
+        m_rules.refresh(); // a page may have been renamed
+    }
     Q_EMIT profileChanged();
     const bool now = dirty();
     if (now != m_wasDirty) {
@@ -383,6 +429,100 @@ bool ProfileEditor::setStartPage(const QString &id)
         edited(-3);
     }
     return true;
+}
+
+namespace {
+// The checks every rule edit shares. Returns the reason, or an empty string; fills in the trimmed rule.
+QString checkedRule(const DeckProfile &p, const QString &app, const QString &title, const QString &page, AppRule *out)
+{
+    out->app = app.trimmed();
+    out->title = title.trimmed();
+    out->page = page;
+    if (out->app.isEmpty() && out->title.isEmpty())
+        return QStringLiteral("Choose an application or give part of the window's title.");
+    if (out->app.size() > DeckStore::MaxAppRuleText || out->title.size() > DeckStore::MaxAppRuleText)
+        return QStringLiteral("The application and the title can have at most %1 characters each.").arg(DeckStore::MaxAppRuleText);
+    if (!p.page(out->page))
+        return QStringLiteral("There is no such page.");
+    return {};
+}
+} // namespace
+
+QString ProfileEditor::addRule(const QString &app, const QString &title, const QString &page)
+{
+    if (m_p.apps.size() >= DeckStore::MaxAppRules)
+        return QStringLiteral("There can be at most %1 rules.").arg(DeckStore::MaxAppRules);
+    AppRule rule;
+    const QString why = checkedRule(m_p, app, title, page.isEmpty() ? m_selected : page, &rule);
+    if (!why.isEmpty())
+        return why;
+    m_p.apps.append(rule);
+    Q_EMIT settingsChanged();
+    m_rules.reset(); // before edited(), which refreshes the rows it finds
+    edited(-2, false);
+    return {};
+}
+
+QString ProfileEditor::setRule(int row, const QString &app, const QString &title, const QString &page)
+{
+    if (row < 0 || row >= m_p.apps.size())
+        return QStringLiteral("There is no such rule.");
+    AppRule rule;
+    const QString why = checkedRule(m_p, app, title, page.isEmpty() ? m_p.apps[row].page : page, &rule);
+    if (!why.isEmpty())
+        return why;
+    if (m_p.apps[row] == rule)
+        return {};
+    m_p.apps[row] = rule;
+    Q_EMIT settingsChanged();
+    edited(-2, false);
+    return {};
+}
+
+QString ProfileEditor::setRuleApp(int row, const QString &app)
+{
+    if (row < 0 || row >= m_p.apps.size())
+        return QStringLiteral("There is no such rule.");
+    return setRule(row, app, m_p.apps[row].title, m_p.apps[row].page);
+}
+
+void ProfileEditor::removeRule(int row)
+{
+    if (row < 0 || row >= m_p.apps.size())
+        return;
+    m_p.apps.removeAt(row);
+    Q_EMIT settingsChanged();
+    m_rules.reset(); // before edited(), which refreshes the rows it finds
+    edited(-2, false);
+}
+
+void ProfileEditor::moveRule(int from, int to)
+{
+    const int n = int(m_p.apps.size());
+    if (from < 0 || from >= n || to < 0 || to >= n || from == to)
+        return;
+    m_p.apps.move(from, to);
+    Q_EMIT settingsChanged();
+    m_rules.reset(); // before edited(), which refreshes the rows it finds
+    edited(-2, false);
+}
+
+QVariantList ProfileEditor::installedApps() const
+{
+    return m_catalog.list();
+}
+
+QVariantMap ProfileEditor::appInfo(const QString &id) const
+{
+    if (!m_appInfo) {
+        QHash<QString, QVariantMap> all;
+        for (const QVariant &v : m_catalog.list()) {
+            const QVariantMap m = v.toMap();
+            all.insert(m.value(QStringLiteral("id")).toString().toLower(), m);
+        }
+        m_appInfo = all;
+    }
+    return m_appInfo->value(id.trimmed().toLower());
 }
 
 QString ProfileEditor::setKeyText(int index, const QString &text)

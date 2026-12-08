@@ -29,6 +29,7 @@ target_compile_definitions(tst_presets PRIVATE KDECK_SOURCE_PRESETS="${CMAKE_SOU
 kdeck_test(tst_navigator)
 kdeck_test(tst_profileeditor)
 kdeck_test(tst_iconstore)
+kdeck_test(tst_appcatalog)
 kdeck_test(tst_action)
 kdeck_test(tst_actionengine)
 kdeck_test(tst_deckmanager)

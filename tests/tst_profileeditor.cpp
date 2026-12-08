@@ -692,6 +692,177 @@ private Q_SLOTS:
         QVERIFY(e.profile().apps.isEmpty());
         QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
     }
+    // --- per-application rules: the editing side ------------------------------------------------------
+    void aRuleIsAddedForTheChosenPageAndTheListFollows()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QSignalSpy reset(e.rules(), &QAbstractItemModel::modelReset);
+        QVERIFY(!e.dirty());
+        QCOMPARE(e.addRule("  org.kde.kdenlive ", "", "b"), QString());
+        QCOMPARE(e.profile().apps.size(), 1);
+        QCOMPARE(e.profile().apps[0].app, QString("org.kde.kdenlive")); // trimmed
+        QCOMPARE(e.profile().apps[0].page, QString("b"));
+        QCOMPARE(reset.count(), 1);
+        QVERIFY(e.dirty());
+        QCOMPARE(e.rules()->rowCount(), 1);
+        QCOMPARE(role(e.rules(), 0, "app").toString(), QString("org.kde.kdenlive"));
+        QCOMPARE(role(e.rules(), 0, "page").toString(), QString("b"));
+        QCOMPARE(role(e.rules(), 0, "pageName").toString(), e.pageName("b"));
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+        // no page given: the page being edited
+        e.selectPage("b");
+        QCOMPARE(e.addRule("firefox", "Jira", ""), QString());
+        QCOMPARE(e.profile().apps[1].page, QString("b"));
+        QCOMPARE(e.profile().apps[1].title, QString("Jira"));
+    }
+    void aRuleThatWouldMakeTheFileInvalidIsRefusedAndNothingChanges()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QSignalSpy reset(e.rules(), &QAbstractItemModel::modelReset);
+        QVERIFY(!e.addRule("", "", "a").isEmpty());
+        QVERIFY(!e.addRule("   ", " ", "a").isEmpty());
+        QVERIFY(!e.addRule("x", "", "no-such-page").isEmpty());
+        QVERIFY(!e.addRule(QString(201, 'x'), "", "a").isEmpty());
+        QVERIFY(!e.addRule("x", QString(201, 'y'), "a").isEmpty());
+        QVERIFY(e.addRule(QString(200, 'x'), QString(200, 'y'), "a").isEmpty()); // the limit itself is fine
+        e.removeRule(0);
+        QVERIFY(e.profile().apps.isEmpty());
+        QVERIFY(!e.dirty());
+        QCOMPARE(reset.count(), 2); // the add and the remove only
+        for (int i = 0; i < DeckStore::MaxAppRules; ++i)
+            QCOMPARE(e.addRule(QString("app%1").arg(i), "", "a"), QString());
+        QVERIFY(e.addRule("one-too-many", "", "a").contains("64"));
+        QCOMPARE(e.profile().apps.size(), DeckStore::MaxAppRules);
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+    }
+    void changingARuleKeepsTheRowsAndRefusesWhatIsInvalid()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.addRule("kate", "", "a");
+        e.addRule("dolphin", "", "a");
+        QSignalSpy reset(e.rules(), &QAbstractItemModel::modelReset);
+        QSignalSpy changed(e.rules(), &QAbstractItemModel::dataChanged);
+        QCOMPARE(e.setRule(1, "org.kde.dolphin", "Home", "b"), QString());
+        QCOMPARE(e.profile().apps[1].app, QString("org.kde.dolphin"));
+        QCOMPARE(e.profile().apps[1].title, QString("Home"));
+        QCOMPARE(e.profile().apps[1].page, QString("b"));
+        QCOMPARE(reset.count(), 0); // typing in a row must not rebuild the list under the cursor
+        QVERIFY(changed.count() >= 1);
+        QCOMPARE(e.profile().apps[0].app, QString("kate")); // the other row is untouched
+        // changing only the application keeps the title and the page
+        QCOMPARE(e.setRuleApp(1, "konsole"), QString());
+        QCOMPARE(e.profile().apps[1].app, QString("konsole"));
+        QCOMPARE(e.profile().apps[1].title, QString("Home"));
+        QCOMPARE(e.profile().apps[1].page, QString("b"));
+        QVERIFY(!e.setRuleApp(7, "x").isEmpty());
+        // clearing the application is fine while there is a title (a rule for any application), not when there is none
+        QCOMPARE(e.setRuleApp(1, ""), QString());
+        QCOMPARE(e.profile().apps[1].app, QString());
+        QCOMPARE(e.profile().apps[1].title, QString("Home"));
+        QVERIFY(!e.setRuleApp(0, "").isEmpty());
+        QCOMPARE(e.profile().apps[0].app, QString("kate"));
+        e.setRule(1, "dolphin", "Home", "b");
+        // a page left empty keeps the rule's page
+        QCOMPARE(e.setRule(1, "dolphin", "", ""), QString());
+        QCOMPARE(e.profile().apps[1].page, QString("b"));
+        // invalid: nothing changes
+        QVERIFY(!e.setRule(1, "", "", "b").isEmpty());
+        QVERIFY(!e.setRule(1, "x", "", "zzz").isEmpty());
+        QVERIFY(!e.setRule(5, "x", "", "a").isEmpty());
+        QVERIFY(!e.setRule(-1, "x", "", "a").isEmpty());
+        QCOMPARE(e.profile().apps[1].app, QString("dolphin"));
+        QCOMPARE(e.profile().apps.size(), 2);
+        // the same values again is not an edit
+        e.revert();
+        QVERIFY(!e.dirty());
+        QCOMPARE(e.addRule("kate", "", "a"), QString());
+        e.markSaved();
+        QVERIFY(!e.dirty());
+        QCOMPARE(e.setRule(0, "kate", "", "a"), QString());
+        QVERIFY(!e.dirty());
+    }
+    void rulesAreRemovedAndReorderedWithTheListFollowing()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        for (const char *a : {"one", "two", "three"})
+            e.addRule(a, "", "a");
+        e.moveRule(0, 2);
+        QCOMPARE(role(e.rules(), 0, "app").toString(), QString("two"));
+        QCOMPARE(role(e.rules(), 2, "app").toString(), QString("one"));
+        e.moveRule(5, 0);  // nothing
+        e.moveRule(1, 1);  // nothing
+        e.moveRule(-1, 0); // nothing
+        e.moveRule(0, 3);  // nothing: there is no fourth row to move to
+        e.moveRule(0, -1);
+        QCOMPARE(e.profile().apps.size(), 3);
+        QCOMPARE(e.profile().apps[0].app, QString("two"));
+        QCOMPARE(e.profile().apps[0].app, QString("two"));
+        e.removeRule(1);
+        QCOMPARE(e.rules()->rowCount(), 2);
+        QCOMPARE(role(e.rules(), 1, "app").toString(), QString("one"));
+        e.removeRule(9); // nothing
+        e.removeRule(-1);
+        QCOMPARE(e.rules()->rowCount(), 2);
+    }
+    void theRulesListFollowsEveryWayTheProfileChanges()
+    {
+        DeckProfile p = baseProfile();
+        p.apps = {{"kate", {}, "a"}, {"dolphin", {}, "b"}};
+        ProfileEditor e;
+        e.setBase(p);
+        QCOMPARE(e.rules()->rowCount(), 2);
+        // a page is renamed: the rows say so
+        QSignalSpy changed(e.rules(), &QAbstractItemModel::dataChanged);
+        e.renamePage("b", "Videos");
+        QVERIFY(changed.count() >= 1);
+        QCOMPARE(role(e.rules(), 1, "pageName").toString(), QString("Videos"));
+        // a page is removed: its rules go and the list shrinks, and the view is told
+        QSignalSpy reset(e.rules(), &QAbstractItemModel::modelReset);
+        e.removePage("b");
+        QCOMPARE(e.rules()->rowCount(), 1);
+        QCOMPARE(reset.count(), 1);
+        // editing, then throwing the edits away
+        e.addRule("firefox", "", "a");
+        QCOMPARE(e.rules()->rowCount(), 2);
+        reset.clear();
+        e.revert();
+        QCOMPARE(reset.count(), 1);
+        QCOMPARE(e.rules()->rowCount(), 2); // back to the two saved ones, with b's rule again
+        QCOMPARE(role(e.rules(), 1, "app").toString(), QString("dolphin"));
+        // the daemon's profile changed under us
+        DeckProfile q = p;
+        q.apps = {{"konsole", {}, "a"}};
+        reset.clear();
+        e.setBase(q);
+        QCOMPARE(reset.count(), 1);
+        QCOMPARE(e.rules()->rowCount(), 1);
+        QCOMPARE(role(e.rules(), 0, "app").toString(), QString("konsole"));
+    }
+    void applicationsAreOfferedAndKnownIdsGetTheirNameAndIcon()
+    {
+        QTemporaryDir d;
+        QDir().mkpath(d.path());
+        QFile f(d.filePath("org.kde.dolphin.desktop"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("[Desktop Entry]\nType=Application\nName=Dolphin\nIcon=system-file-manager\n");
+        f.close();
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setAppCatalog(AppCatalog({d.path()}));
+        const QVariantList apps = e.installedApps();
+        QCOMPARE(apps.size(), 1);
+        QCOMPARE(apps[0].toMap()["id"].toString(), QString("org.kde.dolphin"));
+        e.addRule("ORG.KDE.DOLPHIN", "", "a"); // the id is compared without regard to case, as the matching is
+        e.addRule("some-unknown-app", "", "a");
+        QCOMPARE(role(e.rules(), 0, "appName").toString(), QString("Dolphin"));
+        QCOMPARE(role(e.rules(), 0, "appIcon").toString(), QString("system-file-manager"));
+        QCOMPARE(role(e.rules(), 1, "appName").toString(), QString());
+        QCOMPARE(role(e.rules(), 1, "appIcon").toString(), QString());
+    }
     void loadingAPresetReplacesThePagesButKeepsTheUsersLook()
     {
         QTemporaryDir d;

@@ -78,6 +78,7 @@ KCM.SimpleKCM {
             id: tabs
             Layout.fillWidth: true
             QQC2.TabButton { objectName: "deckTab"; text: i18n("Deck") }
+            QQC2.TabButton { objectName: "appsTab"; text: i18n("Applications") }
             QQC2.TabButton { objectName: "settingsTab"; text: i18n("Settings") }
         }
         StackLayout {
@@ -87,6 +88,9 @@ KCM.SimpleKCM {
                 id: deckPage
                 editor: root.editor
                 daemon: root.daemon
+            }
+            AppsPage {
+                editor: root.editor
             }
             SettingsPage {
                 editor: root.editor

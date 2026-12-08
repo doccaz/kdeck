@@ -126,6 +126,41 @@ class TstKcmQml : public QObject
         collect(m_view->rootObject(), QString::fromLatin1(name), out);
         return out;
     }
+    // Popups are children of the window's overlay, not of the root item.
+    QList<QQuickItem *> allInWindow(const char *name)
+    {
+        QList<QQuickItem *> out;
+        collect(m_view->contentItem(), QString::fromLatin1(name), out);
+        return out;
+    }
+    QQuickItem *inWindow(const char *name)
+    {
+        const auto l = allInWindow(name);
+        if (l.isEmpty())
+            qWarning("no item named %s in the window", name);
+        return l.isEmpty() ? nullptr : l.first();
+    }
+    // A Popup is not an item: it hangs off the page as an object.
+    QObject *chooser()
+    {
+        auto *o = m_view->rootObject()->findChild<QObject *>(QStringLiteral("appChooser"));
+        if (!o)
+            qWarning("no appChooser object");
+        return o;
+    }
+    // Two applications on this "machine", for choosing from.
+    void installTwoApps()
+    {
+        QDir().mkpath(m_dir.filePath("apps"));
+        auto write = [&](const char *file, const char *text) {
+            QFile f(m_dir.filePath(QStringLiteral("apps/") + QString::fromLatin1(file)));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(text);
+        };
+        write("org.kde.dolphin.desktop", "[Desktop Entry]\nType=Application\nName=Dolphin\nIcon=system-file-manager\n");
+        write("org.kde.kdenlive.desktop", "[Desktop Entry]\nType=Application\nName=Kdenlive\nIcon=kdenlive\n");
+        m_editor->setAppCatalog(AppCatalog({m_dir.filePath("apps")}));
+    }
     QObject *find(const char *name)
     {
         const auto l = all(name);
@@ -1233,6 +1268,151 @@ private Q_SLOTS:
         QVERIFY(!item("deckPage")->isVisible());
         click(item("deckTab"));
         QVERIFY(item("deckPage")->isVisible());
+    }
+
+    // --- per-application pages ----------------------------------------------------------------------
+    void theApplicationsTabListsTheRulesAndSaysWhenThereAreNone()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        QVERIFY(!item("appsPage")->isVisible());
+        click(item("appsTab"));
+        QVERIFY(item("appsPage")->isVisible());
+        QVERIFY(!item("deckPage")->isVisible());
+        QVERIFY(item("noRules")->isVisible());
+        QCOMPARE(all("ruleRow").size(), 0);
+        m_editor->addRule("org.kde.kdenlive", "", "b");
+        m_editor->addRule("firefox", "Jira", "a");
+        QTRY_COMPARE(all("ruleRow").size(), 2);
+        QVERIFY(!item("noRules")->isVisible());
+        auto apps = all("ruleApp");
+        auto titles = all("ruleTitle");
+        auto pages = all("rulePage");
+        QCOMPARE(apps.size(), 2);
+        QCOMPARE(apps[0]->property("text").toString(), QString("org.kde.kdenlive"));
+        QCOMPARE(titles[1]->property("text").toString(), QString("Jira"));
+        QCOMPARE(pages[0]->property("currentValue").toString(), QString("b"));
+        QCOMPARE(pages[0]->property("currentText").toString(), QString("Media"));
+        QCOMPARE(pages[1]->property("currentValue").toString(), QString("a"));
+        shot("apps_tab");
+    }
+    void addingARuleFromTheListOfInstalledApplications()
+    {
+        installTwoApps();
+        m_editor->selectPage("b");
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("appsTab"));
+        click(item("addRuleButton"));
+        QTRY_VERIFY(chooser()->property("opened").toBool());
+        QTRY_COMPARE(allInWindow("appItem").size(), 2);
+        QCOMPARE(allInWindow("appItem")[0]->property("text").toString(), QString("Dolphin")); // by name
+        shot("apps_chooser");
+        click(allInWindow("appItem")[1]); // Kdenlive
+        QTRY_VERIFY(!chooser()->property("opened").toBool());
+        QCOMPARE(m_editor->profile().apps.size(), 1);
+        QCOMPARE(m_editor->profile().apps[0].app, QString("org.kde.kdenlive"));
+        QCOMPARE(m_editor->profile().apps[0].page, QString("b")); // the page being edited
+        QTRY_COMPARE(all("ruleRow").size(), 1);
+        QVERIFY(m_editor->dirty());
+    }
+    void theChooserCanBeSearchedAndAnIdCanBeTyped()
+    {
+        installTwoApps();
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("appsTab"));
+        click(item("addRuleButton"));
+        QTRY_COMPARE(allInWindow("appItem").size(), 2);
+        QVERIFY(!inWindow("useTypedId")->isVisible()); // nothing typed yet
+        inWindow("appSearch")->setProperty("text", "KDEN");
+        QTRY_COMPARE(allInWindow("appItem").size(), 1);
+        QCOMPARE(allInWindow("appItem")[0]->property("text").toString(), QString("Kdenlive"));
+        inWindow("appSearch")->setProperty("text", "ORG.kde.dolph"); // also by id, which the name does not contain
+        QTRY_COMPARE(allInWindow("appItem").size(), 1);
+        QCOMPARE(allInWindow("appItem")[0]->property("text").toString(), QString("Dolphin"));
+        inWindow("appSearch")->setProperty("text", "com.example.mine");
+        QTRY_COMPARE(allInWindow("appItem").size(), 0);
+        QVERIFY(inWindow("useTypedId")->isVisible());
+        QVERIFY(inWindow("useTypedId")->property("text").toString().contains("com.example.mine"));
+        click(inWindow("useTypedId"));
+        QCOMPARE(m_editor->profile().apps.size(), 1);
+        QCOMPARE(m_editor->profile().apps[0].app, QString("com.example.mine"));
+        QTRY_VERIFY(!chooser()->property("opened").toBool());
+    }
+    void chooseOnARowChangesOnlyItsApplication()
+    {
+        installTwoApps();
+        m_editor->addRule("kate", "Notes", "b");
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("appsTab"));
+        click(all("ruleChoose")[0]);
+        QTRY_COMPARE(allInWindow("appItem").size(), 2);
+        click(allInWindow("appItem")[0]); // Dolphin
+        QCOMPARE(m_editor->profile().apps.size(), 1);
+        QCOMPARE(m_editor->profile().apps[0].app, QString("org.kde.dolphin"));
+        QCOMPARE(m_editor->profile().apps[0].title, QString("Notes"));
+        QCOMPARE(m_editor->profile().apps[0].page, QString("b"));
+        // and the row shows the application's name as a tooltip source and its icon
+        QTRY_COMPARE(all("ruleApp")[0]->property("text").toString(), QString("org.kde.dolphin"));
+    }
+    void editingARowChangesTheRuleAndAnInvalidEditIsExplainedAndUndone()
+    {
+        m_editor->addRule("kate", "", "a");
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("appsTab"));
+        edit(all("ruleTitle")[0], "Notes");
+        QCOMPARE(m_editor->profile().apps[0].title, QString("Notes"));
+        pick(all("rulePage")[0], "c");
+        QCOMPARE(m_editor->profile().apps[0].page, QString("c"));
+        QVERIFY(!item("ruleError")->isVisible());
+        edit(all("ruleTitle")[0], ""); // still has its application
+        QCOMPARE(m_editor->profile().apps[0].title, QString());
+        edit(all("ruleApp")[0], ""); // now neither: refused
+        QVERIFY(item("ruleError")->isVisible());
+        QCOMPARE(m_editor->profile().apps[0].app, QString("kate"));
+        QCOMPARE(all("ruleApp")[0]->property("text").toString(), QString("kate")); // the field shows what the rule says
+        edit(all("ruleApp")[0], "konsole");
+        QVERIFY(!item("ruleError")->isVisible());
+        QCOMPARE(m_editor->profile().apps[0].app, QString("konsole"));
+    }
+    void rulesAreReorderedAndRemovedFromTheirRows()
+    {
+        for (const char *a : {"one", "two", "three"})
+            m_editor->addRule(a, "", "a");
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("appsTab"));
+        QVERIFY(!all("ruleUp")[0]->isEnabled());
+        QVERIFY(all("ruleUp")[1]->isEnabled());
+        QVERIFY(!all("ruleDown")[2]->isEnabled());
+        click(all("ruleDown")[0]);
+        QCOMPARE(m_editor->profile().apps[0].app, QString("two"));
+        QCOMPARE(m_editor->profile().apps[1].app, QString("one"));
+        QTRY_COMPARE(all("ruleApp")[0]->property("text").toString(), QString("two"));
+        click(all("ruleUp")[2]);
+        QCOMPARE(m_editor->profile().apps[1].app, QString("three"));
+        click(all("ruleRemove")[0]);
+        QCOMPARE(m_editor->profile().apps.size(), 2);
+        QTRY_COMPARE(all("ruleRow").size(), 2);
+        QCOMPARE(all("ruleApp")[0]->property("text").toString(), QString("three"));
+        click(all("ruleRemove")[0]);
+        click(all("ruleRemove")[0]);
+        QTRY_VERIFY(item("noRules")->isVisible());
+    }
+    void aRuleFollowsItsPagesNameAndGoesWithTheDeletedPage()
+    {
+        m_editor->addRule("kate", "", "b");
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("appsTab"));
+        QCOMPARE(all("rulePage")[0]->property("currentText").toString(), QString("Media"));
+        m_editor->renamePage("b", "Videos");
+        QTRY_COMPARE(all("rulePage")[0]->property("currentText").toString(), QString("Videos"));
+        m_editor->removePage("b");
+        QTRY_COMPARE(all("ruleRow").size(), 0);
     }
 
     void emptyPagesAndTheLargeCellShowHints()

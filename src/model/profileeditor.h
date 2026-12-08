@@ -3,12 +3,14 @@
 
 #pragma once
 
+#include "appcatalog.h"
 #include "deckstore.h"
 #include "iconstore.h"
 #include "presetstore.h"
 
 #include <QAbstractListModel>
 #include <QObject>
+#include <optional>
 
 class ProfileEditor;
 
@@ -23,6 +25,23 @@ public:
     QHash<int, QByteArray> roleNames() const override;
     void refresh(); // what the rows say changed (name, selection, key count): the rows themselves stay
     void reset();   // pages were added, removed or moved
+
+private:
+    ProfileEditor *m_editor;
+};
+
+// The per-application rules, in the order they are tried: app, title, page (the id), pageName, appName and appIcon
+// (what the catalog knows the application as; empty for an id it does not know).
+class AppRulesModel : public QAbstractListModel
+{
+    Q_OBJECT
+public:
+    explicit AppRulesModel(ProfileEditor *editor);
+    int rowCount(const QModelIndex &parent = {}) const override;
+    QVariant data(const QModelIndex &index, int role) const override;
+    QHash<int, QByteArray> roleNames() const override;
+    void refresh(); // what the rows say changed (a page's name, a rule's text): the rows stay
+    void reset();   // rules were added, removed or moved
 
 private:
     ProfileEditor *m_editor;
@@ -53,6 +72,7 @@ class ProfileEditor : public QObject
     Q_OBJECT
     Q_PROPERTY(QAbstractItemModel *pages READ pages CONSTANT)
     Q_PROPERTY(QAbstractItemModel *keys READ keys CONSTANT)
+    Q_PROPERTY(QAbstractItemModel *rules READ rules CONSTANT)
     Q_PROPERTY(QString selectedPage READ selectedPage WRITE selectPage NOTIFY selectedPageChanged)
     Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged)
     // The daemon's profile changed (an edit of the file, another program) while we have unsaved edits.
@@ -78,6 +98,7 @@ public:
 
     PagesModel *pages() { return &m_pages; }
     KeysModel *keys() { return &m_keys; }
+    AppRulesModel *rules() { return &m_rules; }
     const DeckProfile &profile() const { return m_p; }
     QString toJson() const;
 
@@ -121,6 +142,22 @@ public:
     Q_INVOKABLE int pageKeyCount(const QString &id) const; // keys that show or do something
 
     // The setters for keys return an explanation when they refuse, and an empty string when they worked.
+    // Per-application pages: when a window that fits a rule is focused, the deck shows the rule's page. The first rule that
+    // fits wins. app: the application's id (its desktop file name without ".desktop", or its window class), title: a part
+    // of the window's title; either may be empty but not both. page: a page id; empty means the page being edited.
+    // These return an explanation when they refuse (and change nothing), and an empty string when they worked.
+    Q_INVOKABLE QString addRule(const QString &app, const QString &title, const QString &page);
+    Q_INVOKABLE QString setRule(int row, const QString &app, const QString &title, const QString &page);
+    // Changes only the application of a rule (what choosing from the installed applications does).
+    Q_INVOKABLE QString setRuleApp(int row, const QString &app);
+    Q_INVOKABLE void removeRule(int row);
+    Q_INVOKABLE void moveRule(int from, int to);
+    // The applications installed here, for choosing one: a list of {id, name, icon}.
+    Q_INVOKABLE QVariantList installedApps() const;
+    void setAppCatalog(const AppCatalog &catalog) { m_catalog = catalog; m_appInfo.reset(); }
+    // What the catalog knows an id as ({name, icon}); empty for an unknown one. Read once, on first use.
+    QVariantMap appInfo(const QString &id) const;
+
     Q_INVOKABLE QString setKeyText(int index, const QString &text);
     Q_INVOKABLE QString setKeyIcon(int index, const QString &path);
     // Imports a picture the user chose (any format Qt reads) as a 196x196 PNG in the icon store and uses it.
@@ -190,6 +227,9 @@ private:
     bool m_wasDirty = false;
     IconStore m_icons;
     PresetStore m_presets;
+    AppCatalog m_catalog;
+    mutable std::optional<QHash<QString, QVariantMap>> m_appInfo;
     PagesModel m_pages;
     KeysModel m_keys;
+    AppRulesModel m_rules;
 };
