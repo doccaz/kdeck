@@ -8,12 +8,16 @@
 #include "deckworld.h"
 #include "iconstore.h"
 #include "profileeditor.h"
+#include "zipbuilder.h"
 
 #include <KLocalizedContext>
 #include <KLocalizedString>
 
 #include <QDBusConnection>
 #include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -22,6 +26,7 @@
 #include <QFile>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QTemporaryFile>
 #include <QtTest>
 #include <functional>
 #include <memory>
@@ -80,6 +85,30 @@ DeckProfile demoProfile()
     p.pages = {a, b, c};
     p.start = "a";
     return p;
+}
+
+// A small export from the other program (invented content): two pages, a website key, a type-text key and page keys.
+QString writeStudioFile(const QString &dir)
+{
+    auto key = [](const QString &type, const QJsonObject &param, const QString &text) {
+        return QJsonObject{{"Action", QString("com.ulanzi.ulanzideck." + type)}, {"ActionParam", param}, {"ViewParam", QJsonArray{QJsonObject{{"Text", text}}}}};
+    };
+    auto page = [](const QJsonObject &keys) {
+        return QJsonDocument(QJsonObject{{"Controllers", QJsonArray{QJsonObject{{"Type", "Keypad"}, {"Actions", keys}}}}}).toJson();
+    };
+    const QJsonObject top{{"Device", QJsonObject{{"Model", "D200H"}}}, {"Name", "Imported demo"}, {"Pages", QJsonObject{{"Pages", QJsonArray{"x", "y"}}}}};
+    const QByteArray zip = "#Version: 2\n"
+        + ZipBuilder::build({{"i.ulanziProfile/manifest.json", QJsonDocument(top).toJson(), 8},
+                             {"i.ulanziProfile/Profiles/x/manifest.json",
+                              page({{"0_0", key("system.website", {{"Url", "https://example.com/"}}, "Web")},
+                                    {"1_0", key("system.text", {{"Text", "hi"}}, "Typed")},
+                                    {"2_0", key("page.next", {}, "Next")}}), 8},
+                             {"i.ulanziProfile/Profiles/y/manifest.json", page({{"0_0", key("page.prev", {}, "Prev")}}), 8}});
+    const QString path = dir + QStringLiteral("/export.ulanziDeckProfile");
+    QFile f(path);
+    if (f.open(QIODevice::WriteOnly))
+        f.write(zip);
+    return path;
 }
 
 } // namespace
@@ -1413,6 +1442,77 @@ private Q_SLOTS:
         QTRY_COMPARE(all("rulePage")[0]->property("currentText").toString(), QString("Videos"));
         m_editor->removePage("b");
         QTRY_COMPARE(all("ruleRow").size(), 0);
+    }
+
+    // --- importing from Ulanzi Studio ---------------------------------------------------------------------
+    void theImportButtonIsOnTheDeckTab()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        auto *b = item("importStudioButton");
+        QVERIFY(b);
+        QVERIFY(b->isVisible() && b->isEnabled());
+        QVERIFY(b->property("text").toString().contains("Studio"));
+        QVERIFY(!item("importResult")->isVisible()); // nothing said before anything was imported
+        shot("studio_import");
+    }
+    void importingAFileReplacesThePagesAndSaysWhatWasLeftOut()
+    {
+        m_editor->setIconStore(IconStore(m_dir.filePath("icons")));
+        m_view = makeView();
+        QVERIFY(m_view);
+        QVERIFY(QMetaObject::invokeMethod(item("studioImportBar"), "importFile", Q_ARG(QVariant, QUrl::fromLocalFile(writeStudioFile(m_dir.path())))));
+        auto *msg = item("importResult");
+        QVERIFY(msg->isVisible());
+        const QString text = msg->property("text").toString();
+        QVERIFY2(text.contains("Imported demo"), qPrintable(text));
+        QVERIFY2(text.contains("2 pages with 4 keys"), qPrintable(text));
+        QVERIFY2(text.contains("type text"), qPrintable(text)); // the key that could not be carried over is named
+        QVERIFY2(text.contains("Apply"), qPrintable(text));
+        QCOMPARE(m_editor->profile().pages.size(), 2);
+        QVERIFY(m_editor->dirty());
+        // the deck shows the imported keys
+        QTRY_COMPARE(cells()[0]->property("label").toString(), QString("Web"));
+        QCOMPARE(cells()[1]->property("label").toString(), QString("Typed"));
+        QCOMPARE(cells()[2]->property("label").toString(), QString("Next"));
+        QTest::qWait(700); // the message slides in
+        shot("studio_imported");
+    }
+    void aFileThatCannotBeImportedIsExplainedAndNothingChanges()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        const DeckProfile before = m_editor->profile();
+        QTemporaryFile junk;
+        QVERIFY(junk.open());
+        junk.write("not a zip");
+        junk.flush();
+        QVERIFY(QMetaObject::invokeMethod(item("studioImportBar"), "importFile", Q_ARG(QVariant, QUrl::fromLocalFile(junk.fileName()))));
+        auto *msg = item("importResult");
+        QVERIFY(msg->isVisible());
+        QVERIFY2(msg->property("text").toString().contains("not a Studio profile"), qPrintable(msg->property("text").toString()));
+        QVERIFY(m_editor->profile() == before);
+        QVERIFY(!m_editor->dirty());
+        const int errorType = msg->property("type").toInt();
+        // a success has another type than a failure
+        m_editor->setIconStore(IconStore(m_dir.filePath("icons")));
+        QVERIFY(QMetaObject::invokeMethod(item("studioImportBar"), "importFile", Q_ARG(QVariant, QUrl::fromLocalFile(writeStudioFile(m_dir.path())))));
+        QVERIFY(msg->property("type").toInt() != errorType);
+    }
+    void theMessageCanBeClosedAndComesBackForTheNextImport()
+    {
+        m_editor->setIconStore(IconStore(m_dir.filePath("icons")));
+        m_view = makeView();
+        QVERIFY(m_view);
+        const QUrl file = QUrl::fromLocalFile(writeStudioFile(m_dir.path()));
+        QVERIFY(QMetaObject::invokeMethod(item("studioImportBar"), "importFile", Q_ARG(QVariant, file)));
+        auto *msg = item("importResult");
+        QVERIFY(msg->isVisible());
+        msg->setProperty("visible", false); // what the close button does
+        QVERIFY(!msg->isVisible());
+        m_editor->revert();
+        QVERIFY(QMetaObject::invokeMethod(item("studioImportBar"), "importFile", Q_ARG(QVariant, file)));
+        QVERIFY(msg->isVisible()); // a binding broken by the close button would leave it hidden
     }
 
     void emptyPagesAndTheLargeCellShowHints()

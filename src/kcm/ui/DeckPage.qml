@@ -25,6 +25,10 @@ ColumnLayout {
         Layout.fillWidth: true
         editor: dp.editor
     }
+    StudioImportBar {
+        Layout.fillWidth: true
+        editor: dp.editor
+    }
     PageControls {
         Layout.fillWidth: true
         editor: dp.editor

@@ -2,13 +2,18 @@
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
 #include "profileeditor.h"
+#include "zipbuilder.h"
 
 #include <QAbstractItemModel>
 #include <QDir>
 #include <QFile>
 #include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QTemporaryFile>
 #include <QUrl>
 #include <QtTest>
 #include <linux/input-event-codes.h>
@@ -31,6 +36,30 @@ DeckProfile baseProfile()
     }
     p.start = "a";
     return p;
+}
+
+// A small export from the other program, written to `path`: two pages, three keys of different kinds (invented content).
+QString writeStudioFile(const QString &dir, const QString &model = QStringLiteral("D200H"))
+{
+    auto key = [](const QString &type, const QJsonObject &param, const QString &text) {
+        return QJsonObject{{"Action", QString("com.ulanzi.ulanzideck." + type)}, {"ActionParam", param}, {"ViewParam", QJsonArray{QJsonObject{{"Text", text}}}}};
+    };
+    auto page = [](const QJsonObject &keys) {
+        return QJsonDocument(QJsonObject{{"Controllers", QJsonArray{QJsonObject{{"Type", "Keypad"}, {"Actions", keys}}}}}).toJson();
+    };
+    const QJsonObject top{{"Device", QJsonObject{{"Model", model}}}, {"Name", "Imported"}, {"Pages", QJsonObject{{"Pages", QJsonArray{"x", "y"}}}}};
+    const QByteArray zip = "#Version: 2\n"
+        + ZipBuilder::build({{"i.ulanziProfile/manifest.json", QJsonDocument(top).toJson(), 8},
+                             {"i.ulanziProfile/Profiles/x/manifest.json",
+                              page({{"0_0", key("system.website", {{"Url", "https://example.com/"}}, "Web")},
+                                    {"1_0", key("system.text", {{"Text", "hi"}}, "Typed")},
+                                    {"2_0", key("page.next", {}, "Next")}}), 8},
+                             {"i.ulanziProfile/Profiles/y/manifest.json", page({{"0_0", key("page.prev", {}, "Prev")}}), 8}});
+    const QString path = dir + QStringLiteral("/export.ulanziDeckProfile");
+    QFile f(path);
+    if (f.open(QIODevice::WriteOnly))
+        f.write(zip);
+    return path;
 }
 
 QVariant role(QAbstractItemModel *m, int row, const char *name)
@@ -862,6 +891,89 @@ private Q_SLOTS:
         QCOMPARE(role(e.rules(), 0, "appIcon").toString(), QString("system-file-manager"));
         QCOMPARE(role(e.rules(), 1, "appName").toString(), QString());
         QCOMPARE(role(e.rules(), 1, "appIcon").toString(), QString());
+    }
+    // --- importing from Ulanzi Studio -------------------------------------------------------------------------
+    void importingReplacesThePagesKeepsTheUsersLookAndIsAnUnsavedEdit()
+    {
+        QTemporaryDir d, icons;
+        DeckProfile p = baseProfile();
+        p.brightness = 33;
+        p.labelStyle.size = 17;
+        p.largeCell = D200::SmallWindow::Stats;
+        p.largeCellText = "mine";
+        p.labelInset = 22;
+        p.apps = {{"kate", {}, "b"}};
+        p.name = "old name";
+        ProfileEditor e;
+        e.setIconStore(IconStore(icons.path()));
+        e.setBase(p);
+        QVERIFY(!e.dirty());
+        const QVariantMap r = e.importStudioProfile(QUrl::fromLocalFile(writeStudioFile(d.path())));
+        QVERIFY2(r["ok"].toBool(), qPrintable(r["error"].toString()));
+        QCOMPARE(r["pages"].toInt(), 2);
+        QCOMPARE(r["keys"].toInt(), 4);
+        QCOMPARE(r["name"].toString(), QString("Imported"));
+        QVERIFY(r["notes"].toStringList().filter("type text").size() == 1);
+        const DeckProfile &now = e.profile();
+        QCOMPARE(now.pages.size(), 2);
+        QCOMPARE(now.start, now.pages[0].id);
+        QCOMPARE(e.selectedPage(), now.start);
+        QCOMPARE(now.brightness, 33); // the user's own look stays
+        QCOMPARE(now.labelStyle.size, 17);
+        QCOMPARE(now.largeCell, D200::SmallWindow::Stats);
+        QCOMPARE(now.largeCellText, QString("mine"));
+        QCOMPARE(now.labelInset, 22);
+        QVERIFY(now.apps.isEmpty()); // rules named pages that are gone
+        QVERIFY(now.name.isEmpty());
+        QVERIFY(e.dirty());
+        QCOMPARE(e.pages()->rowCount(), 2);
+        QCOMPARE(role(e.keys(), 0, "text").toString(), QString("Web"));
+        QCOMPARE(e.rules()->rowCount(), 0);
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+        // and Reset takes it all back
+        e.revert();
+        QVERIFY(!e.dirty());
+        QCOMPARE(e.profile().pages.size(), 3);
+        QCOMPARE(e.profile().apps.size(), 1);
+    }
+    void aFileThatCannotBeImportedChangesNothingAndSaysWhy()
+    {
+        QTemporaryDir d;
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setBrightness(40);
+        const DeckProfile before = e.profile();
+        const bool dirtyBefore = e.dirty();
+        QSignalSpy changed(&e, &ProfileEditor::profileChanged);
+        // not a local file, a missing file, a file that is not a zip, a profile of another model
+        QTemporaryFile junk;
+        QVERIFY(junk.open());
+        junk.write("not a zip");
+        junk.flush();
+        for (const QUrl &u : {QUrl("https://example.com/x.ulanziDeckProfile"), QUrl::fromLocalFile(d.filePath("missing")), QUrl::fromLocalFile(junk.fileName()),
+                              QUrl::fromLocalFile(writeStudioFile(d.path(), "AU05"))}) {
+            const QVariantMap r = e.importStudioProfile(u);
+            QVERIFY2(!r["ok"].toBool(), qPrintable(u.toString()));
+            QVERIFY(!r["error"].toString().isEmpty());
+        }
+        QVERIFY(e.profile() == before);
+        QCOMPARE(e.dirty(), dirtyBefore);
+        QCOMPARE(changed.count(), 0);
+        QCOMPARE(e.selectedPage(), before.start);
+    }
+    void importingSelectsTheFirstPageAndTheModelsFollow()
+    {
+        QTemporaryDir d, icons;
+        ProfileEditor e;
+        e.setIconStore(IconStore(icons.path()));
+        e.setBase(baseProfile());
+        e.selectPage("c");
+        QSignalSpy sel(&e, &ProfileEditor::selectedPageChanged), pagesReset(e.pages(), &QAbstractItemModel::modelReset);
+        QVERIFY(e.importStudioProfile(QUrl::fromLocalFile(writeStudioFile(d.path())))["ok"].toBool());
+        QVERIFY(sel.count() >= 1);
+        QVERIFY(pagesReset.count() >= 1);
+        QCOMPARE(e.pages()->rowCount(), 2);
+        QCOMPARE(e.selectedPageRow(), 0);
     }
     void loadingAPresetReplacesThePagesButKeepsTheUsersLook()
     {

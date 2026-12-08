@@ -7,6 +7,7 @@
 #include "deckstore.h"
 #include "iconstore.h"
 #include "presetstore.h"
+#include "studioimport.h"
 
 #include <QAbstractListModel>
 #include <QObject>
@@ -177,6 +178,10 @@ public:
     void setPresetStore(const PresetStore &store) { m_presets = store; }
     Q_INVOKABLE QVariantList presets() const;
     Q_INVOKABLE QString loadPreset(const QString &id);
+    // Brings a layout exported from Ulanzi Studio across (see StudioImport). Like a preset it replaces the pages and the start
+    // page, keeps the user's look, drops the per-application rules (they name pages that are gone), and is an unsaved edit.
+    // Returns {ok, error, notes (what could not be carried over), pages, keys, name}; on failure nothing changes.
+    Q_INVOKABLE QVariantMap importStudioProfile(const QUrl &file);
     // kind: none, keys, click, scroll, run, macro, notify, next, prev, back, goto, folder.
     //   text: the combination (keys), left/middle/right (click), up/down/left/right (scroll), the command (run),
     //   the steps (macro), "Title | body" (notify) or the page id (goto, folder). hold: keep it down while the key is held. amount: scroll notches.
@@ -217,6 +222,9 @@ private:
     // -2 only shared settings changed; -3 only page rows changed (a name, the start page).
     // pagesStructure: pages were added, removed or moved.
     void edited(int keyIndex = -1, bool pagesStructure = false);
+    // The pages of `next` with everything that is the user's own (brightness, labels, large cell) taken from the current copy.
+    DeckProfile keepingUsersLook(DeckProfile next) const;
+    void adopt(const DeckProfile &next); // replaces the pages: selection, models and signals
     void follow(const DeckProfile &p);  // m_p = p, fix the selection, refresh everything
     void setExternal(bool on);
 

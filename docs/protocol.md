@@ -176,3 +176,23 @@ The dispatcher special-cases position 13 (col 3, row 2): the large 2x1 cell from
   `uuid`, `actionid`, `pluginUuid`, `sendToPropertyInspector`, `protocolID`. Handshake and port: [?].
 - Profiles: `*.ulanziDeckProfile` = zip of `Profiles/<uuid>/{Images,Files}` plus JSON, `Version` 1.0 / 2.0.
 - Config: `device_type_source.json` (D200: 5x3, LargeItem 3_2 = [2,1]), `setting.json` (brightness, font).
+
+## Ulanzi Studio profile files (`.ulanziDeckProfile`), from the samples the installer carries (2026-12-08)
+- **The file is not a plain zip**: it starts with a text line `#Version: 2` and a newline, then the zip data, so every offset inside the zip is
+  shifted by 12 bytes. A reader has to work out the prefix from where the central directory really is (Python's `zipfile` does; a strict reader says
+  "damaged"). Everything sits in one top folder `<uuid>.ulanziProfile/`.
+- Top `manifest.json`: `Device{Model, UUID}` (all D200 files say `D200H`, even those in the `D200`, `D200H` and `D200X` folders), `Icon`, `Name`,
+  `Pages{Current, Pages[uuid...]}` (only the top-level pages: folder pages are not listed), `Version` 2.
+- `Profiles/<uuid>/manifest.json` per page: `Controllers[]` with `Type` `Keypad` (the keys) and `Encoder` (empty on the D200), `Name` and `Icon` (empty in the samples).
+  Keypad `Actions` is keyed `"col_row"`, col 0..4, row 0..2; **col 3 and 4 only exist on rows 0 and 1** (row 2 holds three keys and the wide cell, and `3_2`/`4_2` are not used
+  in the samples). Index = row * 5 + col, as in the upload. A stray non-object `"Icon"` entry can sit among the keys.
+- A key: `Action` (`com.ulanzi.ulanzideck.` + `page.next|prev|back|folder`, `system.website|hotkey|multimedia|text|open`, also `keylogic.trigger`,
+  `com.ulanzi.deck.popkey.pop`, `com.ulanzi.dial.system.hotkey`), `ActionID` (a per-key uuid), `ActionParam`, `Name` (a generic title in the system language),
+  `State`, `LinkedTitle`, `ViewParam[{Icon, IconDef, IconEx, Text}]`. `Icon` is the picture in the page's `Images/` folder, `IconDef` Studio's stock glyph, **`IconEx` is a
+  Windows path on the author's machine and must be ignored**.
+- Parameters seen: website `{Url}`, hotkey `{Hotkey}` (`Ctrl+Shift+D`, `Win+Alt+R`, and on a Chinese system `回车`, `空格`, `NumPad 回车`, `R-Alt`),
+  multimedia `{Hotkey}` (`Volumn_Up`, `Volumn_Down`, `Volumn_Mute` (sic), `Play_Pause`, `Next_Track`, `Prev_Track`), text `{Text, Enter?}`, open `{Path}` (a Windows
+  program name or path), folder `{ProfileUUID}`, back/next/prev `{}` (or `{Icon}`).
+- Counts in the two D200 samples, used as a check of the importer: Default Profile has 6 pages (1 listed + 5 folders), 33 website, 12 text, 7 open, 2 hotkey, 6 multimedia, 5 folder
+  and 5 back keys; AI Solutions has 3 pages with 33 website keys and 2 next and 2 prev keys.
+

@@ -608,13 +608,8 @@ QVariantList ProfileEditor::presets() const
     return out;
 }
 
-QString ProfileEditor::loadPreset(const QString &id)
+DeckProfile ProfileEditor::keepingUsersLook(DeckProfile next) const
 {
-    QString err;
-    const auto preset = m_presets.load(id, &err);
-    if (!preset)
-        return err;
-    DeckProfile next = *preset;
     next.brightness = m_p.brightness;       // the user's own settings stay
     next.labelStyle = m_p.labelStyle;
     next.largeCell = m_p.largeCell;
@@ -623,14 +618,51 @@ QString ProfileEditor::loadPreset(const QString &id)
     next.largeCellTwelveHour = m_p.largeCellTwelveHour;
     next.largeCellLabelSize = m_p.largeCellLabelSize;
     next.labelInset = m_p.labelInset;
-    next.name.clear();                      // and a preset's name is not copied into their file
+    next.name.clear();                      // and a name or description from outside is not copied into their file
     next.description.clear();
+    next.apps.clear();                      // rules name pages of the old set, which are gone
+    return next;
+}
+
+void ProfileEditor::adopt(const DeckProfile &next)
+{
     m_p = next;
     m_selected = m_p.start;
     Q_EMIT selectedPageChanged();
     Q_EMIT settingsChanged();
     edited(-1, true);
+}
+
+QString ProfileEditor::loadPreset(const QString &id)
+{
+    QString err;
+    const auto preset = m_presets.load(id, &err);
+    if (!preset)
+        return err;
+    adopt(keepingUsersLook(*preset));
     return {};
+}
+
+QVariantMap ProfileEditor::importStudioProfile(const QUrl &file)
+{
+    QVariantMap out;
+    out[QStringLiteral("ok")] = false;
+    if (!file.isLocalFile()) {
+        out[QStringLiteral("error")] = QStringLiteral("Choose a file on this computer.");
+        return out;
+    }
+    const StudioImportResult r = StudioImport(m_icons).fromFile(file.toLocalFile());
+    if (!r.ok()) {
+        out[QStringLiteral("error")] = r.error;
+        return out;
+    }
+    adopt(keepingUsersLook(r.profile));
+    out[QStringLiteral("ok")] = true;
+    out[QStringLiteral("notes")] = r.notes;
+    out[QStringLiteral("pages")] = r.pages;
+    out[QStringLiteral("keys")] = r.keys;
+    out[QStringLiteral("name")] = r.profileName;
+    return out;
 }
 
 QString ProfileEditor::setKeyThemeIcon(int index, const QString &spec)
