@@ -30,12 +30,21 @@ ColumnLayout {
         { value: "run", text: i18n("Run a command") },
         { value: "macro", text: i18n("Macro") },
         { value: "notify", text: i18n("Show a notification") },
+        { value: "text", text: i18n("Type some text") },
         { value: "next", text: i18n("Next page") },
         { value: "prev", text: i18n("Previous page") },
         { value: "back", text: i18n("Back (leave a folder)") },
         { value: "goto", text: i18n("Go to a page") },
         { value: "folder", text: i18n("Open a page as a folder") }
     ]
+    // The shortcuts that paste: most programs, terminals, and the old one. A shortcut from a hand-edited file that is none of
+    // these is kept as an extra entry, so choosing nothing never changes it.
+    readonly property var standardPastes: [
+        { value: "ctrl+v", text: i18n("Ctrl+V (most programs)") },
+        { value: "ctrl+shift+v", text: i18n("Ctrl+Shift+V (terminals)") },
+        { value: "shift+insert", text: i18n("Shift+Insert") }
+    ]
+    property var pasteChoices: standardPastes
     // These need nothing typed, so choosing them applies at once; the others wait for the text.
     readonly property var immediate: ["none", "next", "prev", "back", "click", "scroll", "goto", "folder"]
 
@@ -48,6 +57,14 @@ ColumnLayout {
         runField.text = c && c.kind === "run" ? c.actionText : ""
         macroField.text = c && c.kind === "macro" ? c.actionText : ""
         notifyField.text = c && c.kind === "notify" ? c.actionText : ""
+        typeField.text = c && c.kind === "text" ? c.actionText : ""
+        typeEnterBox.checked = c && c.kind === "text" ? editor.keyTypeEnter(c.cellIndex) : false
+        const paste = c && c.kind === "text" ? editor.keyTypePaste(c.cellIndex) : "ctrl+v" // c.cellIndex: keyIndex may not have caught up yet
+        let known = false
+        for (const s of standardPastes)
+            known = known || s.value === paste
+        pasteChoices = known ? standardPastes : standardPastes.concat([{ value: paste, text: paste }])
+        pasteBox.currentIndex = pasteBox.indexOfValue(paste)
         buttonBox.currentIndex = buttonBox.indexOfValue(c && c.kind === "click" ? c.actionText : "left")
         directionBox.currentIndex = directionBox.indexOfValue(c && c.kind === "scroll" ? c.actionText : "up")
         notchesBox.value = c && c.kind === "scroll" ? c.amount : 1
@@ -60,6 +77,10 @@ ColumnLayout {
     function apply() {
         if (keyIndex < 0)
             return
+        if (draftKind === "text") { // typed text has more to it than one string
+            error = editor.setKeyTypeAction(keyIndex, typeField.text, typeEnterBox.checked, pasteBox.currentValue)
+            return
+        }
         let text = ""
         switch (draftKind) {
         case "keys": text = keysField.text.trim(); break
@@ -305,6 +326,45 @@ ColumnLayout {
             visible: ed.draftKind === "notify"
             placeholderText: i18n("Title | text (the text is optional)")
             onEditingFinished: ed.apply()
+        }
+        QQC2.ScrollView {
+            Kirigami.FormData.label: i18n("Text:")
+            Layout.fillWidth: true
+            Layout.preferredHeight: Kirigami.Units.gridUnit * 5
+            visible: ed.draftKind === "text"
+            QQC2.TextArea {
+                id: typeField
+                objectName: "typeField"
+                wrapMode: TextEdit.Wrap
+                placeholderText: i18n("The text to send, for example Thanks, received! 👍")
+                // applied when you leave the box: pressing Enter here adds a line break
+                onActiveFocusChanged: if (!activeFocus && ed.draftKind === "text") ed.apply()
+            }
+        }
+        QQC2.CheckBox {
+            id: typeEnterBox
+            objectName: "typeEnterBox"
+            visible: ed.draftKind === "text"
+            text: i18n("Press Enter afterwards (for example to send a chat message)")
+            onClicked: ed.apply()
+        }
+        QQC2.ComboBox {
+            id: pasteBox
+            objectName: "pasteBox"
+            Kirigami.FormData.label: i18n("Paste with:")
+            visible: ed.draftKind === "text"
+            textRole: "text"
+            valueRole: "value"
+            model: ed.pasteChoices
+            onActivated: ed.apply()
+        }
+        QQC2.Label {
+            objectName: "typeNote"
+            Layout.fillWidth: true
+            visible: ed.draftKind === "text"
+            wrapMode: Text.Wrap
+            color: Kirigami.Theme.disabledTextColor
+            text: i18n("The text is pasted through the clipboard (Klipper), so emoji and every keyboard layout work. Your clipboard is put back afterwards, but only if it held text: a copied picture is lost. Klipper's history will show the text. Terminals paste with Ctrl+Shift+V.")
         }
         QQC2.ComboBox {
             id: pageBox

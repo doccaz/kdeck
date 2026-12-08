@@ -70,6 +70,61 @@ ActionBindings bindings(std::initializer_list<std::pair<int, Action>> list)
     return b;
 }
 
+// The desktop's clipboard, answering later like the real one. Every call is logged as "<what>@<key events so far>" so that the order
+// of clipboard calls and key presses can be checked together.
+struct FakeClipboard : Clipboard {
+    const FakeSender *sender = nullptr;
+    QString contents;
+    bool readOk = true;
+    bool writeOk = true;
+    bool answers = true;             ///< false: the service never answers
+    bool immediate = false;          ///< answer inside the call instead of later
+    int reads = 0;
+    QString replaceOnSecondRead;     ///< what "the user copies" before the second read (null = nothing)
+    bool answerTwice = false;        ///< every answer comes a second time, with other contents for a read
+    std::function<void(const QString &)> onWrite;
+    QStringList log;
+    QString at(const QString &what) const { return what + QLatin1Char('@') + QString::number(sender ? sender->events.size() : 0); }
+    void read(ReadDone done) override
+    {
+        log << at(QStringLiteral("read"));
+        if (++reads == 2 && !replaceOnSecondRead.isNull())
+            contents = replaceOnSecondRead;
+        if (!answers)
+            return;
+        const bool ok = readOk;
+        const QString now = contents;
+        if (immediate)
+            done(ok, now);
+        else
+            QTimer::singleShot(0, [done, ok, now] { done(ok, now); });
+        if (answerTwice)
+            QTimer::singleShot(1, [done, ok] { done(ok, QStringLiteral("DUPLICATE ANSWER")); });
+    }
+    void write(const QString &text, WriteDone done) override
+    {
+        log << at(QStringLiteral("write:") + text);
+        if (writeOk)
+            contents = text;
+        if (onWrite)
+            onWrite(text);
+        if (!answers)
+            return;
+        const bool ok = writeOk;
+        if (immediate)
+            done(ok);
+        else
+            QTimer::singleShot(0, [done, ok] { done(ok); });
+        if (answerTwice)
+            QTimer::singleShot(1, [done, ok] { done(ok); });
+    }
+};
+
+Action textAction(const QString &text, bool enter = false, const QString &paste = QString())
+{
+    return *Action::fromTypedText(text, enter, paste);
+}
+
 } // namespace
 
 class TstActionEngine : public QObject
@@ -81,6 +136,7 @@ class TstActionEngine : public QObject
     bool launchSucceeds = true;
     QList<std::pair<QString, QString>> notified;
     bool notifySucceeds = true;
+    FakeClipboard clip;
 
     void press(int k) { engine->onKey(k, true); }
     void release(int k) { engine->onKey(k, false); }
@@ -94,7 +150,12 @@ private Q_SLOTS:
         launchSucceeds = true;
         notified.clear();
         notifySucceeds = true;
+        clip = FakeClipboard();
+        clip.sender = &sender;
+        clip.contents = QStringLiteral("mine");
         engine = new ActionEngine(&sender, this);
+        engine->setClipboard(&clip);
+        engine->setTextTimings({5, 10, 10, 200}); // fast, so the tests do not wait
         // nor show a real notification
         engine->setNotifier([this](const QString &title, const QString &body) {
             notified.append({title, body});
@@ -110,6 +171,230 @@ private Q_SLOTS:
     {
         delete engine;
         engine = nullptr;
+    }
+
+    // ---- sending text --------------------------------------------------------------------------
+    // Paste shortcut: ctrl+v is KEY_LEFTCTRL then KEY_V, released backwards.
+    static Events pasteEvents() { return Events{{KEY_LEFTCTRL, true}, {KEY_V, true}, {KEY_V, false}, {KEY_LEFTCTRL, false}}; }
+    void textIsPastedThroughTheClipboardAndTheClipboardIsPutBack()
+    {
+        bind({{0, textAction(QStringLiteral("hello"))}});
+        press(0);
+        QTRY_COMPARE(clip.log.size(), 4);
+        QTRY_COMPARE(clip.contents, QStringLiteral("mine"));
+        // save, set, (paste), look again, put back: the paste sits between the set and the second read
+        QCOMPARE(clip.log, (QStringList{"read@0", "write:hello@0", "read@4", "write:mine@4"}));
+        QCOMPARE(sender.events, pasteEvents());
+        QVERIFY(engine->error().isEmpty());
+        QVERIFY(sender.down().isEmpty());
+    }
+    void enterComesAfterThePasteAndBeforeTheClipboardIsPutBack()
+    {
+        bind({{0, textAction(QStringLiteral("hi"), true)}});
+        press(0);
+        QTRY_COMPARE(clip.log.size(), 4);
+        Events expected = pasteEvents();
+        expected << std::pair<int, bool>{KEY_ENTER, true} << std::pair<int, bool>{KEY_ENTER, false};
+        QCOMPARE(sender.events, expected);
+        QCOMPARE(clip.log, (QStringList{"read@0", "write:hi@0", "read@6", "write:mine@6"}));
+    }
+    void withoutEnterNoEnterIsSent()
+    {
+        bind({{0, textAction(QStringLiteral("hi"), false)}});
+        press(0);
+        QTRY_COMPARE(clip.log.size(), 4);
+        for (const auto &e : sender.events)
+            QVERIFY(e.first != KEY_ENTER);
+    }
+    void theTerminalShortcutIsPressedInOrderAndReleasedBackwards()
+    {
+        bind({{0, textAction(QStringLiteral("ls"), false, QStringLiteral("ctrl+shift+v"))}});
+        press(0);
+        QTRY_COMPARE(clip.log.size(), 4);
+        QCOMPARE(sender.events, (Events{{KEY_LEFTCTRL, true}, {KEY_LEFTSHIFT, true}, {KEY_V, true}, {KEY_V, false}, {KEY_LEFTSHIFT, false}, {KEY_LEFTCTRL, false}}));
+    }
+    void textGoesToTheClipboardExactlyAsWritten()
+    {
+        const QString odd = QStringLiteral("line one\n\tline two  \U0001F468‍\U0001F469‍\U0001F467 \U0001F1E7\U0001F1F7 ❤️ café");
+        bind({{0, textAction(odd)}});
+        press(0);
+        QTRY_COMPARE(clip.log.size(), 4);
+        QCOMPARE(clip.log.value(1), QStringLiteral("write:") + odd + QStringLiteral("@0"));
+        QCOMPARE(clip.contents, QStringLiteral("mine"));
+    }
+    void anEmptyClipboardIsPutBackEmptyNotLeftHoldingTheText()
+    {
+        clip.contents.clear();
+        bind({{0, textAction(QStringLiteral("secret phrase"))}});
+        press(0);
+        QTRY_COMPARE(clip.log.size(), 4);
+        QTRY_VERIFY(clip.contents.isEmpty());
+    }
+    void ifTheUserCopiedSomethingMeanwhileItIsNotOverwritten()
+    {
+        clip.replaceOnSecondRead = QStringLiteral("copied by the user");
+        bind({{0, textAction(QStringLiteral("hello"))}});
+        press(0);
+        QTRY_COMPARE(clip.reads, 2);
+        QTest::qWait(60);
+        QCOMPARE(clip.contents, QStringLiteral("copied by the user"));
+        QCOMPARE(clip.log.size(), 3); // read, write, read: no write to put back
+    }
+    void aClipboardThatCannotBeReadMeansNothingIsTyped()
+    {
+        clip.readOk = false;
+        bind({{0, textAction(QStringLiteral("hello"))}});
+        press(0);
+        QTRY_VERIFY(!engine->error().isEmpty());
+        QVERIFY2(engine->error().contains("read the clipboard"), qPrintable(engine->error()));
+        QVERIFY(sender.events.isEmpty());
+        QCOMPARE(clip.log, (QStringList{"read@0"}));
+        QCOMPARE(clip.contents, QStringLiteral("mine"));
+    }
+    void aClipboardThatCannotBeWrittenMeansNothingIsTyped()
+    {
+        clip.writeOk = false;
+        bind({{0, textAction(QStringLiteral("hello"))}});
+        press(0);
+        QTRY_VERIFY(!engine->error().isEmpty());
+        QVERIFY2(engine->error().contains("put the text"), qPrintable(engine->error()));
+        QVERIFY(sender.events.isEmpty());
+        QCOMPARE(clip.contents, QStringLiteral("mine"));
+    }
+    void aClipboardServiceThatNeverAnswersIsGivenUpOnAndLaterTextsStillWork()
+    {
+        clip.answers = false;
+        bind({{0, textAction(QStringLiteral("hello"))}});
+        press(0);
+        QTRY_VERIFY_WITH_TIMEOUT(!engine->error().isEmpty(), 1500);
+        QVERIFY2(engine->error().contains("did not answer"), qPrintable(engine->error()));
+        QVERIFY(sender.events.isEmpty());
+        clip.answers = true;
+        clip.log.clear();
+        press(0);
+        QTRY_VERIFY(sender.events == pasteEvents());
+        QTRY_COMPARE(clip.contents, QStringLiteral("mine"));
+        QVERIFY(engine->error().isEmpty());
+    }
+    void withoutAClipboardServiceTextActionsSayWhy()
+    {
+        engine->setClipboard(nullptr);
+        bind({{0, textAction(QStringLiteral("hello"))}});
+        press(0);
+        QVERIFY2(engine->error().contains("clipboard service"), qPrintable(engine->error()));
+        QVERIFY(sender.events.isEmpty());
+    }
+    void withoutAnInputDeviceTheClipboardIsNotTouched()
+    {
+        sender.up = false;
+        bind({{0, textAction(QStringLiteral("hello"))}});
+        press(0);
+        QCOMPARE(engine->error(), QStringLiteral("no uinput here"));
+        QVERIFY(clip.log.isEmpty());
+        QCOMPARE(clip.contents, QStringLiteral("mine"));
+    }
+    void ifTheInputDeviceGoesAwayAfterTheTextIsSetTheClipboardIsPutBackAndTheReasonIsReported()
+    {
+        clip.onWrite = [this](const QString &text) {
+            if (text == QStringLiteral("hello"))
+                sender.up = false; // the device vanishes right after the text is on the clipboard
+        };
+        bind({{0, textAction(QStringLiteral("hello"))}});
+        press(0);
+        QTRY_COMPARE(clip.contents, QStringLiteral("mine"));
+        QVERIFY(sender.events.isEmpty());
+        QTRY_COMPARE(engine->error(), QStringLiteral("no uinput here"));
+    }
+    void textsPressedInQuickSuccessionRunOneAfterTheOtherInOrder()
+    {
+        bind({{0, textAction(QStringLiteral("A"))}, {1, textAction(QStringLiteral("B"))}, {2, textAction(QStringLiteral("C"))}});
+        press(0);
+        press(1);
+        press(2);
+        QTRY_VERIFY_WITH_TIMEOUT(clip.log.size() == 12, 3000);
+        QTRY_COMPARE(clip.contents, QStringLiteral("mine"));
+        QStringList writes;
+        for (const QString &l : std::as_const(clip.log))
+            if (l.startsWith("write:"))
+                writes << l.section('@', 0, 0);
+        // each text saves the clipboard the previous one put back, never the previous text
+        QCOMPARE(writes, (QStringList{"write:A", "write:mine", "write:B", "write:mine", "write:C", "write:mine"}));
+        QCOMPARE(sender.events.size(), 12);
+    }
+    void tooManyWaitingTextsAreDroppedWithAnError()
+    {
+        bind({{0, textAction(QStringLiteral("T"))}});
+        for (int i = 0; i < 4 + 1; ++i)
+            press(0); // one running, three waiting, one too many
+        QVERIFY2(engine->error().contains("Too many"), qPrintable(engine->error()));
+        QTRY_VERIFY_WITH_TIMEOUT(sender.events.size() == 16, 4000);
+        QTest::qWait(150);
+        QCOMPARE(sender.events.size(), 16); // exactly four texts were sent
+        QCOMPARE(clip.contents, QStringLiteral("mine"));
+    }
+    void otherKeysWorkWhileATextIsBeingSent()
+    {
+        bind({{0, textAction(QStringLiteral("hello"))}, {1, keys({KEY_A})}});
+        press(0);
+        press(1);
+        QCOMPARE(sender.events, (Events{{KEY_A, true}, {KEY_A, false}})); // at once, not queued behind the text
+        QTRY_COMPARE(clip.contents, QStringLiteral("mine"));
+    }
+    void releasingEverythingMidwayLeavesNothingStuckAndStillPutsTheClipboardBack()
+    {
+        bind({{0, textAction(QStringLiteral("hello"), true)}});
+        press(0);
+        engine->releaseAll(); // the device went away, say
+        QTRY_COMPARE(clip.log.size(), 4);
+        QTRY_COMPARE(clip.contents, QStringLiteral("mine"));
+        QVERIFY(sender.down().isEmpty());
+    }
+    void destroyingTheEngineMidwayPutsTheClipboardBack()
+    {
+        clip.immediate = true;
+        bind({{0, textAction(QStringLiteral("hello"))}});
+        press(0);
+        QCOMPARE(clip.contents, QStringLiteral("hello")); // set, waiting to paste
+        delete engine;
+        engine = nullptr;
+        QCOMPARE(clip.contents, QStringLiteral("mine"));
+    }
+    void aServiceThatAnswersTwiceDoesNotConfuseTheSequence()
+    {
+        clip.answerTwice = true;
+        bind({{0, textAction(QStringLiteral("hello"))}});
+        press(0);
+        QTRY_VERIFY_WITH_TIMEOUT(clip.log.size() >= 4, 3000);
+        QTest::qWait(100);
+        QTRY_COMPARE(clip.contents, QStringLiteral("mine")); // never "DUPLICATE ANSWER"
+        QCOMPARE(sender.events, pasteEvents());             // pasted once
+        QCOMPARE(clip.log.size(), 4);
+    }
+    void answersThatArriveAfterAGiveUpDoNotDisturbTheNextText()
+    {
+        // a service so slow that its answer comes after the engine gave up: the late answer must be ignored
+        engine->setTextTimings({5, 10, 10, 30});
+        QList<std::function<void()>> late;
+        struct Slow : Clipboard {
+            QList<std::function<void()>> *late;
+            QString *contents;
+            void read(ReadDone d) override { late->append([d] { d(true, QStringLiteral("STALE ANSWER FROM THE OLD RUN")); }); }
+            void write(const QString &t, WriteDone d) override { *contents = t; late->append([d] { d(true); }); }
+        } slow;
+        slow.late = &late;
+        QString held = QStringLiteral("mine");
+        slow.contents = &held;
+        engine->setClipboard(&slow);
+        bind({{0, textAction(QStringLiteral("hello"))}});
+        press(0);
+        QTRY_VERIFY(!engine->error().isEmpty()); // gave up
+        engine->setClipboard(&clip);
+        press(0); // a new text
+        for (const auto &f : std::as_const(late))
+            f(); // the old answers arrive now
+        QTRY_VERIFY(sender.events == pasteEvents());
+        QTRY_COMPARE(clip.contents, QStringLiteral("mine"));
+        QCOMPARE(sender.events.size(), 4); // pasted once, by the new text only
     }
 
     // ---- keys and clicks --------------------------------------------------------------------

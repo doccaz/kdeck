@@ -913,7 +913,7 @@ private Q_SLOTS:
         QCOMPARE(r["pages"].toInt(), 2);
         QCOMPARE(r["keys"].toInt(), 4);
         QCOMPARE(r["name"].toString(), QString("Imported"));
-        QVERIFY(r["notes"].toStringList().filter("type text").size() == 1);
+        QVERIFY(r["notes"].toStringList().filter("pasting it through the clipboard").size() == 1);
         const DeckProfile &now = e.profile();
         QCOMPARE(now.pages.size(), 2);
         QCOMPARE(now.start, now.pages[0].id);
@@ -974,6 +974,98 @@ private Q_SLOTS:
         QVERIFY(pagesReset.count() >= 1);
         QCOMPARE(e.pages()->rowCount(), 2);
         QCOMPARE(e.selectedPageRow(), 0);
+    }
+    // --- typed text -------------------------------------------------------------------------------------
+    void aKeyCanTypeTextAndTheEditorShowsIt()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QCOMPARE(e.setKeyTypeAction(3, QStringLiteral("Thanks! \U0001F44D"), true, QStringLiteral("ctrl+shift+v")), QString());
+        QCOMPARE(role(e.keys(), 3, "kind").toString(), QString("text"));
+        QCOMPARE(role(e.keys(), 3, "actionText").toString(), QStringLiteral("Thanks! \U0001F44D"));
+        QVERIFY(role(e.keys(), 3, "summary").toString().startsWith("Type: Thanks!"));
+        QVERIFY(e.keyTypeEnter(3));
+        QCOMPARE(e.keyTypePaste(3), QString("ctrl+shift+v"));
+        QVERIFY(e.dirty());
+        const auto back = DeckStore::parseProfile(e.toJson().toUtf8());
+        QVERIFY2(back.ok(), qPrintable(back.error));
+        const DeckPage *page = back.profile.page(e.selectedPage());
+        const DeckKeySpec *k = nullptr;
+        for (const DeckKeySpec &x : page->keys)
+            if (x.index == 3)
+                k = &x;
+        QVERIFY(k && k->action);
+        QCOMPARE(k->action->typed, QStringLiteral("Thanks! \U0001F44D"));
+        QVERIFY(k->action->pressEnter);
+    }
+    void theDefaultPasteShortcutIsUsedWhenNoneIsGiven()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QCOMPARE(e.setKeyTypeAction(0, "hi", false, QString()), QString());
+        QCOMPARE(e.keyTypePaste(0), QString("ctrl+v"));
+        QVERIFY(!e.keyTypeEnter(0));
+        // a key that is not a text key answers with the defaults
+        QCOMPARE(e.keyTypePaste(7), QString("ctrl+v"));
+        QVERIFY(!e.keyTypeEnter(7));
+        QVERIFY(!e.keyTypeEnter(-1));
+        QVERIFY(!e.keyTypeEnter(99));
+        QCOMPARE(e.setKeyAction(8, "keys", "ctrl+c", false, 1), QString()); // a key that does something else
+        QCOMPARE(e.keyTypePaste(8), QString("ctrl+v"));
+        QVERIFY(!e.keyTypeEnter(8));
+    }
+    void textThatCannotBeTypedIsRefusedWithAReasonAndTheKeyKeepsWhatItHad()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QCOMPARE(e.setKeyTypeAction(0, "first", false, QString()), QString());
+        const DeckProfile before = e.profile();
+        for (const QString &bad : {QString(), QString(QStringLiteral("a") + QChar(0x1b)), QString(QStringLiteral("a") + QChar(0x202e)),
+                                   QString(Action::maxTextLength() + 1, QLatin1Char('x')), QString(QStringLiteral("a") + QChar(0xD83D))}) {
+            const QString why = e.setKeyTypeAction(0, bad, false, QString());
+            QVERIFY2(!why.isEmpty(), "refused with a reason");
+        }
+        QVERIFY(!e.setKeyTypeAction(0, "ok", false, QStringLiteral("ctrl+")).isEmpty());
+        QVERIFY(!e.setKeyTypeAction(0, "ok", false, QStringLiteral("ctrl+nokey")).isEmpty());
+        QVERIFY(e.profile() == before);
+        QVERIFY(!e.setKeyTypeAction(-1, "x", false, QString()).isEmpty());
+        QVERIFY(!e.setKeyTypeAction(14, "x", false, QString()).isEmpty());
+    }
+    void lineBreaksAreMadeOneKindWhenTypingText()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QCOMPARE(e.setKeyTypeAction(0, QStringLiteral("a\r\nb\rc"), false, QString()), QString());
+        QCOMPARE(role(e.keys(), 0, "actionText").toString(), QStringLiteral("a\nb\nc"));
+    }
+    void aTextKeyReplacesWhatTheKeyDidAndIsReplacedInTurn()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QCOMPARE(e.setKeyAction(2, "next", {}, false, 1), QString()); // a page key
+        QCOMPARE(role(e.keys(), 2, "kind").toString(), QString("next"));
+        QCOMPARE(e.setKeyTypeAction(2, "hello", false, QString()), QString());
+        QCOMPARE(role(e.keys(), 2, "kind").toString(), QString("text")); // no longer a page key
+        QCOMPARE(e.setKeyAction(2, "keys", "ctrl+c", false, 1), QString());
+        QCOMPARE(role(e.keys(), 2, "kind").toString(), QString("keys"));
+        QCOMPARE(e.setKeyTypeAction(2, "again", false, QString()), QString());
+        e.clearKey(2);
+        QCOMPARE(role(e.keys(), 2, "kind").toString(), QString("none"));
+    }
+    void theLargeCellCanTypeTextToo()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QCOMPARE(e.setKeyTypeAction(13, "from the wide cell", false, QString()), QString());
+        QCOMPARE(role(e.keys(), 13, "kind").toString(), QString("text"));
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+    }
+    void theGenericActionSetterDoesNotKnowAboutText()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(!e.setKeyAction(0, "text", "hello", false, 1).isEmpty()); // text has its own setter
+        QCOMPARE(role(e.keys(), 0, "kind").toString(), QString("none"));
     }
     void loadingAPresetReplacesThePagesButKeepsTheUsersLook()
     {

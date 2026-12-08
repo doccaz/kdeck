@@ -540,6 +540,145 @@ private Q_SLOTS:
         QCOMPARE(got.toJson().keys(), QStringList{QStringLiteral("0")});
     }
 
+    // ---- typed text ----------------------------------------------------------------------------
+    void typedTextBecomesATextActionWithTheDefaultPasteShortcut()
+    {
+        const auto a = Action::fromTypedText(QStringLiteral("Thanks, received!"), false);
+        QVERIFY(a);
+        QCOMPARE(a->type, Action::Text);
+        QCOMPARE(a->typed, QStringLiteral("Thanks, received!"));
+        QVERIFY(!a->pressEnter);
+        QCOMPARE(a->pasteKeyText(), QStringLiteral("ctrl+v"));
+        QCOMPARE(a->keys, Action::defaultPasteKeys());
+        QVERIFY(a->isValid());
+        QVERIFY(!a->hold);
+        const auto b = Action::fromTypedText(QStringLiteral("x"), true, QStringLiteral(" Ctrl + Shift + V "));
+        QVERIFY(b);
+        QVERIFY(b->pressEnter);
+        QCOMPARE(b->pasteKeyText(), QStringLiteral("ctrl+shift+v"));
+    }
+    void typedTextKeepsEveryRealCharacterIncludingJoinedEmoji()
+    {
+        const QString odd = QStringLiteral("café 你好 \U0001F468‍\U0001F469‍\U0001F467 ❤️ \U0001F1E7\U0001F1F7 \U0001F44D\U0001F3FD مرحبا\n\tend");
+        const auto a = Action::fromTypedText(odd, false);
+        QVERIFY(a);
+        QCOMPARE(a->typed, odd); // not one character was dropped or changed
+        QVERIFY(*Action::fromJson(a->toJson()) == *a);
+        QCOMPARE(Action::fromJson(a->toJson())->typed, odd);
+    }
+    void lineBreaksAreMadeOneKind()
+    {
+        QCOMPARE(Action::fromTypedText(QStringLiteral("a\r\nb\rc\nd"), false)->typed, QStringLiteral("a\nb\nc\nd"));
+    }
+    void typedTextThatCannotBeTypedIsRefusedWithAReason_data()
+    {
+        QTest::addColumn<QString>("text");
+        QTest::newRow("empty") << QString();
+        QTest::newRow("nul") << QString(QStringLiteral("a") + QChar(0) + QStringLiteral("b"));
+        QTest::newRow("escape") << QString(QStringLiteral("a") + QChar(0x1b) + QStringLiteral("[2J"));
+        QTest::newRow("bell") << QString(QStringLiteral("a") + QChar(7));
+        QTest::newRow("backspace") << QString(QStringLiteral("a") + QChar(8));
+        QTest::newRow("delete") << QString(QStringLiteral("a") + QChar(0x7f));
+        QTest::newRow("c1 control") << QString(QStringLiteral("a") + QChar(0x85));
+        QTest::newRow("lone high surrogate") << QString(QStringLiteral("a") + QChar(0xD83D));
+        QTest::newRow("lone low surrogate") << QString(QStringLiteral("a") + QChar(0xDC4D));
+        QTest::newRow("high surrogate then letter") << QString(QString(QChar(0xD83D)) + QStringLiteral("a"));
+        QTest::newRow("right to left override") << QString(QStringLiteral("a") + QChar(0x202e) + QStringLiteral("b"));
+        QTest::newRow("left to right embedding") << QString(QStringLiteral("a") + QChar(0x202a));
+        QTest::newRow("isolate") << QString(QStringLiteral("a") + QChar(0x2066));
+        QTest::newRow("pop isolate") << QString(QStringLiteral("a") + QChar(0x2069));
+        QTest::newRow("too long") << QString(Action::maxTextLength() + 1, QLatin1Char('x'));
+    }
+    void typedTextThatCannotBeTypedIsRefusedWithAReason()
+    {
+        QFETCH(QString, text);
+        QVERIFY(!Action::fromTypedText(text, false));
+        QVERIFY(!Action::typedTextProblem(text).isEmpty());
+    }
+    void typedTextAtTheLimitsIsAccepted()
+    {
+        QVERIFY(Action::typedTextProblem(QString(Action::maxTextLength(), QLatin1Char('x'))).isEmpty());
+        QVERIFY(Action::typedTextProblem(QStringLiteral("x")).isEmpty());
+        QVERIFY(Action::typedTextProblem(QStringLiteral("a\nb\tc")).isEmpty());
+        QVERIFY(Action::typedTextProblem(QString(QChar(0xA0))).isEmpty()); // a no-break space is a real character
+        QVERIFY(Action::typedTextProblem(QStringLiteral("​‌‍⁠️")).isEmpty()); // joiners and selectors are kept
+    }
+    void aBadPasteShortcutIsRefused()
+    {
+        QVERIFY(!Action::fromTypedText(QStringLiteral("x"), false, QStringLiteral("ctrl+")));
+        QVERIFY(!Action::fromTypedText(QStringLiteral("x"), false, QStringLiteral("ctrl+nokey")));
+        QVERIFY(!Action::fromTypedText(QStringLiteral("x"), false, QStringLiteral("a+a")));
+        QVERIFY(Action::fromTypedText(QStringLiteral("x"), false, QStringLiteral("shift+insert")));
+    }
+    void aTextActionRoundTripsThroughJson()
+    {
+        const auto a = *Action::fromTypedText(QStringLiteral("Hi \U0001F600"), true, QStringLiteral("ctrl+shift+v"));
+        const QJsonObject j = a.toJson();
+        QCOMPARE(j.value(QStringLiteral("type")).toString(), QStringLiteral("text"));
+        QCOMPARE(j.value(QStringLiteral("text")).toString(), QStringLiteral("Hi \U0001F600"));
+        QVERIFY(j.value(QStringLiteral("enter")).toBool());
+        QVERIFY(j.contains(QStringLiteral("paste")));
+        const auto back = Action::fromJson(j);
+        QVERIFY(back);
+        QVERIFY(*back == a);
+        // the defaults are not written
+        const QJsonObject plain = Action::fromTypedText(QStringLiteral("x"), false)->toJson();
+        QVERIFY(!plain.contains(QStringLiteral("enter")));
+        QVERIFY(!plain.contains(QStringLiteral("paste")));
+        QVERIFY(Action::fromJson(plain)->keys == Action::defaultPasteKeys());
+        QVERIFY(!Action::fromJson(plain)->pressEnter);
+    }
+    void aTextActionInAFileThatIsWrongIsRefused()
+    {
+        auto parse = [](const QJsonObject &o) { return Action::fromJson(o).has_value(); };
+        const QJsonObject ok{{"type", "text"}, {"text", "hi"}};
+        QVERIFY(parse(ok));
+        QVERIFY(!parse(QJsonObject{{"type", "text"}}));
+        QVERIFY(!parse(QJsonObject{{"type", "text"}, {"text", 5}}));
+        QVERIFY(!parse(QJsonObject{{"type", "text"}, {"text", ""}}));
+        QVERIFY(!parse(QJsonObject{{"type", "text"}, {"text", "hi"}, {"enter", "yes"}}));
+        QVERIFY(!parse(QJsonObject{{"type", "text"}, {"text", "hi"}, {"paste", "ctrl+v"}}));
+        QVERIFY(!parse(QJsonObject{{"type", "text"}, {"text", "hi"}, {"paste", QJsonArray{"ctrl", "nokey"}}}));
+        QVERIFY(!parse(QJsonObject{{"type", "text"}, {"text", "hi"}, {"paste", QJsonArray{}}}));
+        QVERIFY(!parse(QJsonObject{{"type", "text"}, {"text", "hi"}, {"paste", QJsonArray{5}}}));
+        QVERIFY(!parse(QJsonObject{{"type", "text"}, {"text", "hi"}, {"hold", true}}));
+        QVERIFY(!parse(QJsonObject{{"type", "text"}, {"text", QString(QStringLiteral("a") + QChar(0x1b))}}));
+        QVERIFY(!parse(QJsonObject{{"type", "text"}, {"text", QString(Action::maxTextLength() + 1, QLatin1Char('x'))}}));
+    }
+    void textActionsDifferByTextEnterAndShortcut()
+    {
+        const auto a = *Action::fromTypedText(QStringLiteral("a"), false);
+        QVERIFY(a == *Action::fromTypedText(QStringLiteral("a"), false));
+        QVERIFY(!(a == *Action::fromTypedText(QStringLiteral("b"), false)));
+        QVERIFY(!(a == *Action::fromTypedText(QStringLiteral("a"), true)));
+        QVERIFY(!(a == *Action::fromTypedText(QStringLiteral("a"), false, QStringLiteral("shift+insert"))));
+    }
+    void aTextActionCannotBeHeld()
+    {
+        Action a = *Action::fromTypedText(QStringLiteral("a"), false);
+        a.hold = true;
+        QVERIFY(!a.isValid());
+    }
+    void aTextActionSummaryShowsTheStartOfTheText()
+    {
+        QCOMPARE(Action::fromTypedText(QStringLiteral("Hello"), false)->summary(), QStringLiteral("Type: Hello"));
+        QCOMPARE(Action::fromTypedText(QStringLiteral("Hello"), true)->summary(), QStringLiteral("Type: Hello + Enter"));
+        QCOMPARE(Action::fromTypedText(QStringLiteral("a\n  b\tc"), false)->summary(), QStringLiteral("Type: a b c"));
+        const QString shown = Action::fromTypedText(QString(100, QLatin1Char('x')), false)->summary();
+        QVERIFY(shown.size() < 45);
+        QVERIFY(shown.endsWith(QChar(0x2026)));
+        QCOMPARE(Action().pasteKeyText(), QString()); // only a text action has one
+    }
+    void textActionsCanBeBoundToKeys()
+    {
+        ActionBindings b;
+        QVERIFY(b.set(3, *Action::fromTypedText(QStringLiteral("hi"), false)));
+        QVERIFY(b.get(3)->type == Action::Text);
+        Action bad;
+        bad.type = Action::Text;
+        QVERIFY(!b.set(4, bad)); // no text: not a valid action
+    }
+
 };
 
 QTEST_GUILESS_MAIN(TstAction)

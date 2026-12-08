@@ -4,6 +4,7 @@
 #include "actionengine.h"
 
 #include <QProcess>
+#include <linux/input-event-codes.h>
 
 ActionEngine::ActionEngine(InputSender *sender, QObject *parent)
     : QObject(parent)
@@ -16,11 +17,18 @@ ActionEngine::ActionEngine(InputSender *sender, QObject *parent)
     });
     m_macroTimer.setSingleShot(true);
     connect(&m_macroTimer, &QTimer::timeout, this, &ActionEngine::continueMacro);
+    m_textTimer.setSingleShot(true);
+    connect(&m_textTimer, &QTimer::timeout, this, &ActionEngine::textStep);
+    m_textCallTimer.setSingleShot(true);
+    connect(&m_textCallTimer, &QTimer::timeout, this, [this] { textFail(tr("The clipboard service did not answer")); });
     m_launcher = [](const QString &program, const QStringList &args) { return QProcess::startDetached(program, args); };
 }
 
 ActionEngine::~ActionEngine()
 {
+    // Put the clipboard back if a text was in flight and its saved contents are known (fire and forget).
+    if (m_text && m_clipboard && m_text->stage >= TextRun::Settling && m_text->stage <= TextRun::Restoring)
+        m_clipboard->write(m_text->saved, [](bool) {});
     releaseAll();
 }
 
@@ -132,6 +140,9 @@ void ActionEngine::perform(const Action &action, int key)
         for (int k : action.keys)
             down(k);
         break;
+    case Action::Text:
+        startText(action);
+        return;
     case Action::Run:
     case Action::Notify:
         return;
@@ -144,6 +155,168 @@ void ActionEngine::perform(const Action &action, int key)
         else
             for (int i = action.keys.size() - 1; i >= 0; --i)
                 up(action.keys.at(i));
+    }
+}
+
+void ActionEngine::startText(const Action &action)
+{
+    if (!m_clipboard) {
+        setError(tr("Sending text needs the clipboard service (Klipper in KDE), which is not available"));
+        return;
+    }
+    if (m_text) { // one at a time: a second press would save the first one's text as the user's clipboard
+        if (m_textQueue.size() < MaxQueuedTexts)
+            m_textQueue.append(action);
+        else
+            setError(tr("Too many texts are waiting to be sent"));
+        return;
+    }
+    m_text = TextRun{action, QString(), TextRun::Reading, ++m_textIds};
+    const quint64 id = m_text->id;
+    const QPointer<ActionEngine> self(this); // an answer can arrive after the engine is gone, or after it gave up
+    m_textCallTimer.start(m_timings.callTimeout);
+    m_clipboard->read([self, id](bool ok, const QString &text) {
+        if (self)
+            self->onTextRead(id, ok, text);
+    });
+}
+
+// The answers of the clipboard, each for one step of one text: an answer for any other step or text is ignored.
+bool ActionEngine::textIs(quint64 id, int stage) const
+{
+    return m_text && m_text->id == id && int(m_text->stage) == stage;
+}
+
+void ActionEngine::onTextRead(quint64 id, bool ok, const QString &text)
+{
+    if (!textIs(id, TextRun::Reading))
+        return;
+    m_textCallTimer.stop();
+    if (!ok) {
+        textFail(tr("Could not read the clipboard"));
+        return;
+    }
+    m_text->saved = text;
+    m_text->stage = TextRun::Writing;
+    const QPointer<ActionEngine> self(this);
+    m_textCallTimer.start(m_timings.callTimeout);
+    m_clipboard->write(m_text->action.typed, [self, id](bool wrote) {
+        if (self)
+            self->onTextWritten(id, wrote);
+    });
+}
+
+void ActionEngine::onTextWritten(quint64 id, bool ok)
+{
+    if (!textIs(id, TextRun::Writing))
+        return;
+    m_textCallTimer.stop();
+    if (!ok) {
+        textFail(tr("Could not put the text on the clipboard"));
+        return;
+    }
+    m_text->stage = TextRun::Settling;
+    m_textTimer.start(m_timings.settle);
+}
+
+void ActionEngine::tapPaste()
+{
+    const QList<int> &keys = m_text->action.keys;
+    for (int k : keys)
+        down(k);
+    for (int i = keys.size() - 1; i >= 0; --i)
+        up(keys.at(i));
+}
+
+// The waits between the steps of a text: paste, then (optionally) Enter, then put the clipboard back.
+void ActionEngine::textStep()
+{
+    if (!m_text)
+        return;
+    switch (m_text->stage) {
+    case TextRun::Settling:
+        if (!m_sender->available()) { // the text is on the clipboard already: put the old contents back, then report
+            setError(m_sender->error());
+            textRestore();
+            return;
+        }
+        tapPaste();
+        m_text->stage = TextRun::Pasted;
+        m_textTimer.start(m_timings.afterPaste);
+        return;
+    case TextRun::Pasted:
+        if (m_text->action.pressEnter && m_sender->available()) {
+            down(KEY_ENTER);
+            up(KEY_ENTER);
+            m_text->stage = TextRun::Entered;
+            m_textTimer.start(m_timings.afterEnter);
+            return;
+        }
+        [[fallthrough]];
+    case TextRun::Entered:
+        textRestore();
+        return;
+    default:
+        return;
+    }
+}
+
+void ActionEngine::textRestore()
+{
+    const quint64 id = m_text->id;
+    const QPointer<ActionEngine> self(this);
+    m_text->stage = TextRun::Restoring;
+    m_textCallTimer.start(m_timings.callTimeout);
+    m_clipboard->read([self, id](bool ok, const QString &now) {
+        if (self)
+            self->onTextRestoreRead(id, ok, now);
+    });
+}
+
+void ActionEngine::onTextRestoreRead(quint64 id, bool ok, const QString &now)
+{
+    if (!textIs(id, TextRun::Restoring))
+        return;
+    m_textCallTimer.stop();
+    // Only put the old contents back if the clipboard still holds our text: if it holds something else the user copied
+    // something in the meantime, and that must not be overwritten.
+    if (!ok || now != m_text->action.typed) {
+        textFinish();
+        return;
+    }
+    m_text->stage = TextRun::Restored;
+    const QPointer<ActionEngine> self(this);
+    m_textCallTimer.start(m_timings.callTimeout);
+    m_clipboard->write(m_text->saved, [self, id](bool wrote) {
+        if (self)
+            self->onTextRestored(id, wrote);
+    });
+}
+
+void ActionEngine::onTextRestored(quint64 id, bool ok)
+{
+    if (!textIs(id, TextRun::Restored))
+        return;
+    m_textCallTimer.stop();
+    if (!ok)
+        setError(tr("Could not put your clipboard back"));
+    textFinish();
+}
+
+void ActionEngine::textFail(const QString &why)
+{
+    setError(why);
+    textFinish();
+}
+
+void ActionEngine::textFinish()
+{
+    m_textTimer.stop();
+    m_textCallTimer.stop();
+    m_text.reset();
+    if (!m_textQueue.isEmpty()) {
+        const Action next = m_textQueue.takeFirst();
+        startText(next);
     }
 }
 

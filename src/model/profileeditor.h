@@ -182,10 +182,16 @@ public:
     // page, keeps the user's look, drops the per-application rules (they name pages that are gone), and is an unsaved edit.
     // Returns {ok, error, notes (what could not be carried over), pages, keys, name}; on failure nothing changes.
     Q_INVOKABLE QVariantMap importStudioProfile(const QUrl &file);
-    // kind: none, keys, click, scroll, run, macro, notify, next, prev, back, goto, folder.
+    // kind: none, keys, click, scroll, run, macro, notify, next, prev, back, goto, folder. (Typed text has setKeyTypeAction.)
     //   text: the combination (keys), left/middle/right (click), up/down/left/right (scroll), the command (run),
     //   the steps (macro), "Title | body" (notify) or the page id (goto, folder). hold: keep it down while the key is held. amount: scroll notches.
     Q_INVOKABLE QString setKeyAction(int index, const QString &kind, const QString &text, bool hold, int amount);
+    // Typed text, which has more to it than the other kinds: the text (any characters; it is pasted through the clipboard), whether to
+    // press Enter afterwards, and the shortcut that pastes in the target program ("ctrl+v", or empty for that; "ctrl+shift+v" in
+    // terminals). Returns an explanation when it refuses, and an empty string when it worked.
+    Q_INVOKABLE QString setKeyTypeAction(int index, const QString &text, bool enter, const QString &paste);
+    Q_INVOKABLE bool keyTypeEnter(int index) const;
+    Q_INVOKABLE QString keyTypePaste(int index) const; // "ctrl+v" for a key that is not a text key
     Q_INVOKABLE void clearKey(int index);
     // Swaps everything on two keys of the page being edited. The large cell is not a key, so an index
     // of 13 does nothing. Two empty slots do nothing either.

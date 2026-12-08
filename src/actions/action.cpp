@@ -179,7 +179,8 @@ QString quoteWord(const QString &w)
 bool Action::operator==(const Action &o) const
 {
     return type == o.type && keys == o.keys && mouseButton == o.mouseButton && hold == o.hold && scrollDirection == o.scrollDirection
-        && notches == o.notches && program == o.program && args == o.args && steps == o.steps && title == o.title && message == o.message;
+        && notches == o.notches && program == o.program && args == o.args && steps == o.steps && title == o.title && message == o.message
+        && typed == o.typed && pressEnter == o.pressEnter;
 }
 
 bool Action::isValid() const
@@ -204,6 +205,7 @@ bool Action::isValid() const
     }
     case Notify: return !hold && !title.isEmpty() && title.size() <= 100 && message.size() <= 500 && !title.contains(QChar(0)) && !message.contains(QChar(0));
     case Keys: return validKeyList(keys);
+    case Text: return !hold && typedTextProblem(typed).isEmpty() && validKeyList(keys);
     }
     return false;
 }
@@ -256,6 +258,12 @@ QJsonObject Action::toJson() const
     case Keys:
         o.insert(QStringLiteral("type"), QStringLiteral("keys"));
         o.insert(QStringLiteral("keys"), keyNames(keys));
+        break;
+    case Text:
+        o.insert(QStringLiteral("type"), QStringLiteral("text"));
+        o.insert(QStringLiteral("text"), typed);
+        if (pressEnter) o.insert(QStringLiteral("enter"), true);
+        if (keys != defaultPasteKeys()) o.insert(QStringLiteral("paste"), keyNames(keys));
         break;
     }
     if (hold) o.insert(QStringLiteral("hold"), true);
@@ -313,6 +321,25 @@ std::optional<Action> Action::fromJson(const QJsonObject &json)
         if (json.contains(QStringLiteral("text"))) {
             if (!json.value(QStringLiteral("text")).isString()) return std::nullopt;
             a.message = json.value(QStringLiteral("text")).toString();
+        }
+    } else if (type == QLatin1String("text")) {
+        a.type = Text;
+        if (!json.value(QStringLiteral("text")).isString()) return std::nullopt;
+        a.typed = json.value(QStringLiteral("text")).toString();
+        if (json.contains(QStringLiteral("enter"))) {
+            if (!json.value(QStringLiteral("enter")).isBool()) return std::nullopt;
+            a.pressEnter = json.value(QStringLiteral("enter")).toBool();
+        }
+        a.keys = defaultPasteKeys();
+        if (json.contains(QStringLiteral("paste"))) {
+            if (!json.value(QStringLiteral("paste")).isArray()) return std::nullopt;
+            a.keys.clear();
+            for (const QJsonValue &v : json.value(QStringLiteral("paste")).toArray()) {
+                if (!v.isString()) return std::nullopt;
+                const int code = KeyNames::codeFor(v.toString());
+                if (code == 0) return std::nullopt;
+                a.keys.append(code);
+            }
         }
     } else if (type == QLatin1String("macro")) {
         a.type = Macro;
@@ -420,6 +447,58 @@ QString Action::notifyText() const
 {
     if (type != Notify) return QString();
     return message.isEmpty() ? title : title + QStringLiteral(" | ") + message;
+}
+
+QList<int> Action::defaultPasteKeys()
+{
+    return {KeyNames::codeFor(QStringLiteral("ctrl")), KeyNames::codeFor(QStringLiteral("v"))};
+}
+
+QString Action::typedTextProblem(const QString &text)
+{
+    if (text.isEmpty()) return QObject::tr("Type the text to send");
+    if (text.size() > maxTextLength()) return QObject::tr("The text is too long (at most %1 characters)").arg(maxTextLength());
+    for (qsizetype i = 0; i < text.size(); ++i) {
+        const QChar ch = text.at(i);
+        const ushort u = ch.unicode();
+        if (u == 0 || (u < 0x20 && u != '\n' && u != '\t') || u == 0x7f || (u >= 0x80 && u < 0xa0))
+            return QObject::tr("The text contains a control character that cannot be typed");
+        if (u >= 0x202a && u <= 0x202e) return QObject::tr("The text contains an invisible direction override");
+        if (u >= 0x2066 && u <= 0x2069) return QObject::tr("The text contains an invisible direction override");
+        if (ch.isHighSurrogate()) {
+            if (i + 1 >= text.size() || !text.at(i + 1).isLowSurrogate()) return QObject::tr("The text contains a broken character");
+            ++i;
+        } else if (ch.isLowSurrogate()) {
+            return QObject::tr("The text contains a broken character");
+        }
+    }
+    return QString();
+}
+
+std::optional<Action> Action::fromTypedText(const QString &text, bool pressEnter, const QString &pasteKeyText)
+{
+    QString t = text;
+    t.replace(QStringLiteral("\r\n"), QStringLiteral("\n")).replace(QLatin1Char('\r'), QLatin1Char('\n')); // one kind of line break
+    if (!typedTextProblem(t).isEmpty()) return std::nullopt;
+    Action a;
+    a.type = Text;
+    a.typed = t;
+    a.pressEnter = pressEnter;
+    if (pasteKeyText.trimmed().isEmpty()) {
+        a.keys = defaultPasteKeys();
+    } else {
+        if (!keyTextProblem(pasteKeyText).isEmpty()) return std::nullopt;
+        for (const QString &name : pasteKeyText.split(QLatin1Char('+'))) a.keys.append(KeyNames::codeFor(name));
+    }
+    return a.isValid() ? std::optional<Action>(a) : std::nullopt;
+}
+
+QString Action::pasteKeyText() const
+{
+    if (type != Text) return QString();
+    QStringList names;
+    for (int k : keys) names << KeyNames::nameFor(k);
+    return names.join(QLatin1Char('+'));
 }
 
 namespace {
@@ -569,6 +648,11 @@ QString Action::summary() const
     case Run: text = QStringLiteral("Run ") + program; break;
     case Macro: return QStringLiteral("Macro: ") + macroText();
     case Notify: return QStringLiteral("Notify: ") + title;
+    case Text: {
+        QString one = typed.simplified();
+        if (one.size() > 30) one = one.left(29) + QChar(0x2026);
+        return QStringLiteral("Type: ") + one + (pressEnter ? QStringLiteral(" + Enter") : QString());
+    }
     case Keys: {
         QStringList parts;
         for (int k : keys) parts << KeyNames::displayFor(k);

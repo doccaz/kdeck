@@ -1467,7 +1467,7 @@ private Q_SLOTS:
         const QString text = msg->property("text").toString();
         QVERIFY2(text.contains("Imported demo"), qPrintable(text));
         QVERIFY2(text.contains("2 pages with 4 keys"), qPrintable(text));
-        QVERIFY2(text.contains("type text"), qPrintable(text)); // the key that could not be carried over is named
+        QVERIFY2(text.contains("through the clipboard"), qPrintable(text)); // what the text key does is said
         QVERIFY2(text.contains("Apply"), qPrintable(text));
         QCOMPARE(m_editor->profile().pages.size(), 2);
         QVERIFY(m_editor->dirty());
@@ -1513,6 +1513,103 @@ private Q_SLOTS:
         m_editor->revert();
         QVERIFY(QMetaObject::invokeMethod(item("studioImportBar"), "importFile", Q_ARG(QVariant, file)));
         QVERIFY(msg->isVisible()); // a binding broken by the close button would leave it hidden
+    }
+
+    // --- typed text -------------------------------------------------------------------------------------
+    // The text box applies when it loses the focus; tests do what that does.
+    void typeInto(const QString &text)
+    {
+        item("typeField")->setProperty("text", text);
+        QVERIFY(QMetaObject::invokeMethod(item("keyEditor"), "apply"));
+    }
+    void typingTextIsAKindWithItsOwnControls()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        QVERIFY(!item("typeField")->isVisible()); // only for this kind
+        QVERIFY(!item("typeEnterBox")->isVisible());
+        pick(item("kindBox"), "text");
+        QVERIFY(item("typeField")->isVisible());
+        QVERIFY(item("typeEnterBox")->isVisible());
+        QVERIFY(item("pasteBox")->isVisible());
+        QVERIFY(item("typeNote")->isVisible());
+        QVERIFY(item("typeNote")->property("text").toString().contains("clipboard"));
+        QVERIFY(!item("holdBox")->isVisible()); // a text is not held
+        QVERIFY(!keyOn("a", 3)); // nothing yet: no text to apply
+        typeInto(QStringLiteral("Thanks, received! \U0001F44D"));
+        QVERIFY(keyOn("a", 3) && keyOn("a", 3)->action);
+        QCOMPARE(keyOn("a", 3)->action->type, Action::Text);
+        QCOMPARE(keyOn("a", 3)->action->typed, QStringLiteral("Thanks, received! \U0001F44D"));
+        QVERIFY(!keyOn("a", 3)->action->pressEnter);
+        QCOMPARE(keyOn("a", 3)->action->pasteKeyText(), QString("ctrl+v"));
+        QVERIFY(item("actionError")->property("text").toString().isEmpty());
+    }
+    void theEnterBoxAndThePasteShortcutAreApplied()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        pick(item("kindBox"), "text");
+        typeInto("ls");
+        click(item("typeEnterBox"));
+        QVERIFY(keyOn("a", 3)->action->pressEnter);
+        pick(item("pasteBox"), "ctrl+shift+v");
+        QCOMPARE(keyOn("a", 3)->action->pasteKeyText(), QString("ctrl+shift+v"));
+        QVERIFY(keyOn("a", 3)->action->pressEnter); // still on
+        click(item("typeEnterBox"));
+        QVERIFY(!keyOn("a", 3)->action->pressEnter);
+    }
+    void textThatCannotBeTypedIsExplainedAndChangesNothing()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        pick(item("kindBox"), "text");
+        typeInto("first");
+        typeInto(QString(QStringLiteral("a") + QChar(0x1b)));
+        QVERIFY(!item("actionError")->property("text").toString().isEmpty());
+        QCOMPARE(keyOn("a", 3)->action->typed, QString("first"));
+        typeInto("second");
+        QVERIFY(item("actionError")->property("text").toString().isEmpty());
+        QCOMPARE(keyOn("a", 3)->action->typed, QString("second"));
+    }
+    void theEditorShowsWhatATextKeyAlreadyDoes()
+    {
+        m_editor->setKeyTypeAction(3, QStringLiteral("Hello \U0001F600"), true, QStringLiteral("shift+insert"));
+        m_editor->setKeyTypeAction(4, QStringLiteral("Other"), false, QString());
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        QCOMPARE(item("kindBox")->property("currentValue").toString(), QString("text"));
+        QCOMPARE(item("typeField")->property("text").toString(), QStringLiteral("Hello \U0001F600"));
+        QVERIFY(item("typeEnterBox")->property("checked").toBool());
+        QCOMPARE(item("pasteBox")->property("currentValue").toString(), QString("shift+insert"));
+        selectKey(4);
+        QCOMPARE(item("typeField")->property("text").toString(), QString("Other"));
+        QVERIFY(!item("typeEnterBox")->property("checked").toBool());
+        QCOMPARE(item("pasteBox")->property("currentValue").toString(), QString("ctrl+v"));
+    }
+    void aPasteShortcutFromAHandEditedFileIsKeptNotReplaced()
+    {
+        m_editor->setKeyTypeAction(3, "hi", false, QStringLiteral("ctrl+alt+v"));
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        QCOMPARE(item("pasteBox")->property("currentValue").toString(), QString("ctrl+alt+v")); // shown as an extra entry
+        QCOMPARE(item("pasteBox")->property("count").toInt(), 4);
+        click(item("typeEnterBox")); // any edit applies the whole key again
+        QCOMPARE(keyOn("a", 3)->action->pasteKeyText(), QString("ctrl+alt+v"));
+        selectKey(4);
+        QCOMPARE(item("pasteBox")->property("count").toInt(), 3); // and the extra entry goes away with that key
+    }
+    void aTextKeyShowsItsBadgeAndSummaryOnTheDeck()
+    {
+        m_editor->setKeyTypeAction(3, "Hello", false, QString());
+        m_view = makeView();
+        QVERIFY(m_view);
+        QCOMPARE(cells()[3]->property("kind").toString(), QString("text"));
+        QVERIFY(cells()[3]->property("summary").toString().startsWith("Type: Hello"));
     }
 
     void emptyPagesAndTheLargeCellShowHints()

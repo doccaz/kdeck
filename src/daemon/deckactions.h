@@ -5,6 +5,7 @@
 
 #include "actionengine.h"
 #include "deckservice.h"
+#include "klipperclipboard.h"
 
 // Makes the keys of the deck do things: key events from the service go to the ActionEngine, the engine's
 // bindings follow the settings, and whatever is held is let go when the device goes away or the daemon stops.
@@ -26,5 +27,6 @@ private:
     void onKey(const D200::ButtonEvent &event);
 
     DeckService *m_service;
+    KlipperClipboard m_clipboard; // for Text actions
     ActionEngine m_engine;
 };

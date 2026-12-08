@@ -363,8 +363,8 @@ private Q_SLOTS:
     {
         Pkg p;
         p.files["Profiles/a/Images/t.png"] = imageBytes("PNG");
-        p.pages["a"] = {{"0_0", act("system.text", {{"Text", "hello"}}, "Hi", "Images/t.png")},
-                        {"1_0", act("system.text", {{"Text", "again"}}, "Hi2")},
+        p.pages["a"] = {{"0_0", act("system.text", {{"Text", 5}}, "Hi", "Images/t.png")},
+                        {"1_0", act("system.text", {}, "Hi2")},
                         {"2_0", act("system.open", {{"Path", "Some Program"}}, "Open")},
                         {"3_0", act("keylogic.trigger", {}, "Logic")},
                         {"4_0", act("something.unknown", {}, "Unk")},
@@ -381,7 +381,7 @@ private Q_SLOTS:
             QVERIFY2(!k.text.isEmpty(), "the label stays");
         }
         QVERIFY(!keyAt(a, 0)->iconPath.isEmpty()); // and the picture
-        QVERIFY(notesMention(r, "Keys that type text (KDeck cannot do that yet) (2)"));
+        QVERIFY(notesMention(r, "Keys that type text KDeck cannot type (2)"));
         QVERIFY(notesMention(r, "Keys that open a Windows program or file (1)"));
         QVERIFY(notesMention(r, "Keys that use a key KDeck does not have (2)"));
         QVERIFY(notesMention(r, "Keys that use a web address KDeck will not open (2)"));
@@ -434,6 +434,88 @@ private Q_SLOTS:
         QVERIFY(t.size() <= StudioImport::MaxLabel);
         QVERIFY(!t.contains('\n') && !t.contains('\t') && !t.contains(QChar(1)));
         QVERIFY(t.startsWith("two lines and control"));
+    }
+
+    // --- typed text -------------------------------------------------------------------------------------
+    void aTextKeyBecomesATextActionWithTheTextExactlyAsGiven()
+    {
+        Pkg p;
+        const QString odd = QStringLiteral("  Thanks \U0001F44D  café \U0001F468‍\U0001F469‍\U0001F467 ");
+        p.pages["a"] = {{"0_0", act("system.text", {{"Text", odd}}, "Thx")}, {"1_0", act("system.text", {{"Text", "Received"}}, "Ok")}};
+        const auto r = run(p);
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        const DeckKeySpec *k = keyAt(r.profile.pages[0], 0);
+        QVERIFY(k && k->action);
+        QCOMPARE(k->action->type, Action::Text);
+        QCOMPARE(k->action->typed, odd); // not trimmed, not collapsed, nothing dropped
+        QVERIFY(!k->action->pressEnter);
+        QCOMPARE(k->action->pasteKeyText(), QString("ctrl+v"));
+        QCOMPARE(k->text, QString("Thx")); // the label is a separate thing
+        QVERIFY(notesMention(r, "Text keys (2) type their text by pasting it through the clipboard"));
+        QVERIFY(!notesMention(r, "Enter"));
+        QVERIFY(!notesMention(r, "line breaks"));
+        const auto back = DeckStore::parseProfile(DeckStore::serializeProfile(r.profile));
+        QVERIFY2(back.ok(), qPrintable(back.error));
+        QVERIFY(keyAt(back.profile.pages[0], 0)->action->typed == odd);
+    }
+    void theFilesPressEnterIsNeverImportedButIsReported_data()
+    {
+        QTest::addColumn<QJsonValue>("enter");
+        QTest::addColumn<bool>("asksForEnter");
+        QTest::newRow("true") << QJsonValue(true) << true;
+        QTest::newRow("one") << QJsonValue(1) << true;
+        QTest::newRow("string one") << QJsonValue(QStringLiteral("1")) << true;
+        QTest::newRow("string true") << QJsonValue(QStringLiteral("True")) << true;
+        QTest::newRow("false") << QJsonValue(false) << false;
+        QTest::newRow("zero") << QJsonValue(0) << false;
+        QTest::newRow("missing") << QJsonValue(QJsonValue::Undefined) << false;
+        QTest::newRow("null") << QJsonValue(QJsonValue::Null) << false;
+        QTest::newRow("junk") << QJsonValue(QJsonArray{1}) << false;
+    }
+    void theFilesPressEnterIsNeverImportedButIsReported()
+    {
+        QFETCH(QJsonValue, enter);
+        QFETCH(bool, asksForEnter);
+        QJsonObject param{{"Text", "ok"}};
+        if (!enter.isUndefined())
+            param["Enter"] = enter;
+        Pkg p;
+        p.pages["a"] = {{"0_0", act("system.text", param, "T")}};
+        const auto r = run(p);
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        const DeckKeySpec *k = keyAt(r.profile.pages[0], 0);
+        QVERIFY(k && k->action);
+        QVERIFY(!k->action->pressEnter); // whatever the file said
+        QCOMPARE(notesMention(r, "asked to press Enter afterwards (1)"), asksForEnter);
+    }
+    void aTextWithALineBreakHasNoActionAndIsReported()
+    {
+        Pkg p;
+        p.pages["a"] = {{"0_0", act("system.text", {{"Text", "rm -rf ~\n"}}, "Danger")}, {"1_0", act("system.text", {{"Text", "a\rb"}}, "Cr")},
+                        {"2_0", act("system.text", {{"Text", "fine"}}, "Fine")}};
+        const auto r = run(p);
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(!keyAt(r.profile.pages[0], 0)->action); // the label stays, the action does not
+        QVERIFY(!keyAt(r.profile.pages[0], 1)->action);
+        QVERIFY(keyAt(r.profile.pages[0], 2)->action);
+        QCOMPARE(keyAt(r.profile.pages[0], 0)->text, QString("Danger"));
+        QVERIFY(notesMention(r, "Text keys with line breaks (2)"));
+        QVERIFY(notesMention(r, "Text keys (1) type"));
+    }
+    void aTextThatCannotBeTypedHasNoActionAndIsReported()
+    {
+        Pkg p;
+        p.pages["a"] = {{"0_0", act("system.text", {{"Text", QString(QStringLiteral("a") + QChar(0x1b) + QStringLiteral("[2J"))}}, "Esc")},
+                        {"1_0", act("system.text", {{"Text", QString(QStringLiteral("a") + QChar(0x202e) + QStringLiteral("b"))}}, "Bidi")},
+                        {"2_0", act("system.text", {{"Text", QString(Action::maxTextLength() + 1, QLatin1Char('x'))}}, "Long")},
+                        {"3_0", act("system.text", {{"Text", QString()}}, "Empty")},
+                        {"4_0", act("system.text", {{"Text", QJsonArray{"x"}}}, "Array")}};
+        const auto r = run(p);
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        for (int i : {0, 1, 2, 3, 4})
+            QVERIFY2(!keyAt(r.profile.pages[0], i)->action, qPrintable(QString::number(i)));
+        QVERIFY(notesMention(r, "Keys that type text KDeck cannot type (5)"));
+        QCOMPARE(r.keys, 5); // the keys themselves stay
     }
 
     // --- pages and folders ------------------------------------------------------------------------------

@@ -7,14 +7,29 @@
 #include "inputsender.h"
 
 #include <QHash>
+#include <QList>
 #include <QObject>
+#include <QPointer>
 #include <QTimer>
 #include <functional>
 #include <optional>
 
+/// The desktop's clipboard, asynchronously. Both calls return at once and the callback runs later (it may never run when the
+/// service behind it is gone: the engine gives up after a while). The daemon installs Klipper's; tests install a fake.
+class Clipboard
+{
+public:
+    virtual ~Clipboard() = default;
+    using ReadDone = std::function<void(bool ok, const QString &text)>;
+    using WriteDone = std::function<void(bool ok)>;
+    virtual void read(ReadDone done) = 0;
+    virtual void write(const QString &text, WriteDone done) = 0;
+};
+
 /// Turns key presses of the deck into desktop input. A key with an action runs it when it goes down: a tap presses and
 /// releases at once, a hold keeps the keys or the mouse button down until the key comes up, a scroll repeats while held,
-/// a macro plays its steps (one at a time) and a Run action starts a program with no shell.
+/// a macro plays its steps (one at a time), a Run action starts a program with no shell and a Text action pastes its text
+/// through the clipboard (save, set, paste, optionally Enter, restore), one text at a time.
 /// Whatever is held is released when the key comes up, the bindings change, releaseAll() is called (the device went
 /// away, the daemon stops) or the engine is destroyed, so no modifier is ever left stuck. A key code used by several
 /// held actions stays down until the last of them lets go. Qt Core only; the keys are plain indexes.
@@ -36,6 +51,19 @@ public:
     /// tests replace it. Returns whether the notification could be shown.
     using Notifier = std::function<bool(const QString &title, const QString &body)>;
     void setNotifier(Notifier notifier) { m_notifier = std::move(notifier); }
+    /// The clipboard a Text action goes through. Not owned. Without one, Text actions report an error and do nothing.
+    void setClipboard(Clipboard *clipboard) { m_clipboard = clipboard; }
+    /// The waits of a Text action, in milliseconds: after the text is on the clipboard (before the paste shortcut), after the
+    /// paste (before Enter, or before the clipboard is put back), after Enter, and how long to wait for the clipboard service.
+    struct TextTimings {
+        int settle = 60;
+        int afterPaste = 300;
+        int afterEnter = 300;
+        int callTimeout = 2000;
+    };
+    void setTextTimings(const TextTimings &t) { m_timings = t; }
+    /// Texts waiting behind the one being pasted; a press beyond this is dropped with an error.
+    static constexpr int MaxQueuedTexts = 3;
     /// How often a held scroll action repeats, in milliseconds.
     void setScrollRepeatInterval(int ms) { m_scrollTimer.setInterval(ms); }
 
@@ -54,6 +82,17 @@ Q_SIGNALS:
 private:
     void perform(const Action &action, int key);
     void scrollOnce(const Action &action);
+    void startText(const Action &action);
+    void textStep();
+    bool textIs(quint64 id, int stage) const;
+    void onTextRead(quint64 id, bool ok, const QString &text);
+    void onTextWritten(quint64 id, bool ok);
+    void onTextRestoreRead(quint64 id, bool ok, const QString &now);
+    void onTextRestored(quint64 id, bool ok);
+    void textRestore();
+    void textFail(const QString &why);
+    void textFinish();
+    void tapPaste();
     void startMacro(const Action &action);
     void continueMacro();
     void abortMacro();
@@ -73,6 +112,19 @@ private:
         Action action;
         int next = 0;
     };
+    struct TextRun {
+        Action action;
+        QString saved;
+        enum Stage { Reading, Writing, Settling, Pasted, Entered, Restoring, Restored } stage = Reading;
+        quint64 id = 0;
+    };
+    Clipboard *m_clipboard = nullptr;
+    TextTimings m_timings;
+    std::optional<TextRun> m_text;
+    QList<Action> m_textQueue;
+    QTimer m_textTimer;     ///< the waits between the steps
+    QTimer m_textCallTimer; ///< gives up on a clipboard call that never answers
+    quint64 m_textIds = 0;
     std::optional<MacroRun> m_macro;
     QTimer m_macroTimer;
     QString m_error;

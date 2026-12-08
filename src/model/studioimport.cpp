@@ -117,6 +117,7 @@ struct Importer {
     QTemporaryDir tmp;
     QHash<QString, QString> pictureCache; // archive entry -> stored picture ("" = unusable)
     QMap<QString, int> skipped;           // kind of key -> how many were left without an action
+    int texts = 0, textsEnterLeftOff = 0, textsWithBreaks = 0;
     int hotkeys = 0, websites = 0, missingPictures = 0, badPictures = 0, outOfGrid = 0, danglingFolders = 0, beyondLimit = 0;
     int picturesCounter = 0;
     QStringList unknownKeys;
@@ -448,7 +449,24 @@ StudioImportResult StudioImport::fromBytes(const QByteArray &bytes) const
                     im.skipped[QStringLiteral("use a key KDeck does not have")]++;
                 }
             } else if (type == QLatin1String("system.text")) {
-                im.skipped[QStringLiteral("type text (KDeck cannot do that yet)")]++;
+                // The text exactly as it is (spaces and all). The file's "press Enter afterwards" is never imported, and a text with
+                // a line break is not imported at all: pasted into a terminal, either would run something the file chose.
+                const QJsonValue text = param.value(QStringLiteral("Text"));
+                const QString raw = text.toString();
+                if (!text.isString()) {
+                    im.skipped[QStringLiteral("type text KDeck cannot type")]++;
+                } else if (raw.contains(QLatin1Char('\n')) || raw.contains(QLatin1Char('\r'))) {
+                    ++im.textsWithBreaks;
+                } else if (const auto a = Action::fromTypedText(raw, false)) {
+                    key.action = *a;
+                    ++im.texts;
+                    const QJsonValue enter = param.value(QStringLiteral("Enter"));
+                    if ((enter.isBool() && enter.toBool()) || (enter.isDouble() && enter.toDouble() != 0)
+                        || (enter.isString() && (enter.toString() == QLatin1String("1") || enter.toString().compare(QLatin1String("true"), Qt::CaseInsensitive) == 0)))
+                        ++im.textsEnterLeftOff;
+                } else {
+                    im.skipped[QStringLiteral("type text KDeck cannot type")]++;
+                }
             } else if (type == QLatin1String("system.open")) {
                 im.skipped[QStringLiteral("open a Windows program or file")]++;
             } else if (!type.isEmpty()) {
@@ -470,6 +488,12 @@ StudioImportResult StudioImport::fromBytes(const QByteArray &bytes) const
     // Notes: what the person importing should know.
     if (im.websites)
         r.notes << QStringLiteral("Website keys (%1) open their address with xdg-open.").arg(im.websites);
+    if (im.texts)
+        r.notes << QStringLiteral("Text keys (%1) type their text by pasting it through the clipboard (Klipper), so emoji and every layout work. Your clipboard is put back afterwards.").arg(im.texts);
+    if (im.textsEnterLeftOff)
+        r.notes << QStringLiteral("Text keys that asked to press Enter afterwards (%1) do not: that is never imported, for safety. Turn it on for a key in its editor.").arg(im.textsEnterLeftOff);
+    if (im.textsWithBreaks)
+        r.notes << QStringLiteral("Text keys with line breaks (%1) keep their label and picture but have no action: pasting a line break into a terminal would run it.").arg(im.textsWithBreaks);
     if (im.hotkeys)
         r.notes << QStringLiteral("Keyboard shortcuts (%1) were copied as they are. Check that they mean the same on this desktop.").arg(im.hotkeys);
     for (auto it = im.skipped.constBegin(); it != im.skipped.constEnd(); ++it)

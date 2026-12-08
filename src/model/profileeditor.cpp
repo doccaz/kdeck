@@ -40,6 +40,7 @@ QString kindOf(const DeckKeySpec *k)
         case Action::Run: return QStringLiteral("run");
         case Action::Macro: return QStringLiteral("macro");
         case Action::Notify: return QStringLiteral("notify");
+        case Action::Text: return QStringLiteral("text");
         }
     }
     return QStringLiteral("none");
@@ -64,6 +65,7 @@ QString actionTextOf(const DeckKeySpec *k)
     case Action::Run: return a.commandText();
     case Action::Macro: return a.macroText();
     case Action::Notify: return a.notifyText();
+    case Action::Text: return a.typed;
     }
     return {};
 }
@@ -829,6 +831,39 @@ QString ProfileEditor::setKeyAction(int index, const QString &kind, const QStrin
     k->nav = nav;
     edited(index);
     return {};
+}
+
+QString ProfileEditor::setKeyTypeAction(int index, const QString &text, bool enter, const QString &paste)
+{
+    if (index < 0 || index > DeckStore::MaxKeyIndex)
+        return QStringLiteral("There is no key %1").arg(index);
+    const auto action = Action::fromTypedText(text, enter, paste);
+    if (!action) {
+        if (!paste.trimmed().isEmpty() && !Action::keyTextProblem(paste).isEmpty())
+            return Action::keyTextProblem(paste);
+        return Action::typedTextProblem(QString(text).replace(QStringLiteral("\r\n"), QStringLiteral("\n")).replace(QLatin1Char('\r'), QLatin1Char('\n')));
+    }
+    DeckKeySpec *k = keyForEdit(index);
+    if (!k)
+        return QStringLiteral("There is no page to edit");
+    k->action = action;
+    k->nav.reset();
+    edited(index);
+    return {};
+}
+
+bool ProfileEditor::keyTypeEnter(int index) const
+{
+    const DeckKeySpec *k = keySpec(index);
+    return k && k->action && k->action->type == Action::Text && k->action->pressEnter;
+}
+
+QString ProfileEditor::keyTypePaste(int index) const
+{
+    const DeckKeySpec *k = keySpec(index);
+    if (k && k->action && k->action->type == Action::Text)
+        return k->action->pasteKeyText();
+    return Action::fromTypedText(QStringLiteral("x"), false)->pasteKeyText(); // the default
 }
 
 void ProfileEditor::setBrightness(int percent)

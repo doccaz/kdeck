@@ -36,16 +36,17 @@ struct MacroStep {
 /// short macro. For keys, clicks and scrolls a "tap" happens when the button goes down, and a "hold" keeps the keys or
 /// the mouse button down (or keeps scrolling) until the button comes up.
 struct Action {
-    enum Type { Keys, Click, Scroll, Run, Macro, Notify };
+    enum Type { Keys, Click, Scroll, Run, Macro, Notify, Text };
     enum ScrollDirection { ScrollUp, ScrollDown, ScrollLeft, ScrollRight };
     static int maxKeys() { return 6; }
     static int maxNotches() { return 20; }
     static int maxSteps() { return 32; }
     static int maxWaitMs() { return 5000; }
     static int maxTotalWaitMs() { return 15000; }
+    static int maxTextLength() { return 2000; } ///< Text: characters
 
     Type type = Keys;
-    QList<int> keys;       ///< Keys: evdev key codes, pressed in this order and released in reverse
+    QList<int> keys;       ///< Keys: evdev key codes, pressed in this order and released in reverse. Text: the paste shortcut
     int mouseButton = 0;   ///< Click: BTN_LEFT / BTN_RIGHT / BTN_MIDDLE
     bool hold = false;
     int scrollDirection = ScrollUp; ///< Scroll
@@ -55,6 +56,8 @@ struct Action {
     QString title;         ///< Notify: the notification's title (required)
     QString message;       ///< Notify: its body (optional)
     QList<MacroStep> steps; ///< Macro
+    QString typed;         ///< Text: what is put into the focused window (by pasting it, so any character works)
+    bool pressEnter = false; ///< Text: press Enter after it, to send a chat message for example
 
     bool isValid() const;
     QJsonObject toJson() const;
@@ -77,6 +80,14 @@ struct Action {
     static std::optional<Action> fromNotifyText(const QString &text);
     static QString notifyTextProblem(const QString &text); ///< empty when the text is a valid notification
     QString notifyText() const;                            ///< empty unless this is a Notify action
+    /// Typed text: pasted through the clipboard, so emoji and every layout work. Line breaks and tabs are allowed; other control
+    /// characters, broken surrogate pairs and the invisible bidirectional overrides (which can make text look like something
+    /// else) are not. \a pasteKeyText is the shortcut that pastes in the target program (default ctrl+v; terminals use
+    /// ctrl+shift+v). nullopt for anything invalid; typedTextProblem says why.
+    static std::optional<Action> fromTypedText(const QString &text, bool pressEnter, const QString &pasteKeyText = QString());
+    static QString typedTextProblem(const QString &text); ///< empty when the text can be typed
+    static QList<int> defaultPasteKeys();                 ///< ctrl+v
+    QString pasteKeyText() const;                         ///< "ctrl+v"; empty unless this is a Text action
     /// "Ctrl+Shift+Z", "Hold Space", "Middle click", "Scroll down x3", "Run firefox", "Macro: ctrl+a; wait 100"
     QString summary() const;
     bool operator==(const Action &o) const;

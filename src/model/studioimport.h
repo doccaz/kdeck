@@ -16,6 +16,8 @@
 //  - pictures are decoded only as PNG, JPEG, GIF, WebP, BMP or SVG up to 4096 px, and stored as the program's own 196x196 PNGs;
 //  - the file can never choose a program to run: a website key becomes `xdg-open <address>` and only for http, https and mailto
 //    addresses, and every other kind of key either maps to a key combination or to nothing;
+//  - a text key becomes a Text action, but the file's "press Enter afterwards" is never imported and a text with a line break is
+//    left without an action (pasted into a terminal, either could run something the file chose);
 //  - the result is checked the way a saved profile is, and refused if it would not load.
 // What cannot be carried over is reported, not guessed at: the key keeps its label and picture but has no action.
 struct StudioImportResult {
