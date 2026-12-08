@@ -195,4 +195,5 @@ The dispatcher special-cases position 13 (col 3, row 2): the large 2x1 cell from
   program name or path), folder `{ProfileUUID}`, back/next/prev `{}` (or `{Icon}`).
 - Counts in the two D200 samples, used as a check of the importer: Default Profile has 6 pages (1 listed + 5 folders), 33 website, 12 text, 7 open, 2 hotkey, 6 multimedia, 5 folder
   and 5 back keys; AI Solutions has 3 pages with 33 website keys and 2 next and 2 prev keys.
+- **Pressed-key look [V, 2026-12-08, user's photos]:** while a key is held, its picture looks smaller inside a thicker bevel. It is the same picture, not another one: the keys are real caps with the screen under a dome, and the picture is seen through more glass as the cap travels down. We send one picture per key and the firmware does nothing else, so this says nothing for or against swapping pictures on press (multi-state keys are a host job).
 
