@@ -24,7 +24,9 @@
 #include <QQuickItem>
 #include <QQuickView>
 #include <QFile>
+#include <QElapsedTimer>
 #include <QSignalSpy>
+#include <QStyleHints>
 #include <QTemporaryDir>
 #include <QTemporaryFile>
 #include <QtTest>
@@ -226,12 +228,29 @@ class TstKcmQml : public QObject
             return;
         }
     }
+    // Two clicks on the same spot within the system's double-click interval are delivered as a double click, which most controls
+    // ignore, so a second quick click on the same control waits it out. The position is worked out AFTER any wait and after the
+    // control has been scrolled into view: the panel re-lays itself out when a key is applied, and a position taken earlier can by
+    // then belong to another control (a click meant for a checkbox once pressed "Add page").
+    QElapsedTimer m_lastClick;
+    QPoint m_lastClickAt;
     void click(QQuickItem *i)
     {
         QVERIFY(i);
         QVERIFY2(i->isVisible() && i->isEnabled(), qPrintable(i->objectName()));
+        auto where = [i] { return i->mapToScene(QPointF(i->width() / 2, i->height() / 2)).toPoint(); };
         reveal(i);
-        QTest::mouseClick(m_view, Qt::LeftButton, {}, i->mapToScene(QPointF(i->width() / 2, i->height() / 2)).toPoint());
+        QPoint at = where();
+        const int interval = QGuiApplication::styleHints()->mouseDoubleClickInterval() + 40;
+        if (m_lastClick.isValid() && (at - m_lastClickAt).manhattanLength() < 20 && m_lastClick.elapsed() < interval)
+            QTest::qWait(int(interval - m_lastClick.elapsed()));
+        QCoreApplication::processEvents();
+        reveal(i);
+        QCoreApplication::processEvents();
+        at = where();
+        QTest::mouseClick(m_view, Qt::LeftButton, {}, at);
+        m_lastClick.start();
+        m_lastClickAt = at;
     }
     void edit(QQuickItem *field, const QString &text)
     {
@@ -1610,6 +1629,80 @@ private Q_SLOTS:
         QVERIFY(m_view);
         QCOMPARE(cells()[3]->property("kind").toString(), QString("text"));
         QVERIFY(cells()[3]->property("summary").toString().startsWith("Type: Hello"));
+    }
+
+    // --- open and launch ------------------------------------------------------------------------------
+    void openingAWebAddressOrAFileIsAKindWithItsOwnField()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        QVERIFY(!item("openField")->isVisible());
+        pick(item("kindBox"), "open");
+        QVERIFY(item("openField")->isVisible());
+        QVERIFY(item("openFileButton")->isVisible());
+        QVERIFY(item("openNote")->isVisible());
+        QVERIFY(!keyOn("a", 3)); // nothing yet
+        edit(item("openField"), "https://example.com/start");
+        QVERIFY(keyOn("a", 3) && keyOn("a", 3)->action);
+        QCOMPARE(keyOn("a", 3)->action->type, Action::Open);
+        QCOMPARE(keyOn("a", 3)->action->target, QString("https://example.com/start"));
+        edit(item("openField"), "example.com"); // not an address
+        QVERIFY(!item("actionError")->property("text").toString().isEmpty());
+        QCOMPARE(keyOn("a", 3)->action->target, QString("https://example.com/start")); // unchanged
+        edit(item("openField"), "~/Documents/a b.pdf");
+        QVERIFY(item("actionError")->property("text").toString().isEmpty());
+        QCOMPARE(keyOn("a", 3)->action->target, QString("~/Documents/a b.pdf"));
+        selectKey(4);
+        selectKey(3);
+        QCOMPARE(item("openField")->property("text").toString(), QString("~/Documents/a b.pdf"));
+    }
+    void startingAnApplicationIsChosenFromTheInstalledOnes()
+    {
+        installTwoApps();
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        pick(item("kindBox"), "launch");
+        QVERIFY(item("launchBox")->isVisible());
+        QTRY_COMPARE(item("launchBox")->property("count").toInt(), 3); // "choose", Dolphin, Kdenlive
+        QCOMPARE(item("launchBox")->property("currentText").toString(), QString("Choose an application…"));
+        QVERIFY(!keyOn("a", 3)); // nothing until one is chosen
+        pick(item("launchBox"), "org.kde.kdenlive");
+        QVERIFY(keyOn("a", 3) && keyOn("a", 3)->action);
+        QCOMPARE(keyOn("a", 3)->action->type, Action::Launch);
+        QCOMPARE(keyOn("a", 3)->action->target, QString("org.kde.kdenlive"));
+        selectKey(4);
+        selectKey(3);
+        QCOMPARE(item("launchBox")->property("currentValue").toString(), QString("org.kde.kdenlive"));
+        QCOMPARE(item("launchBox")->property("currentText").toString(), QString("Kdenlive"));
+    }
+    void anApplicationThatIsNotInstalledIsKeptNotReplaced()
+    {
+        installTwoApps();
+        m_editor->setKeyAction(3, "launch", "org.example.gone", false, 1);
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        QTRY_COMPARE(item("launchBox")->property("count").toInt(), 4); // the three and the one that is not installed
+        QCOMPARE(item("launchBox")->property("currentValue").toString(), QString("org.example.gone"));
+        QVERIFY(item("launchBox")->property("currentText").toString().contains("not installed"));
+        click(item("clearKeyButton")); // and the extra entry does not outlive the key's application
+        selectKey(4);
+        selectKey(3);
+        pick(item("kindBox"), "launch");
+        QTRY_COMPARE(item("launchBox")->property("count").toInt(), 3);
+    }
+    void openAndLaunchKeysShowTheirBadgesAndSummaries()
+    {
+        m_editor->setKeyAction(3, "open", "https://example.com/", false, 1);
+        m_editor->setKeyAction(4, "launch", "firefox", false, 1);
+        m_view = makeView();
+        QVERIFY(m_view);
+        QCOMPARE(cells()[3]->property("kind").toString(), QString("open"));
+        QCOMPARE(cells()[3]->property("summary").toString(), QString("Open https://example.com/"));
+        QCOMPARE(cells()[4]->property("kind").toString(), QString("launch"));
+        QCOMPARE(cells()[4]->property("summary").toString(), QString("Start firefox"));
     }
 
     void emptyPagesAndTheLargeCellShowHints()

@@ -679,6 +679,163 @@ private Q_SLOTS:
         QVERIFY(!b.set(4, bad)); // no text: not a valid action
     }
 
+    // ---- open a web address or a file --------------------------------------------------------------
+    void openAcceptsWebAddressesAndPathsAndNothingElse_data()
+    {
+        QTest::addColumn<QString>("target");
+        QTest::addColumn<bool>("accepted");
+        QTest::newRow("https") << "https://example.com/" << true;
+        QTest::newRow("http") << "http://example.com" << true;
+        QTest::newRow("mailto") << "mailto:someone@example.com" << true;
+        QTest::newRow("upper case scheme") << "HTTPS://EXAMPLE.COM/X" << true;
+        QTest::newRow("query") << "https://example.com/a?b=1&c=2#top" << true;
+        QTest::newRow("shell characters stay data") << "https://example.com/a;b|c$(d)`e`&f>g" << true;
+        QTest::newRow("path") << "/home/user/Documents/report.pdf" << true;
+        QTest::newRow("path with spaces") << "/home/user/My Documents/a b.pdf" << true;
+        QTest::newRow("home path") << "~/Documents/a b.pdf" << true;
+        QTest::newRow("home itself") << "~" << true;
+        QTest::newRow("root") << "/" << true;
+        QTest::newRow("surrounding spaces trimmed") << "  https://example.com/  " << true;
+        QTest::newRow("nine hundred") << (QString("https://example.com/") + QString(880, 'a')) << true;
+        QTest::newRow("nine hundred and one") << (QString("https://example.com/") + QString(881, 'a')) << false;
+        QTest::newRow("a path of nine hundred") << (QString("/") + QString(899, 'a')) << true;
+        QTest::newRow("a path of nine hundred and one") << (QString("/") + QString(900, 'a')) << false;
+        QTest::newRow("empty") << "" << false;
+        QTest::newRow("blank") << "   " << false;
+        QTest::newRow("bare word") << "example.com" << false;
+        QTest::newRow("an option") << "--help" << false;
+        QTest::newRow("an option with a value") << "-oProxyCommand=evil" << false;
+        QTest::newRow("an option then an address") << "-x https://example.com/" << false;
+        QTest::newRow("relative path") << "docs/report.pdf" << false;
+        QTest::newRow("dot path") << "./report.pdf" << false;
+        QTest::newRow("parent path") << "../report.pdf" << false;
+        QTest::newRow("another user's home") << "~root/x" << false;
+        QTest::newRow("javascript") << "javascript:alert(1)" << false;
+        QTest::newRow("file link") << "file:///etc/passwd" << false;
+        QTest::newRow("ftp") << "ftp://example.com/" << false;
+        QTest::newRow("data") << "data:text/html,<script>1</script>" << false;
+        QTest::newRow("ssh") << "ssh://example.com/" << false;
+        QTest::newRow("address with a space") << "https://example.com/a b" << false;
+        QTest::newRow("address with a quote") << "https://example.com/\"" << false;
+        QTest::newRow("address with a backslash") << "https://example.com/\\x" << false;
+        QTest::newRow("address with a newline") << "https://example.com/\nx" << false;
+        QTest::newRow("scheme only") << "https://" << false;
+        QTest::newRow("no host") << "https:///path" << false;
+        QTest::newRow("path with a newline") << "/home/user/a\nb" << false;
+        QTest::newRow("path with a control character") << QString(QStringLiteral("/home/user/a") + QChar(0x1b)) << false;
+        QTest::newRow("path with nul") << QString(QStringLiteral("/home/user/a") + QChar(0) + QStringLiteral("b")) << false;
+    }
+    void openAcceptsWebAddressesAndPathsAndNothingElse()
+    {
+        QFETCH(QString, target);
+        QFETCH(bool, accepted);
+        const auto a = Action::fromOpenTarget(target);
+        QCOMPARE(a.has_value(), accepted);
+        QCOMPARE(Action::openTargetProblem(target).isEmpty(), accepted);
+        if (accepted) {
+            QCOMPARE(a->type, Action::Open);
+            QCOMPARE(a->target, target.trimmed());
+            QVERIFY(!a->target.startsWith(QLatin1Char('-'))); // can never be taken for an option
+            QVERIFY(a->isValid());
+            QVERIFY(*Action::fromJson(a->toJson()) == *a);
+        }
+    }
+    void otherKindsOfLinkAreRefusedWithAMessageThatSaysWhichAreAllowed()
+    {
+        for (const char *link : {"javascript:alert(1)", "file:///etc/passwd", "ftp://example.com/", "ssh://host/", "data:text/plain,x"})
+            QVERIFY2(Action::openTargetProblem(link).contains("Only http, https and mailto"), link);
+        QVERIFY(!Action::openTargetProblem("relative/path").contains("Only http, https and mailto")); // another message
+    }
+    void theWebAddressRuleIsAvailableOnItsOwn()
+    {
+        QVERIFY(Action::isWebAddress(QStringLiteral("https://example.com/x")));
+        QVERIFY(!Action::isWebAddress(QStringLiteral("/home/user/x")));
+        QVERIFY(!Action::isWebAddress(QStringLiteral("file:///etc/passwd")));
+    }
+    void anOpenActionRoundTripsAndDiffersByTarget()
+    {
+        const auto a = *Action::fromOpenTarget(QStringLiteral("https://example.com/"));
+        const QJsonObject j = a.toJson();
+        QCOMPARE(j.value(QStringLiteral("type")).toString(), QStringLiteral("open"));
+        QCOMPARE(j.value(QStringLiteral("target")).toString(), QStringLiteral("https://example.com/"));
+        QVERIFY(*Action::fromJson(j) == a);
+        QVERIFY(!(a == *Action::fromOpenTarget(QStringLiteral("https://example.org/"))));
+        QCOMPARE(a.summary(), QStringLiteral("Open https://example.com/"));
+        Action held = a;
+        held.hold = true;
+        QVERIFY(!held.isValid());
+    }
+    void anOpenActionInAFileThatIsWrongIsRefused()
+    {
+        auto parse = [](const QJsonObject &o) { return Action::fromJson(o).has_value(); };
+        QVERIFY(parse(QJsonObject{{"type", "open"}, {"target", "https://example.com/"}}));
+        QVERIFY(!parse(QJsonObject{{"type", "open"}}));
+        QVERIFY(!parse(QJsonObject{{"type", "open"}, {"target", 5}}));
+        QVERIFY(!parse(QJsonObject{{"type", "open"}, {"target", "-x"}}));
+        QVERIFY(!parse(QJsonObject{{"type", "open"}, {"target", "relative/path"}}));
+        QVERIFY(!parse(QJsonObject{{"type", "open"}, {"target", "https://example.com/"}, {"hold", true}}));
+    }
+
+    // ---- start an application --------------------------------------------------------------------
+    void launchAcceptsPlainDesktopIdsOnly_data()
+    {
+        QTest::addColumn<QString>("id");
+        QTest::addColumn<QString>("normalized"); // empty: refused
+        QTest::newRow("simple") << "firefox" << "firefox";
+        QTest::newRow("reverse dns") << "org.kde.kcalc" << "org.kde.kcalc";
+        QTest::newRow("dashes") << "google-chrome" << "google-chrome";
+        QTest::newRow("underscore and digits") << "app_2.0" << "app_2.0";
+        QTest::newRow("a subfolder id") << "kde-tool" << "kde-tool";
+        QTest::newRow("with the suffix") << "firefox.desktop" << "firefox";
+        QTest::newRow("padded") << "  firefox  " << "firefox";
+        QTest::newRow("two hundred") << QString(200, 'a') << QString(200, 'a');
+        QTest::newRow("two hundred and one") << QString(201, 'a') << "";
+        QTest::newRow("empty") << "" << "";
+        QTest::newRow("only the suffix") << ".desktop" << "";
+        QTest::newRow("starts with a dash") << "-evil" << "";
+        QTest::newRow("an option") << "--help" << "";
+        QTest::newRow("starts with a dot") << ".hidden" << "";
+        QTest::newRow("a slash") << "a/b" << "";
+        QTest::newRow("a path") << "/usr/share/applications/firefox.desktop" << "";
+        QTest::newRow("parent") << "../x" << "";
+        QTest::newRow("a space") << "a b" << "";
+        QTest::newRow("a semicolon") << "a;b" << "";
+        QTest::newRow("a quote") << "a\"b" << "";
+        QTest::newRow("a newline") << "a\nb" << "";
+        QTest::newRow("unicode") << QString::fromUtf8("café") << "";
+    }
+    void launchAcceptsPlainDesktopIdsOnly()
+    {
+        QFETCH(QString, id);
+        QFETCH(QString, normalized);
+        const auto a = Action::fromLaunchId(id);
+        QCOMPARE(a.has_value(), !normalized.isEmpty());
+        QCOMPARE(Action::launchIdProblem(id).isEmpty(), !normalized.isEmpty());
+        if (a) {
+            QCOMPARE(a->type, Action::Launch);
+            QCOMPARE(a->target, normalized);
+            QVERIFY(!a->target.startsWith(QLatin1Char('-')));
+            QVERIFY(*Action::fromJson(a->toJson()) == *a);
+        }
+    }
+    void aLaunchActionRoundTripsAndIsRefusedWhenWrong()
+    {
+        const auto a = *Action::fromLaunchId(QStringLiteral("org.kde.kcalc"));
+        const QJsonObject j = a.toJson();
+        QCOMPARE(j.value(QStringLiteral("type")).toString(), QStringLiteral("launch"));
+        QCOMPARE(j.value(QStringLiteral("app")).toString(), QStringLiteral("org.kde.kcalc"));
+        QCOMPARE(a.summary(), QStringLiteral("Start org.kde.kcalc"));
+        auto parse = [](const QJsonObject &o) { return Action::fromJson(o).has_value(); };
+        QVERIFY(parse(j));
+        QVERIFY(!parse(QJsonObject{{"type", "launch"}}));
+        QVERIFY(!parse(QJsonObject{{"type", "launch"}, {"app", 5}}));
+        QVERIFY(!parse(QJsonObject{{"type", "launch"}, {"app", "-evil"}}));
+        QVERIFY(!parse(QJsonObject{{"type", "launch"}, {"app", "a/b"}}));
+        QVERIFY(!parse(QJsonObject{{"type", "launch"}, {"app", "firefox"}, {"hold", true}}));
+        QVERIFY(!(a == *Action::fromLaunchId(QStringLiteral("firefox"))));
+        QVERIFY(!(*Action::fromLaunchId(QStringLiteral("x")) == *Action::fromOpenTarget(QStringLiteral("/x")))); // same text, other kind
+    }
+
 };
 
 QTEST_GUILESS_MAIN(TstAction)

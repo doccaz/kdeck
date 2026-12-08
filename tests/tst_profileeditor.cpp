@@ -1067,6 +1067,53 @@ private Q_SLOTS:
         QVERIFY(!e.setKeyAction(0, "text", "hello", false, 1).isEmpty()); // text has its own setter
         QCOMPARE(role(e.keys(), 0, "kind").toString(), QString("none"));
     }
+    // --- open a web address or a file, start an application ---------------------------------------------
+    void aKeyCanOpenAWebAddressOrAFile()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QCOMPARE(e.setKeyAction(1, "open", "https://example.com/a?b=1", false, 1), QString());
+        QCOMPARE(role(e.keys(), 1, "kind").toString(), QString("open"));
+        QCOMPARE(role(e.keys(), 1, "actionText").toString(), QString("https://example.com/a?b=1"));
+        QCOMPARE(role(e.keys(), 1, "summary").toString(), QString("Open https://example.com/a?b=1"));
+        QCOMPARE(e.setKeyAction(2, "open", "~/Documents/My Report.pdf", false, 1), QString());
+        QCOMPARE(role(e.keys(), 2, "actionText").toString(), QString("~/Documents/My Report.pdf"));
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+    }
+    void aTargetThatCannotBeOpenedIsRefusedWithAReasonAndTheKeyKeepsWhatItHad()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QCOMPARE(e.setKeyAction(1, "open", "https://example.com/", false, 1), QString());
+        const DeckProfile before = e.profile();
+        for (const char *bad : {"", "example.com", "--help", "-x https://example.com/", "docs/x.pdf", "file:///etc/passwd", "javascript:alert(1)", "~root/x", "https://example.com/a b"})
+            QVERIFY2(!e.setKeyAction(1, "open", bad, false, 1).isEmpty(), bad);
+        QVERIFY(e.profile() == before);
+    }
+    void theReasonsGivenForARefusedTargetAreTheUsefulOnes()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyAction(1, "open", "example.com", false, 1).contains("web address"));
+        QVERIFY(e.setKeyAction(1, "open", "javascript:alert(1)", false, 1).contains("Only http, https and mailto"));
+        QVERIFY(e.setKeyAction(1, "open", "", false, 1).contains("Type a web address"));
+        QVERIFY(e.setKeyAction(1, "launch", "", false, 1).contains("Choose an application"));
+        QVERIFY(e.setKeyAction(1, "launch", "a/b", false, 1).contains("not an application id"));
+    }
+    void aKeyCanStartAnApplicationById()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QCOMPARE(e.setKeyAction(3, "launch", "org.kde.kcalc", false, 1), QString());
+        QCOMPARE(role(e.keys(), 3, "kind").toString(), QString("launch"));
+        QCOMPARE(role(e.keys(), 3, "actionText").toString(), QString("org.kde.kcalc"));
+        QCOMPARE(e.setKeyAction(4, "launch", "firefox.desktop", false, 1), QString());
+        QCOMPARE(role(e.keys(), 4, "actionText").toString(), QString("firefox")); // the suffix is dropped
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+        for (const char *bad : {"", "-evil", "a/b", "../x", "a b", ".desktop"})
+            QVERIFY2(!e.setKeyAction(5, "launch", bad, false, 1).isEmpty(), bad);
+        QCOMPARE(role(e.keys(), 5, "kind").toString(), QString("none"));
+    }
     void loadingAPresetReplacesThePagesButKeepsTheUsersLook()
     {
         QTemporaryDir d;

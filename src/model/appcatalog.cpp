@@ -3,6 +3,8 @@
 
 #include "appcatalog.h"
 
+#include "desktopapps.h"
+
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -15,7 +17,7 @@
 
 QStringList AppCatalog::defaultDirs()
 {
-    return QStandardPaths::locateAll(QStandardPaths::ApplicationsLocation, QString(), QStandardPaths::LocateDirectory);
+    return DesktopApps::defaultDirs();
 }
 
 AppCatalog::AppCatalog(const QStringList &dirs)
@@ -81,9 +83,7 @@ QVariantList AppCatalog::list() const
             files << it.next();
         files.sort(); // the same result every time
         for (const QString &path : files) {
-            QString id = base.relativeFilePath(path);
-            id.chop(8); // ".desktop"
-            id.replace(QLatin1Char('/'), QLatin1Char('-'));
+            const QString id = DesktopApps::idForRelativePath(base.relativeFilePath(path));
             if (seen.contains(id))
                 continue; // an earlier folder (the user's) wins, even when it hides the entry
             seen.insert(id);

@@ -182,7 +182,8 @@ public:
     // page, keeps the user's look, drops the per-application rules (they name pages that are gone), and is an unsaved edit.
     // Returns {ok, error, notes (what could not be carried over), pages, keys, name}; on failure nothing changes.
     Q_INVOKABLE QVariantMap importStudioProfile(const QUrl &file);
-    // kind: none, keys, click, scroll, run, macro, notify, next, prev, back, goto, folder. (Typed text has setKeyTypeAction.)
+    // kind: none, keys, click, scroll, run, macro, notify, open, launch, next, prev, back, goto, folder. (Typed text has setKeyTypeAction.)
+    //   text for open: a web address or a path; for launch: an application's desktop id.
     //   text: the combination (keys), left/middle/right (click), up/down/left/right (scroll), the command (run),
     //   the steps (macro), "Title | body" (notify) or the page id (goto, folder). hold: keep it down while the key is held. amount: scroll notches.
     Q_INVOKABLE QString setKeyAction(int index, const QString &kind, const QString &text, bool hold, int amount);

@@ -3,6 +3,9 @@
 
 #include "actionengine.h"
 
+#include "desktopapps.h"
+
+#include <QDir>
 #include <QProcess>
 #include <linux/input-event-codes.h>
 
@@ -21,6 +24,7 @@ ActionEngine::ActionEngine(InputSender *sender, QObject *parent)
     connect(&m_textTimer, &QTimer::timeout, this, &ActionEngine::textStep);
     m_textCallTimer.setSingleShot(true);
     connect(&m_textCallTimer, &QTimer::timeout, this, [this] { textFail(tr("The clipboard service did not answer")); });
+    m_appLocator = [](const QString &id) { return DesktopApps::fileForId(id); };
     m_launcher = [](const QString &program, const QStringList &args) { return QProcess::startDetached(program, args); };
 }
 
@@ -109,6 +113,30 @@ void ActionEngine::perform(const Action &action, int key)
             setError(tr("Could not run %1").arg(action.program));
         return;
     }
+    if (action.type == Action::Open) { // a web address or a file: the desktop's own handler, one argument, no shell
+        QString target = action.target;
+        if (target == QLatin1String("~") || target.startsWith(QLatin1String("~/")))
+            target = QDir::homePath() + target.mid(1);
+        if (m_launcher(QStringLiteral("xdg-open"), {target}))
+            setError(QString());
+        else
+            setError(tr("Could not open %1").arg(action.target));
+        return;
+    }
+    if (action.type == Action::Launch) { // an installed application by its desktop id
+        const QString file = m_appLocator ? m_appLocator(action.target) : QString();
+        if (file.isEmpty()) {
+            setError(tr("%1 is not installed").arg(action.target));
+            return;
+        }
+        // gio knows how to start any desktop file (arguments, terminals); gtk-launch is the fallback by id. Only that the tool
+        // started can be known here.
+        if (m_launcher(QStringLiteral("gio"), {QStringLiteral("launch"), file}) || m_launcher(QStringLiteral("gtk-launch"), {action.target}))
+            setError(QString());
+        else
+            setError(tr("Could not start %1").arg(action.target));
+        return;
+    }
     if (action.type == Action::Notify) { // needs no input device either
         if (m_notifier && m_notifier(action.title, action.message))
             setError(QString());
@@ -145,6 +173,8 @@ void ActionEngine::perform(const Action &action, int key)
         return;
     case Action::Run:
     case Action::Notify:
+    case Action::Open:
+    case Action::Launch:
         return;
     }
     if (action.hold) {

@@ -36,7 +36,7 @@ struct MacroStep {
 /// short macro. For keys, clicks and scrolls a "tap" happens when the button goes down, and a "hold" keeps the keys or
 /// the mouse button down (or keeps scrolling) until the button comes up.
 struct Action {
-    enum Type { Keys, Click, Scroll, Run, Macro, Notify, Text };
+    enum Type { Keys, Click, Scroll, Run, Macro, Notify, Text, Open, Launch };
     enum ScrollDirection { ScrollUp, ScrollDown, ScrollLeft, ScrollRight };
     static int maxKeys() { return 6; }
     static int maxNotches() { return 20; }
@@ -44,6 +44,7 @@ struct Action {
     static int maxWaitMs() { return 5000; }
     static int maxTotalWaitMs() { return 15000; }
     static int maxTextLength() { return 2000; } ///< Text: characters
+    static int maxTargetLength() { return 900; } ///< Open: characters
 
     Type type = Keys;
     QList<int> keys;       ///< Keys: evdev key codes, pressed in this order and released in reverse. Text: the paste shortcut
@@ -58,6 +59,7 @@ struct Action {
     QList<MacroStep> steps; ///< Macro
     QString typed;         ///< Text: what is put into the focused window (by pasting it, so any character works)
     bool pressEnter = false; ///< Text: press Enter after it, to send a chat message for example
+    QString target;        ///< Open: a web address or a file; Launch: the desktop id of an application
 
     bool isValid() const;
     QJsonObject toJson() const;
@@ -88,6 +90,16 @@ struct Action {
     static QString typedTextProblem(const QString &text); ///< empty when the text can be typed
     static QList<int> defaultPasteKeys();                 ///< ctrl+v
     QString pasteKeyText() const;                         ///< "ctrl+v"; empty unless this is a Text action
+    /// Open: a web address (http, https or mailto: no spaces, quotes, backslashes or control characters) or a file or folder (an
+    /// absolute path, or one starting with ~/), opened with the desktop's own handler (xdg-open, no shell). A bare word is neither,
+    /// so a target can never be taken for an option. nullopt for anything else; openTargetProblem says why.
+    static std::optional<Action> fromOpenTarget(const QString &target);
+    static QString openTargetProblem(const QString &target);
+    static bool isWebAddress(const QString &text); ///< the web address rule on its own
+    /// Launch: an installed application by its desktop id ("firefox", "org.kde.kcalc"; a trailing ".desktop" is accepted and
+    /// dropped). Letters, digits, dot, dash and underscore only, and not starting with a dash.
+    static std::optional<Action> fromLaunchId(const QString &id);
+    static QString launchIdProblem(const QString &id);
     /// "Ctrl+Shift+Z", "Hold Space", "Middle click", "Scroll down x3", "Run firefox", "Macro: ctrl+a; wait 100"
     QString summary() const;
     bool operator==(const Action &o) const;

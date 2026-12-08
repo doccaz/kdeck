@@ -41,6 +41,8 @@ QString kindOf(const DeckKeySpec *k)
         case Action::Macro: return QStringLiteral("macro");
         case Action::Notify: return QStringLiteral("notify");
         case Action::Text: return QStringLiteral("text");
+        case Action::Open: return QStringLiteral("open");
+        case Action::Launch: return QStringLiteral("launch");
         }
     }
     return QStringLiteral("none");
@@ -66,6 +68,8 @@ QString actionTextOf(const DeckKeySpec *k)
     case Action::Macro: return a.macroText();
     case Action::Notify: return a.notifyText();
     case Action::Text: return a.typed;
+    case Action::Open: return a.target;
+    case Action::Launch: return a.target;
     }
     return {};
 }
@@ -653,7 +657,7 @@ QVariantMap ProfileEditor::importStudioProfile(const QUrl &file)
         out[QStringLiteral("error")] = QStringLiteral("Choose a file on this computer.");
         return out;
     }
-    const StudioImportResult r = StudioImport(m_icons).fromFile(file.toLocalFile());
+    const StudioImportResult r = StudioImport(m_icons, m_catalog).fromFile(file.toLocalFile());
     if (!r.ok()) {
         out[QStringLiteral("error")] = r.error;
         return out;
@@ -801,6 +805,14 @@ QString ProfileEditor::setKeyAction(int index, const QString &kind, const QStrin
         action = Action::fromCommandText(text);
         if (!action)
             return Action::commandTextProblem(text);
+    } else if (kind == QLatin1String("open")) {
+        action = Action::fromOpenTarget(text);
+        if (!action)
+            return Action::openTargetProblem(text);
+    } else if (kind == QLatin1String("launch")) {
+        action = Action::fromLaunchId(text);
+        if (!action)
+            return Action::launchIdProblem(text);
     } else if (kind == QLatin1String("notify")) {
         action = Action::fromNotifyText(text);
         if (!action)

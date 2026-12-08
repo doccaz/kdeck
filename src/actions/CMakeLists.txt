@@ -5,6 +5,7 @@
 add_library(kdeck_actions STATIC
     action.h action.cpp
     actionengine.h actionengine.cpp
+    desktopapps.h desktopapps.cpp
     inputsender.h
     uinputsender.h uinputsender.cpp)
 target_include_directories(kdeck_actions PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

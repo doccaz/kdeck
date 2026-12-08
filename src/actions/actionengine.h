@@ -47,6 +47,10 @@ public:
     /// How programs are started (a Run action). The default starts them detached, with no shell; tests replace it.
     using Launcher = std::function<bool(const QString &program, const QStringList &args)>;
     void setLauncher(Launcher launcher) { m_launcher = std::move(launcher); }
+    /// Where an application's desktop file is, for a Launch action (the id in, the path out, empty when it is not installed). The
+    /// default asks DesktopApps; tests replace it.
+    using AppLocator = std::function<QString(const QString &id)>;
+    void setAppLocator(AppLocator locator) { m_appLocator = std::move(locator); }
     /// How a Notify action is shown. The default fails (the daemon installs the desktop's notification service);
     /// tests replace it. Returns whether the notification could be shown.
     using Notifier = std::function<bool(const QString &title, const QString &body)>;
@@ -107,6 +111,7 @@ private:
     QHash<int, Action> m_scrolling; ///< key -> the scroll it repeats while held
     QTimer m_scrollTimer;
     Launcher m_launcher;
+    AppLocator m_appLocator;
     Notifier m_notifier;
     struct MacroRun {
         Action action;

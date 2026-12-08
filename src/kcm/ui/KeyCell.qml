@@ -50,6 +50,8 @@ Rectangle {
         case "run": return "system-run"
         case "notify": return "preferences-desktop-notification"
         case "text": return "insert-text"
+        case "open": return "document-open"
+        case "launch": return "applications-other"
         case "macro": return "media-playlist-repeat"
         case "next": return "go-next"
         case "prev": return "go-previous"

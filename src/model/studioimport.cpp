@@ -19,6 +19,7 @@
 #include <QUrl>
 #include <QUuid>
 
+#include <cstring>
 #include <algorithm>
 
 namespace {
@@ -118,6 +119,9 @@ struct Importer {
     QHash<QString, QString> pictureCache; // archive entry -> stored picture ("" = unusable)
     QMap<QString, int> skipped;           // kind of key -> how many were left without an action
     int texts = 0, textsEnterLeftOff = 0, textsWithBreaks = 0;
+    QStringList appsStarted, programsWithoutApp; // desktop ids used; names of the programs that have no installed match
+    int programsStarted = 0; // keys that now start an installed application
+    std::optional<QVariantList> installed;      // AppCatalog::list(), read the first time it is needed
     int hotkeys = 0, websites = 0, missingPictures = 0, badPictures = 0, outOfGrid = 0, danglingFolders = 0, beyondLimit = 0;
     int picturesCounter = 0;
     QStringList unknownKeys;
@@ -171,8 +175,9 @@ struct Importer {
 
 } // namespace
 
-StudioImport::StudioImport(const IconStore &icons)
+StudioImport::StudioImport(const IconStore &icons, const AppCatalog &apps)
     : m_icons(icons)
+    , m_apps(apps)
 {
 }
 
@@ -214,22 +219,78 @@ QString StudioImport::multimediaToKeyText(const QString &name)
 
 std::optional<Action> StudioImport::websiteAction(const QString &address)
 {
-    const QString a = address.trimmed();
-    static const QRegularExpression re(QStringLiteral("^(?:https?://|mailto:)[^\\s\"\\\\\\x{0}-\\x{1f}\\x{7f}\\x{2028}\\x{2029}]+$"),
-                                       QRegularExpression::CaseInsensitiveOption);
-    if (a.isEmpty() || a.size() > 900 || !re.match(a).hasMatch())
+    if (!Action::isWebAddress(address))
         return std::nullopt;
-    // The address is one argument to a fixed program, so only its shape is checked: a web link needs a host.
-    const QUrl url(a, QUrl::TolerantMode);
-    if (!url.isValid() || (url.scheme() != QLatin1String("mailto") && url.host().isEmpty()))
-        return std::nullopt;
-    Action act;
-    act.type = Action::Run;
-    act.program = QStringLiteral("xdg-open");
-    act.args = {a};
-    if (!act.isValid())
-        return std::nullopt;
-    return act;
+    return Action::fromOpenTarget(address);
+}
+
+QString StudioImport::windowsProgramName(const QString &path)
+{
+    QString s = path.trimmed();
+    s = s.mid(std::max(s.lastIndexOf(QLatin1Char('\\')), s.lastIndexOf(QLatin1Char('/'))) + 1);
+    for (const char *ext : {".exe", ".lnk", ".bat", ".cmd", ".msc"})
+        if (s.endsWith(QLatin1String(ext), Qt::CaseInsensitive)) {
+            s.chop(int(strlen(ext)));
+            break;
+        }
+    return s.trimmed().toLower();
+}
+
+QString StudioImport::installedAppFor(const QString &programName, const QVariantList &installed)
+{
+    static const QHash<QString, QStringList> table = [] {
+        QHash<QString, QStringList> t;
+        auto add = [&t](std::initializer_list<const char *> names, std::initializer_list<const char *> ids) {
+            QStringList list;
+            for (const char *i : ids)
+                list << QString::fromLatin1(i);
+            for (const char *n : names)
+                t.insert(QString::fromLatin1(n), list);
+        };
+        add({"firefox"}, {"firefox", "org.mozilla.firefox", "firefox-esr"});
+        add({"chrome", "googlechrome"}, {"google-chrome", "google-chrome-stable", "com.google.Chrome", "chromium", "org.chromium.Chromium"});
+        add({"edge", "msedge", "microsoftedge"}, {"microsoft-edge", "microsoft-edge-stable", "microsoft-edge-beta", "microsoft-edge-dev"});
+        add({"brave"}, {"brave-browser", "com.brave.Browser"});
+        add({"notepad", "notepad++"}, {"org.kde.kate", "org.kde.kwrite", "org.gnome.TextEditor", "org.gnome.gedit", "gedit", "mousepad"});
+        add({"calc", "calculator"}, {"org.kde.kcalc", "org.gnome.Calculator", "gnome-calculator"});
+        add({"taskmgr"}, {"org.kde.plasma-systemmonitor", "org.kde.ksysguard", "org.gnome.SystemMonitor", "gnome-system-monitor"});
+        add({"explorer"}, {"org.kde.dolphin", "org.gnome.Nautilus", "nemo", "thunar"});
+        add({"cmd", "powershell", "pwsh", "wt", "windowsterminal"}, {"org.kde.konsole", "org.gnome.Terminal", "xfce4-terminal", "kitty", "Alacritty"});
+        add({"mspaint", "paint"}, {"org.kde.kolourpaint", "org.kde.krita", "org.gimp.GIMP"});
+        add({"winword"}, {"libreoffice-writer", "org.libreoffice.LibreOffice.writer"});
+        add({"excel"}, {"libreoffice-calc", "org.libreoffice.LibreOffice.calc"});
+        add({"powerpnt"}, {"libreoffice-impress", "org.libreoffice.LibreOffice.impress"});
+        add({"code"}, {"com.visualstudio.code", "code", "com.microsoft.VSCode", "code-oss", "com.visualstudio.code.oss"});
+        add({"vlc"}, {"vlc", "org.videolan.VLC"});
+        add({"spotify"}, {"spotify", "com.spotify.Client"});
+        add({"slack"}, {"slack", "com.slack.Slack"});
+        add({"discord"}, {"discord", "com.discordapp.Discord"});
+        add({"steam"}, {"steam", "com.valvesoftware.Steam"});
+        add({"obs", "obs64", "obs32"}, {"com.obsproject.Studio", "obs"});
+        add({"telegram"}, {"org.telegram.desktop", "telegramdesktop"});
+        add({"zoom"}, {"us.zoom.Zoom", "Zoom"});
+        return t;
+    }();
+    const QString name = programName.trimmed().toLower();
+    if (name.isEmpty())
+        return {};
+    QHash<QString, QString> byLowerId; // lower case id -> id as installed
+    for (const QVariant &v : installed)
+        byLowerId.insert(v.toMap().value(QStringLiteral("id")).toString().toLower(), v.toMap().value(QStringLiteral("id")).toString());
+    for (const QString &candidate : table.value(name))
+        if (const auto it = byLowerId.constFind(candidate.toLower()); it != byLowerId.constEnd())
+            return *it;
+    // Otherwise only an exact, unambiguous match: the generic names of web apps ("chrome-...-Default") must not be guessed at.
+    QSet<QString> matches;
+    for (const QVariant &v : installed) {
+        const QVariantMap m = v.toMap();
+        const QString id = m.value(QStringLiteral("id")).toString();
+        const QString lowerId = id.toLower();
+        const QString last = lowerId.mid(lowerId.lastIndexOf(QLatin1Char('.')) + 1);
+        if (lowerId == name || last == name || m.value(QStringLiteral("name")).toString().toLower() == name)
+            matches.insert(id);
+    }
+    return matches.size() == 1 ? *matches.cbegin() : QString();
 }
 
 // --- the import ---------------------------------------------------------------------------------
@@ -468,7 +529,30 @@ StudioImportResult StudioImport::fromBytes(const QByteArray &bytes) const
                     im.skipped[QStringLiteral("type text KDeck cannot type")]++;
                 }
             } else if (type == QLatin1String("system.open")) {
-                im.skipped[QStringLiteral("open a Windows program or file")]++;
+                // The file names a Windows program (an executable's name): it becomes the matching installed application, started
+                // with no arguments, or nothing. A web address is opened as one. A path to a file is never opened.
+                const QString path = param.value(QStringLiteral("Path")).toString();
+                if (const auto web = StudioImport::websiteAction(path)) {
+                    key.action = *web;
+                    ++im.websites;
+                } else {
+                    if (!im.installed)
+                        im.installed = m_apps.list();
+                    const QString name = StudioImport::windowsProgramName(path);
+                    const QString app = StudioImport::installedAppFor(name, *im.installed);
+                    if (const auto launch = app.isEmpty() ? std::nullopt : Action::fromLaunchId(app)) {
+                        key.action = *launch;
+                        ++im.programsStarted;
+                        if (!im.appsStarted.contains(app))
+                            im.appsStarted << app;
+                    } else {
+                        const QString program = StudioImport::windowsProgramName(path);
+                        const QString shown = cleanText(program.isEmpty() ? path : program, 40);
+                        if (!im.programsWithoutApp.contains(shown))
+                            im.programsWithoutApp << shown;
+                        im.skipped[QStringLiteral("open a program that is not installed here")]++;
+                    }
+                }
             } else if (!type.isEmpty()) {
                 im.skipped[QStringLiteral("do something KDeck does not have")]++;
             }
@@ -488,6 +572,13 @@ StudioImportResult StudioImport::fromBytes(const QByteArray &bytes) const
     // Notes: what the person importing should know.
     if (im.websites)
         r.notes << QStringLiteral("Website keys (%1) open their address with xdg-open.").arg(im.websites);
+    if (im.programsStarted)
+        r.notes << QStringLiteral("Program keys (%1) now start the installed application that stands for the program: %2.")
+                       .arg(im.programsStarted)
+                       .arg(im.appsStarted.mid(0, 8).join(QStringLiteral(", ")) + (im.appsStarted.size() > 8 ? QStringLiteral(", …") : QString()));
+    if (!im.programsWithoutApp.isEmpty())
+        r.notes << QStringLiteral("Programs with no installed application to stand for them: %1.")
+                       .arg(im.programsWithoutApp.mid(0, 6).join(QStringLiteral(", ")) + (im.programsWithoutApp.size() > 6 ? QStringLiteral(", …") : QString()));
     if (im.texts)
         r.notes << QStringLiteral("Text keys (%1) type their text by pasting it through the clipboard (Klipper), so emoji and every layout work. Your clipboard is put back afterwards.").arg(im.texts);
     if (im.textsEnterLeftOff)

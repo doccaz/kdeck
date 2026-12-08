@@ -31,6 +31,8 @@ ColumnLayout {
         { value: "macro", text: i18n("Macro") },
         { value: "notify", text: i18n("Show a notification") },
         { value: "text", text: i18n("Type some text") },
+        { value: "open", text: i18n("Open a web address or a file") },
+        { value: "launch", text: i18n("Start an application") },
         { value: "next", text: i18n("Next page") },
         { value: "prev", text: i18n("Previous page") },
         { value: "back", text: i18n("Back (leave a folder)") },
@@ -45,6 +47,22 @@ ColumnLayout {
         { value: "shift+insert", text: i18n("Shift+Insert") }
     ]
     property var pasteChoices: standardPastes
+    // The installed applications, read the first time they are needed (the list is long and does not change while the panel is open),
+    // with a first entry that means "none chosen yet" and, when the key has an application that is not installed, that one as well.
+    property var installedApps: null
+    property var launchChoices: [{ id: "", name: i18n("Choose an application…") }]
+    function refreshLaunchChoices(current) {
+        if (installedApps === null)
+            installedApps = editor ? editor.installedApps() : []
+        let list = [{ id: "", name: i18n("Choose an application…") }].concat(installedApps)
+        let known = current === ""
+        for (const a of installedApps)
+            known = known || a.id === current
+        if (!known)
+            list = list.concat([{ id: current, name: i18n("%1 (not installed)", current) }])
+        launchChoices = list
+        launchBox.currentIndex = launchBox.indexOfValue(current)
+    }
     // These need nothing typed, so choosing them applies at once; the others wait for the text.
     readonly property var immediate: ["none", "next", "prev", "back", "click", "scroll", "goto", "folder"]
 
@@ -57,6 +75,11 @@ ColumnLayout {
         runField.text = c && c.kind === "run" ? c.actionText : ""
         macroField.text = c && c.kind === "macro" ? c.actionText : ""
         notifyField.text = c && c.kind === "notify" ? c.actionText : ""
+        openField.text = c && c.kind === "open" ? c.actionText : ""
+        if (c && c.kind === "launch")
+            refreshLaunchChoices(c.actionText)
+        else if (installedApps !== null)
+            refreshLaunchChoices("") // an application that is not installed belonged to another key
         typeField.text = c && c.kind === "text" ? c.actionText : ""
         typeEnterBox.checked = c && c.kind === "text" ? editor.keyTypeEnter(c.cellIndex) : false
         const paste = c && c.kind === "text" ? editor.keyTypePaste(c.cellIndex) : "ctrl+v" // c.cellIndex: keyIndex may not have caught up yet
@@ -89,6 +112,8 @@ ColumnLayout {
         case "run": text = runField.text; break
         case "macro": text = macroField.text; break
         case "notify": text = notifyField.text; break
+        case "open": text = openField.text.trim(); break
+        case "launch": text = launchBox.currentValue ? launchBox.currentValue : ""; break
         case "goto": case "folder": text = pageBox.currentValue; break
         }
         error = editor.setKeyAction(keyIndex, draftKind, text, holdBox.checked, notchesBox.value)
@@ -118,6 +143,15 @@ ColumnLayout {
         id: iconDialog
         objectName: "iconDialog"
         onIconNameChanged: if (iconName !== "") ed.useThemeIcon(iconName)
+    }
+    FileDialog {
+        id: openDialog
+        objectName: "openDialog"
+        title: i18n("Choose a file to open")
+        onAccepted: {
+            openField.text = decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, "")) // a path, not a percent-encoded link
+            ed.apply()
+        }
     }
     FileDialog {
         id: picker
@@ -256,6 +290,8 @@ ColumnLayout {
             valueRole: "value"
             onActivated: {
                 ed.draftKind = currentValue
+                if (ed.draftKind === "launch")
+                    ed.refreshLaunchChoices("")
                 if (ed.immediate.indexOf(ed.draftKind) >= 0)
                     ed.apply()
                 else
@@ -365,6 +401,45 @@ ColumnLayout {
             wrapMode: Text.Wrap
             color: Kirigami.Theme.disabledTextColor
             text: i18n("The text is pasted through the clipboard (Klipper), so emoji and every keyboard layout work. Your clipboard is put back afterwards, but only if it held text: a copied picture is lost. Klipper's history will show the text. Terminals paste with Ctrl+Shift+V.")
+        }
+        RowLayout {
+            Kirigami.FormData.label: i18n("Address or file:")
+            Layout.fillWidth: true
+            visible: ed.draftKind === "open"
+            QQC2.TextField {
+                id: openField
+                objectName: "openField"
+                Layout.fillWidth: true
+                placeholderText: i18n("https://example.com or /home/you/file.pdf")
+                onEditingFinished: ed.apply()
+            }
+            QQC2.Button {
+                objectName: "openFileButton"
+                icon.name: "document-open"
+                onClicked: openDialog.open()
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.text: i18n("Choose a file")
+            }
+        }
+        QQC2.Label {
+            objectName: "openNote"
+            Layout.fillWidth: true
+            visible: ed.draftKind === "open"
+            wrapMode: Text.Wrap
+            color: Kirigami.Theme.disabledTextColor
+            text: i18n("Opened with your desktop's own program for it. Only http, https and mailto addresses, or a full path to a file or folder (it may start with ~/).")
+        }
+        QQC2.ComboBox {
+            id: launchBox
+            objectName: "launchBox"
+            Kirigami.FormData.label: i18n("Application:")
+            Layout.fillWidth: true
+            visible: ed.draftKind === "launch"
+            model: ed.launchChoices
+            textRole: "name"
+            valueRole: "id"
+            onVisibleChanged: if (visible && ed.installedApps === null) ed.refreshLaunchChoices("")
+            onActivated: ed.apply()
         }
         QQC2.ComboBox {
             id: pageBox

@@ -123,7 +123,16 @@ class TstStudioImport : public QObject
 {
     Q_OBJECT
     QTemporaryDir m_icons;
-    StudioImport imp() const { return StudioImport(IconStore(m_icons.path())); }
+    QTemporaryDir m_appsDir; // the "installed applications" of these tests: made up, never this machine's
+    void app(const QString &id, const QString &name, const QString &subfolder = QString()) const
+    {
+        const QString dir = subfolder.isEmpty() ? m_appsDir.path() : m_appsDir.filePath(subfolder);
+        QDir().mkpath(dir);
+        QFile f(dir + QLatin1Char('/') + id + QStringLiteral(".desktop"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(QStringLiteral("[Desktop Entry]\nType=Application\nName=%1\n").arg(name).toUtf8());
+    }
+    StudioImport imp() const { return StudioImport(IconStore(m_icons.path()), AppCatalog({m_appsDir.path()})); }
     StudioImportResult run(const Pkg &p) const { return imp().fromBytes(p.zip()); }
     static bool notesMention(const StudioImportResult &r, const QString &s)
     {
@@ -134,6 +143,22 @@ class TstStudioImport : public QObject
     }
 
 private Q_SLOTS:
+    void initTestCase()
+    {
+        app("firefox", "Firefox");
+        app("google-chrome", "Google Chrome");
+        app("microsoft-edge-beta", "Microsoft Edge (beta)");
+        app("microsoft-edge", "Microsoft Edge");
+        app("org.kde.kcalc", "KCalc");
+        app("org.kde.plasma-systemmonitor", "System Monitor");
+        app("org.kde.kate", "Kate");
+        app("chrome-aaaa-Default", "Google Drive");
+        app("chrome-bbbb-Default", "Google Drive");
+        app("zebra-draw", "Zebra Draw");
+        app("org.example.Quokka", "Quokka Viewer");
+        app("same-a", "Twin App");
+        app("same-b", "Twin App");
+    }
     // --- the whole thing ---------------------------------------------------------------------------------
     void importsPagesLabelsPicturesAndActions()
     {
@@ -160,9 +185,8 @@ private Q_SLOTS:
         QCOMPARE(site->text, QString("Site"));
         QVERIFY(QFileInfo::exists(site->iconPath));
         QVERIFY(site->action);
-        QCOMPARE(site->action->type, Action::Run);
-        QCOMPARE(site->action->program, QString("xdg-open"));
-        QCOMPARE(site->action->args, QStringList{"https://example.com/a?b=1&c=2"});
+        QCOMPARE(site->action->type, Action::Open);
+        QCOMPARE(site->action->target, QString("https://example.com/a?b=1&c=2"));
         const DeckKeySpec *hot = keyAt(a, 1);
         QVERIFY(hot && hot->action);
         QCOMPARE(hot->action->keyText(), QString("ctrl+shift+d"));
@@ -282,10 +306,10 @@ private Q_SLOTS:
         const auto a = StudioImport::websiteAction(address);
         QCOMPARE(a.has_value(), accepted);
         if (accepted) {
-            // the program is fixed and the address is one argument: the file can never choose what runs, and no shell is involved
-            QCOMPARE(a->type, Action::Run);
-            QCOMPARE(a->program, QString("xdg-open"));
-            QCOMPARE(a->args, QStringList{address.trimmed()});
+            // an Open action for that address and nothing else (what runs, and with which arguments, is the engine's business and is
+            // tested there: exactly [xdg-open, address]); never a file, never a program
+            QCOMPARE(a->type, Action::Open);
+            QCOMPARE(a->target, address.trimmed());
             QVERIFY(a->isValid());
         }
     }
@@ -382,7 +406,7 @@ private Q_SLOTS:
         }
         QVERIFY(!keyAt(a, 0)->iconPath.isEmpty()); // and the picture
         QVERIFY(notesMention(r, "Keys that type text KDeck cannot type (2)"));
-        QVERIFY(notesMention(r, "Keys that open a Windows program or file (1)"));
+        QVERIFY(notesMention(r, "Keys that open a program that is not installed here (1)"));
         QVERIFY(notesMention(r, "Keys that use a key KDeck does not have (2)"));
         QVERIFY(notesMention(r, "Keys that use a web address KDeck will not open (2)"));
         QVERIFY(notesMention(r, "Keys that do something KDeck does not have (2)"));
@@ -516,6 +540,161 @@ private Q_SLOTS:
             QVERIFY2(!keyAt(r.profile.pages[0], i)->action, qPrintable(QString::number(i)));
         QVERIFY(notesMention(r, "Keys that type text KDeck cannot type (5)"));
         QCOMPARE(r.keys, 5); // the keys themselves stay
+    }
+
+    // --- keys that open a Windows program ---------------------------------------------------------------
+    void programNamesAreReducedToTheExecutableNameInLowerCase_data()
+    {
+        QTest::addColumn<QString>("path");
+        QTest::addColumn<QString>("name");
+        QTest::newRow("plain") << "firefox" << "firefox";
+        QTest::newRow("exe") << "chrome.exe" << "chrome";
+        QTest::newRow("windows path") << "C:\\Program Files\\Mozilla Firefox\\firefox.exe" << "firefox";
+        QTest::newRow("unix style path") << "C:/Program Files/Google/Chrome/Application/chrome.exe" << "chrome";
+        QTest::newRow("shortcut") << "Calculator.lnk" << "calculator";
+        QTest::newRow("mixed case") << "NotePad.EXE" << "notepad";
+        QTest::newRow("padded") << "  taskmgr  " << "taskmgr";
+        QTest::newRow("a name with a space") << "Ulanzi Studio" << "ulanzi studio";
+        QTest::newRow("a linux path") << "/usr/bin/firefox" << "firefox";
+        QTest::newRow("a batch file") << "C:\\tools\\go.bat" << "go";
+        QTest::newRow("empty") << "" << "";
+        QTest::newRow("only folders") << "C:\\Windows\\" << "";
+    }
+    void programNamesAreReducedToTheExecutableNameInLowerCase()
+    {
+        QFETCH(QString, path);
+        QFETCH(QString, name);
+        QCOMPARE(StudioImport::windowsProgramName(path), name);
+    }
+    void wellKnownProgramsBecomeTheInstalledApplicationThatStandsForThem_data()
+    {
+        QTest::addColumn<QString>("program");
+        QTest::addColumn<QString>("app");
+        QTest::newRow("firefox") << "firefox" << "firefox";
+        QTest::newRow("chrome") << "chrome" << "google-chrome";
+        QTest::newRow("calc") << "calc" << "org.kde.kcalc";
+        QTest::newRow("calculator") << "calculator" << "org.kde.kcalc";
+        QTest::newRow("taskmgr") << "taskmgr" << "org.kde.plasma-systemmonitor";
+        QTest::newRow("notepad") << "notepad" << "org.kde.kate";
+        QTest::newRow("edge, the stable one first") << "edge" << "microsoft-edge";
+        QTest::newRow("msedge") << "msedge" << "microsoft-edge";
+        QTest::newRow("upper case") << "FIREFOX" << "firefox";
+        QTest::newRow("not installed: dolphin") << "explorer" << "";
+        QTest::newRow("not installed: konsole") << "cmd" << "";
+        QTest::newRow("a program with no counterpart") << "ulanzi studio" << "";
+        QTest::newRow("empty") << "" << "";
+    }
+    void wellKnownProgramsBecomeTheInstalledApplicationThatStandsForThem()
+    {
+        QFETCH(QString, program);
+        QFETCH(QString, app);
+        QCOMPARE(StudioImport::installedAppFor(program, AppCatalog({m_appsDir.path()}).list()), app);
+    }
+    void whenSeveralCandidatesAreInstalledTheFirstOneInTheTableWins()
+    {
+        QTemporaryDir d;
+        for (const char *id : {"microsoft-edge-dev", "microsoft-edge-beta", "microsoft-edge"}) {
+            QFile f(d.filePath(QString(id) + ".desktop"));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(QByteArray("[Desktop Entry]\nType=Application\nName=Edge ") + id + "\n");
+        }
+        QCOMPARE(StudioImport::installedAppFor("edge", AppCatalog({d.path()}).list()), QString("microsoft-edge"));
+        QFile::remove(d.filePath("microsoft-edge.desktop"));
+        QCOMPARE(StudioImport::installedAppFor("edge", AppCatalog({d.path()}).list()), QString("microsoft-edge-beta"));
+    }
+    void anExactNameThatMatchesOneApplicationIsEnough()
+    {
+        const QVariantList apps = AppCatalog({m_appsDir.path()}).list();
+        QCOMPARE(StudioImport::installedAppFor("zebra-draw", apps), QString("zebra-draw")); // its id
+        QCOMPARE(StudioImport::installedAppFor("quokka", apps), QString("org.example.Quokka")); // the last part of its id
+        QCOMPARE(StudioImport::installedAppFor("QUOKKA VIEWER", apps), QString("org.example.Quokka")); // its name, any case
+        QCOMPARE(StudioImport::installedAppFor("zebra draw", apps), QString("zebra-draw"));
+    }
+    void aNameThatFitsSeveralApplicationsIsNotGuessedAt()
+    {
+        const QVariantList apps = AppCatalog({m_appsDir.path()}).list();
+        QCOMPARE(StudioImport::installedAppFor("google drive", apps), QString()); // two web apps with the same name
+        QCOMPARE(StudioImport::installedAppFor("twin app", apps), QString());
+        QCOMPARE(StudioImport::installedAppFor("drive", apps), QString()); // part of a name is not a match
+        QCOMPARE(StudioImport::installedAppFor("zebra", apps), QString());
+        QCOMPARE(StudioImport::installedAppFor("chrome-aaaa-default", apps), QString("chrome-aaaa-Default")); // but an id is exact
+    }
+    void aProgramKeyBecomesALaunchActionAndNeverAnythingElse()
+    {
+        Pkg p;
+        p.pages["a"] = {{"0_0", act("system.open", {{"Path", "firefox"}}, "Fx")},
+                        {"1_0", act("system.open", {{"Path", "C:\\Windows\\System32\\calc.exe"}}, "Calc")},
+                        {"2_0", act("system.open", {{"Path", "Ulanzi Studio"}}, "Studio")},
+                        {"3_0", act("system.open", {{"Path", "C:\\Users\\someone\\Documents\\secret plans.docx"}}, "Doc")},
+                        {"4_0", act("system.open", {{"Path", "/home/user/.ssh/id_rsa"}}, "Key")},
+                        {"0_1", act("system.open", {{"Path", "-rf /"}}, "Option")},
+                        {"1_1", act("system.open", {}, "Nothing")},
+                        {"2_1", act("system.open", {{"Path", 5}}, "Number")}};
+        const auto r = run(p);
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        const DeckPage &a = r.profile.pages[0];
+        QVERIFY(keyAt(a, 0)->action && keyAt(a, 0)->action->type == Action::Launch);
+        QCOMPARE(keyAt(a, 0)->action->target, QString("firefox"));
+        QVERIFY(keyAt(a, 1)->action && keyAt(a, 1)->action->type == Action::Launch);
+        QCOMPARE(keyAt(a, 1)->action->target, QString("org.kde.kcalc"));
+        // everything else keeps its label and has no action; in particular no file or option is ever opened
+        for (int i : {2, 3, 4, 5, 6, 7})
+            QVERIFY2(!keyAt(a, i)->action && !keyAt(a, i)->nav, qPrintable(QString::number(i)));
+        for (const DeckKeySpec &k : a.keys)
+            QVERIFY(!k.action || (k.action->type == Action::Launch));
+        QVERIFY(notesMention(r, "Program keys (2) now start the installed application"));
+        QVERIFY(notesMention(r, "firefox, org.kde.kcalc"));
+        QVERIFY(notesMention(r, "Keys that open a program that is not installed here (6)"));
+        QVERIFY(notesMention(r, "Programs with no installed application to stand for them: "));
+        QVERIFY(notesMention(r, "ulanzi studio"));
+        const auto back = DeckStore::parseProfile(DeckStore::serializeProfile(r.profile));
+        QVERIFY2(back.ok(), qPrintable(back.error));
+    }
+    void aProgramKeyThatNamesAWebAddressOpensIt()
+    {
+        Pkg p;
+        p.pages["a"] = {{"0_0", act("system.open", {{"Path", "https://example.com/start"}}, "Web")},
+                        {"1_0", act("system.open", {{"Path", "javascript:alert(1)"}}, "Js")},
+                        {"2_0", act("system.open", {{"Path", "file:///etc/passwd"}}, "File")}};
+        const auto r = run(p);
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(keyAt(r.profile.pages[0], 0)->action);
+        QCOMPARE(keyAt(r.profile.pages[0], 0)->action->type, Action::Open);
+        QCOMPARE(keyAt(r.profile.pages[0], 0)->action->target, QString("https://example.com/start"));
+        QVERIFY(!keyAt(r.profile.pages[0], 1)->action);
+        QVERIFY(!keyAt(r.profile.pages[0], 2)->action);
+    }
+    void theNotesListAtMostAFewNamesAndCleanThem()
+    {
+        Pkg p;
+        QJsonObject keys;
+        for (int i = 0; i < 13; ++i)
+            keys[QString("%1_%2").arg(i % 5).arg(i / 5)] = act("system.open", {{"Path", QString("program%1.exe").arg(i)}}, "P");
+        keys["0_0"] = act("system.open", {{"Path", QString(QStringLiteral("evil<b>\x01\n\tname") + QString(200, 'x'))}}, "Long"); // first, so that it is among the names listed
+        p.pages["a"] = keys;
+        const auto r = run(p);
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QString note;
+        for (const QString &n : r.notes)
+            if (n.startsWith("Programs with no installed"))
+                note = n;
+        QVERIFY(!note.isEmpty());
+        QVERIFY(note.endsWith(", …."));
+        QVERIFY2(note.contains("evil<b> name"), qPrintable(note)); // listed, with its control characters made spaces
+        QCOMPARE(note.count("program"), 5); // the hostile one and five more: six names, no more
+        QVERIFY(!note.contains('\n') && !note.contains('\t') && !note.contains(QChar(1)));
+        QVERIFY(note.size() < 400); // and the 200 characters after it are cut
+    }
+    void noApplicationsInstalledMeansNoneAreStartedAndAllAreReported()
+    {
+        QTemporaryDir empty;
+        Pkg p;
+        p.pages["a"] = {{"0_0", act("system.open", {{"Path", "firefox"}}, "Fx")}};
+        const auto r = StudioImport(IconStore(m_icons.path()), AppCatalog({empty.path()})).fromBytes(p.zip());
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(!keyAt(r.profile.pages[0], 0)->action);
+        QVERIFY(notesMention(r, "Keys that open a program that is not installed here (1)"));
+        QVERIFY(!notesMention(r, "Program keys ("));
     }
 
     // --- pages and folders ------------------------------------------------------------------------------

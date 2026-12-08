@@ -5,6 +5,7 @@
 #include <QJsonArray>
 #include <QObject>
 #include <QRegularExpression>
+#include <QUrl>
 #include <QSet>
 #include <algorithm>
 #include <linux/input-event-codes.h>
@@ -180,7 +181,7 @@ bool Action::operator==(const Action &o) const
 {
     return type == o.type && keys == o.keys && mouseButton == o.mouseButton && hold == o.hold && scrollDirection == o.scrollDirection
         && notches == o.notches && program == o.program && args == o.args && steps == o.steps && title == o.title && message == o.message
-        && typed == o.typed && pressEnter == o.pressEnter;
+        && typed == o.typed && pressEnter == o.pressEnter && target == o.target;
 }
 
 bool Action::isValid() const
@@ -206,6 +207,8 @@ bool Action::isValid() const
     case Notify: return !hold && !title.isEmpty() && title.size() <= 100 && message.size() <= 500 && !title.contains(QChar(0)) && !message.contains(QChar(0));
     case Keys: return validKeyList(keys);
     case Text: return !hold && typedTextProblem(typed).isEmpty() && validKeyList(keys);
+    case Open: return !hold && openTargetProblem(target).isEmpty();
+    case Launch: return !hold && launchIdProblem(target).isEmpty();
     }
     return false;
 }
@@ -258,6 +261,14 @@ QJsonObject Action::toJson() const
     case Keys:
         o.insert(QStringLiteral("type"), QStringLiteral("keys"));
         o.insert(QStringLiteral("keys"), keyNames(keys));
+        break;
+    case Open:
+        o.insert(QStringLiteral("type"), QStringLiteral("open"));
+        o.insert(QStringLiteral("target"), target);
+        break;
+    case Launch:
+        o.insert(QStringLiteral("type"), QStringLiteral("launch"));
+        o.insert(QStringLiteral("app"), target);
         break;
     case Text:
         o.insert(QStringLiteral("type"), QStringLiteral("text"));
@@ -322,6 +333,14 @@ std::optional<Action> Action::fromJson(const QJsonObject &json)
             if (!json.value(QStringLiteral("text")).isString()) return std::nullopt;
             a.message = json.value(QStringLiteral("text")).toString();
         }
+    } else if (type == QLatin1String("open")) {
+        a.type = Open;
+        if (!json.value(QStringLiteral("target")).isString()) return std::nullopt;
+        a.target = json.value(QStringLiteral("target")).toString();
+    } else if (type == QLatin1String("launch")) {
+        a.type = Launch;
+        if (!json.value(QStringLiteral("app")).isString()) return std::nullopt;
+        a.target = json.value(QStringLiteral("app")).toString();
     } else if (type == QLatin1String("text")) {
         a.type = Text;
         if (!json.value(QStringLiteral("text")).isString()) return std::nullopt;
@@ -447,6 +466,60 @@ QString Action::notifyText() const
 {
     if (type != Notify) return QString();
     return message.isEmpty() ? title : title + QStringLiteral(" | ") + message;
+}
+
+bool Action::isWebAddress(const QString &text)
+{
+    const QString a = text.trimmed();
+    static const QRegularExpression re(QStringLiteral("^(?:https?://|mailto:)[^\\s\"\\\\\\x{0}-\\x{1f}\\x{7f}\\x{2028}\\x{2029}]+$"), QRegularExpression::CaseInsensitiveOption);
+    if (a.isEmpty() || a.size() > maxTargetLength() || !re.match(a).hasMatch()) return false;
+    // The address is one argument to a fixed program, so only its shape is checked: a web link needs a host.
+    const QUrl url(a, QUrl::TolerantMode);
+    return url.isValid() && (url.scheme() == QLatin1String("mailto") || !url.host().isEmpty());
+}
+
+QString Action::openTargetProblem(const QString &target)
+{
+    const QString t = target.trimmed();
+    if (t.isEmpty()) return QObject::tr("Type a web address or the path of a file");
+    if (t.size() > maxTargetLength()) return QObject::tr("That is too long (at most %1 characters)").arg(maxTargetLength());
+    if (isWebAddress(t)) return QString();
+    if (t.contains(QRegularExpression(QStringLiteral("^[A-Za-z][A-Za-z0-9+.-]*:")))) // looks like some other kind of link
+        return QObject::tr("Only http, https and mailto addresses can be opened");
+    if (!(t.startsWith(QLatin1Char('/')) || t == QLatin1String("~") || t.startsWith(QLatin1String("~/"))))
+        return QObject::tr("Type a web address (https://...) or a full path that starts with / or ~/");
+    for (QChar c : t)
+        if (c.unicode() < 0x20 || c.unicode() == 0x7f) return QObject::tr("The path contains an invalid character");
+    return QString();
+}
+
+std::optional<Action> Action::fromOpenTarget(const QString &target)
+{
+    if (!openTargetProblem(target).isEmpty()) return std::nullopt;
+    Action a;
+    a.type = Open;
+    a.target = target.trimmed();
+    return a.isValid() ? std::optional<Action>(a) : std::nullopt;
+}
+
+QString Action::launchIdProblem(const QString &id)
+{
+    QString s = id.trimmed();
+    if (s.endsWith(QLatin1String(".desktop"))) s.chop(8);
+    if (s.isEmpty()) return QObject::tr("Choose an application");
+    static const QRegularExpression re(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$"));
+    return re.match(s).hasMatch() ? QString() : QObject::tr("That is not an application id");
+}
+
+std::optional<Action> Action::fromLaunchId(const QString &id)
+{
+    if (!launchIdProblem(id).isEmpty()) return std::nullopt;
+    QString s = id.trimmed();
+    if (s.endsWith(QLatin1String(".desktop"))) s.chop(8);
+    Action a;
+    a.type = Launch;
+    a.target = s;
+    return a.isValid() ? std::optional<Action>(a) : std::nullopt;
 }
 
 QList<int> Action::defaultPasteKeys()
@@ -648,6 +721,8 @@ QString Action::summary() const
     case Run: text = QStringLiteral("Run ") + program; break;
     case Macro: return QStringLiteral("Macro: ") + macroText();
     case Notify: return QStringLiteral("Notify: ") + title;
+    case Open: return QStringLiteral("Open ") + target;
+    case Launch: return QStringLiteral("Start ") + target;
     case Text: {
         QString one = typed.simplified();
         if (one.size() > 30) one = one.left(29) + QChar(0x2026);

@@ -5,6 +5,7 @@
 // (it would type into live windows).
 #include "actionengine.h"
 
+#include <QDir>
 #include <QElapsedTimer>
 #include <QSignalSpy>
 #include <QTest>
@@ -395,6 +396,114 @@ private Q_SLOTS:
         QTRY_VERIFY(sender.events == pasteEvents());
         QTRY_COMPARE(clip.contents, QStringLiteral("mine"));
         QCOMPARE(sender.events.size(), 4); // pasted once, by the new text only
+    }
+
+    // ---- open a web address or a file, start an application --------------------------------------
+    static Action openAction(const QString &target) { return *Action::fromOpenTarget(target); }
+    void openHandsExactlyTheTargetAsOneArgumentToXdgOpen()
+    {
+        const QStringList targets = {QStringLiteral("https://example.com/a?b=1&c=2"), QStringLiteral("https://example.com/a;b|c$(d)`e`&f>g"),
+                                     QStringLiteral("mailto:someone@example.com"), QStringLiteral("/home/user/My Documents/a b.pdf")};
+        for (const QString &target : targets) {
+            launched.clear();
+            bind({{0, openAction(target)}});
+            press(0);
+            release(0);
+            QCOMPARE(launched.size(), 1);
+            QCOMPARE(launched[0].first, QStringLiteral("xdg-open"));
+            QCOMPARE(launched[0].second, QStringList{target}); // one argument, unchanged: nothing is split or interpreted
+        }
+    }
+    void aHomePathIsExpandedWhenTheKeyIsPressed()
+    {
+        bind({{0, openAction(QStringLiteral("~/Documents/a b.pdf"))}, {1, openAction(QStringLiteral("~"))}});
+        press(0);
+        press(1);
+        QCOMPARE(launched.size(), 2);
+        QCOMPARE(launched[0].second, QStringList{QDir::homePath() + QStringLiteral("/Documents/a b.pdf")});
+        QCOMPARE(launched[1].second, QStringList{QDir::homePath()});
+    }
+    void aTildeInTheMiddleOfATargetIsLeftAlone()
+    {
+        const QStringList targets = {QStringLiteral("https://example.com/~user/page"), QStringLiteral("/home/user/backup~"), QStringLiteral("/srv/~root/x"),
+                                     QStringLiteral("mailto:a~b@example.com")};
+        for (const QString &target : targets) {
+            launched.clear();
+            bind({{0, openAction(target)}});
+            press(0);
+            release(0);
+            QCOMPARE(launched.value(0).second, QStringList{target});
+        }
+    }
+    void openNeedsNoInputDevice()
+    {
+        sender.up = false;
+        bind({{0, openAction(QStringLiteral("https://example.com/"))}});
+        press(0);
+        QCOMPARE(launched.size(), 1);
+        QVERIFY(engine->error().isEmpty());
+    }
+    void openThatCannotStartSaysSo()
+    {
+        launchSucceeds = false;
+        bind({{0, openAction(QStringLiteral("https://example.com/"))}});
+        press(0);
+        QVERIFY2(engine->error().contains("Could not open https://example.com/"), qPrintable(engine->error()));
+        launchSucceeds = true;
+        release(0);
+        press(0);
+        QVERIFY(engine->error().isEmpty());
+    }
+    void launchStartsTheDesktopFileWithGio()
+    {
+        engine->setAppLocator([](const QString &id) { return id == "firefox" ? QStringLiteral("/usr/share/applications/firefox.desktop") : QString(); });
+        bind({{0, *Action::fromLaunchId(QStringLiteral("firefox"))}});
+        press(0);
+        QCOMPARE(launched.size(), 1);
+        QCOMPARE(launched[0].first, QStringLiteral("gio"));
+        QCOMPARE(launched[0].second, (QStringList{"launch", "/usr/share/applications/firefox.desktop"}));
+        QVERIFY(engine->error().isEmpty());
+    }
+    void launchFallsBackToGtkLaunchWhenGioCannotStart()
+    {
+        engine->setAppLocator([](const QString &) { return QStringLiteral("/x/firefox.desktop"); });
+        QStringList programs, arguments;
+        engine->setLauncher([&programs, &arguments](const QString &program, const QStringList &args) {
+            programs << program;
+            arguments << args.join('|');
+            return program == QLatin1String("gtk-launch");
+        });
+        bind({{0, *Action::fromLaunchId(QStringLiteral("firefox"))}});
+        press(0);
+        QCOMPARE(programs, (QStringList{"gio", "gtk-launch"}));
+        QCOMPARE(arguments, (QStringList{"launch|/x/firefox.desktop", "firefox"})); // gtk-launch gets the id, not the path
+        QVERIFY(engine->error().isEmpty());
+    }
+    void launchThatNoToolCanStartSaysSo()
+    {
+        engine->setAppLocator([](const QString &) { return QStringLiteral("/x/firefox.desktop"); });
+        launchSucceeds = false;
+        bind({{0, *Action::fromLaunchId(QStringLiteral("firefox"))}});
+        press(0);
+        QVERIFY2(engine->error().contains("Could not start firefox"), qPrintable(engine->error()));
+    }
+    void anApplicationThatIsNotInstalledIsNotLaunched()
+    {
+        engine->setAppLocator([](const QString &) { return QString(); });
+        bind({{0, *Action::fromLaunchId(QStringLiteral("nosuchapp"))}});
+        press(0);
+        QVERIFY(launched.isEmpty());
+        QVERIFY2(engine->error().contains("nosuchapp is not installed"), qPrintable(engine->error()));
+    }
+    void launchNeedsNoInputDeviceAndHoldsNothing()
+    {
+        sender.up = false;
+        engine->setAppLocator([](const QString &) { return QStringLiteral("/x/a.desktop"); });
+        bind({{0, *Action::fromLaunchId(QStringLiteral("a"))}});
+        press(0);
+        release(0);
+        QCOMPARE(launched.size(), 1);
+        QVERIFY(sender.events.isEmpty());
     }
 
     // ---- keys and clicks --------------------------------------------------------------------
