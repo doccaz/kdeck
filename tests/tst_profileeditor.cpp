@@ -210,6 +210,21 @@ private Q_SLOTS:
         e.setLargeCell("clock");
         QCOMPARE(int(e.profile().largeCell), int(D200::SmallWindow::Clock));
         QVERIFY(!e.dirty()); // back to what was saved
+        e.setLargeCell("digital");
+        QCOMPARE(e.largeCell(), QString("digital"));
+        QCOMPARE(int(e.profile().largeCell), int(D200::SmallWindow::DigitalTime));
+        e.setLargeCell("digital-datetime");
+        QCOMPARE(int(e.profile().largeCell), int(D200::SmallWindow::DigitalDateTimeWeekday));
+        e.setLargeCellTwelveHour(true);
+        QVERIFY(e.largeCellTwelveHour());
+        e.setLargeCellPicture("theme:firefox");
+        QCOMPARE(e.largeCellPicture(), QString("theme:firefox"));
+        QVERIFY(e.setLargeCellThemeIcon("folder").isEmpty());
+        QCOMPARE(e.profile().largeCellPicture, QString("theme:folder"));
+        e.setLargeCell("clock");
+        e.setLargeCellTwelveHour(false);
+        e.setLargeCellPicture("");
+        QVERIFY(!e.dirty());
     }
     void choosingTheModeItAlreadyHasChangesNothing()
     {
@@ -248,9 +263,17 @@ private Q_SLOTS:
         ProfileEditor e;
         e.setBase(baseProfile());
         e.setLargeCell("background");
+        e.setLargeCellLabelSize(48);
+        e.setLabelInset(28);
+        e.setLargeCellPicture("theme:firefox");
+        e.setLargeCellTwelveHour(true);
         e.setPresetStore(PresetStore({d.path()}));
         QVERIFY(e.loadPreset("p").isEmpty());
         QCOMPARE(e.largeCell(), QString("background")); // a personal setting, like brightness (the preset says stats)
+        QCOMPARE(e.largeCellLabelSize(), 48);
+        QCOMPARE(e.labelInset(), 28);
+        QCOMPARE(e.largeCellPicture(), QString("theme:firefox"));
+        QVERIFY(e.largeCellTwelveHour());
     }
     void outOfRangeSettingsAreClamped()
     {
@@ -263,6 +286,14 @@ private Q_SLOTS:
         QCOMPARE(e.profile().labelStyle.size, 1);
         e.setFontSize(999);
         QCOMPARE(e.profile().labelStyle.size, 200);
+        e.setLargeCellLabelSize(0);
+        QCOMPARE(e.largeCellLabelSize(), 1);
+        e.setLargeCellLabelSize(999);
+        QCOMPARE(e.largeCellLabelSize(), 200);
+        e.setLabelInset(-4);
+        QCOMPARE(e.labelInset(), 0);
+        e.setLabelInset(200);
+        QCOMPARE(e.labelInset(), 80);
     }
     void theResultAlwaysValidates()
     {
@@ -524,14 +555,16 @@ private Q_SLOTS:
         e.setKeyText(0, "a");
         QVERIFY(!e.dirty()); // exactly as it was
     }
-    void theLargeCellTakesNeitherTextNorIcon()
+    void theLargeCellTakesALabelButNoIcon()
     {
         ProfileEditor e;
         e.setBase(baseProfile());
-        QVERIFY(!e.setKeyText(13, "big").isEmpty());
+        QVERIFY(e.setKeyText(13, "Next >").isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 13)->text, QString("Next >"));
+        QCOMPARE(role(e.keys(), 13, "text").toString(), QString("Next >"));
+        QVERIFY(e.dirty());
         QVERIFY(!e.setKeyIcon(13, "/x.png").isEmpty());
-        QVERIFY(keyOf(e.profile(), "a", 13) == nullptr);
-        QVERIFY(!e.dirty());
+        QVERIFY(keyOf(e.profile(), "a", 13)->iconPath.isEmpty());
     }
     void keyIndexesOutOfRangeAreRefused()
     {
@@ -558,6 +591,46 @@ private Q_SLOTS:
         e.setKeyAction(0, "keys", "ctrl+z", false, 1);
         e.clearKey(0);
         QVERIFY(keyOf(e.profile(), "a", 0) == nullptr);
+    }
+    void draggingAKeySwapsItWithTheOneItLandsOn()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyText(0, "Undo").isEmpty());
+        QVERIFY(e.setKeyIcon(0, "theme:edit-undo").isEmpty());
+        QVERIFY(e.setKeyAction(0, "keys", "ctrl+z", false, 1).isEmpty());
+        QVERIFY(e.setKeyText(4, "Next").isEmpty());
+        QVERIFY(e.setKeyAction(4, "next", "", false, 1).isEmpty());
+        e.moveKey(0, 4);
+        QCOMPARE(keyOf(e.profile(), "a", 4)->text, QString("Undo"));
+        QCOMPARE(keyOf(e.profile(), "a", 4)->iconPath, QString("theme:edit-undo"));
+        QVERIFY(keyOf(e.profile(), "a", 4)->action);
+        QCOMPARE(keyOf(e.profile(), "a", 0)->text, QString("Next"));
+        QVERIFY(keyOf(e.profile(), "a", 0)->nav);
+        QCOMPARE(role(e.keys(), 4, "text").toString(), QString("Undo"));
+        QCOMPARE(role(e.keys(), 0, "text").toString(), QString("Next"));
+        QVERIFY(e.dirty());
+        QCOMPARE(keyOf(e.profile(), "b", 0)->text, QString("b")); // the other page stays put
+    }
+    void draggingOntoAnEmptySlotMovesTheKey()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.moveKey(0, 7);
+        QVERIFY(keyOf(e.profile(), "a", 0) == nullptr);
+        QCOMPARE(keyOf(e.profile(), "a", 7)->text, QString("a"));
+    }
+    void draggingAnEmptyKeyOrTheLargeCellDoesNothing()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.moveKey(2, 3);
+        e.moveKey(0, 13);
+        e.moveKey(13, 0);
+        e.moveKey(0, 0);
+        e.moveKey(-1, 1);
+        QCOMPARE(keyOf(e.profile(), "a", 0)->text, QString("a"));
+        QVERIFY(!e.dirty());
     }
 
     // --- presets --------------------------------------------------------------------------------

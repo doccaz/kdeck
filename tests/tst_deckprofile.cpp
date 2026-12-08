@@ -201,7 +201,8 @@ private Q_SLOTS:
         QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","keys":{}}])")).ok());
         QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":14}]}])")).ok());
         QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":1},{"index":1}]}])")).ok());
-        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":13,"text":"x"}]}])")).ok());
+        QVERIFY(DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":13,"text":"x"}]}])")).ok());
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":13,"icon":"/x.png"}]}])")).ok());
     }
     void theSameKeyIndexMayAppearOnDifferentPages()
     {
@@ -269,11 +270,13 @@ private Q_SLOTS:
         QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":0,"action":{"type":"page"}}]}])")).ok());
         QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":0,"action":{"type":"page","op":5}}]}])")).ok());
     }
-    void theLargeCellCanNavigateButStillCannotShowAnything()
+    void theLargeCellCanNavigateAndCarryALabelButNoIcon()
     {
-        const auto ok = DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":13,"action":{"type":"page","op":"next"}}]}])"));
+        const auto ok = DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":13,"text":"Next >","action":{"type":"page","op":"next"}}]}])"));
         QVERIFY2(ok.ok(), qPrintable(ok.error));
-        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":13,"text":"t","action":{"type":"page","op":"next"}}]}])")).ok());
+        QCOMPARE(ok.profile.pages[0].keys[0].text, QString("Next >"));
+        QVERIFY(ok.profile.pages[0].keys[0].nav);
+        QVERIFY(!DeckStore::parseProfile(v2(R"([{"id":"a","keys":[{"index":13,"icon":"/x.png"}]}])")).ok());
     }
     void aSingleVersion1PageMayUseNavigationOnlyIfItsTargetsExist()
     {
@@ -335,7 +338,13 @@ private Q_SLOTS:
     void theLargeCellModeIsReadByName()
     {
         const QList<std::pair<const char *, D200::SmallWindow::Mode>> modes = {
-            {"background", D200::SmallWindow::Background}, {"clock", D200::SmallWindow::Clock}, {"stats", D200::SmallWindow::Stats}};
+            {"background", D200::SmallWindow::Background},
+            {"clock", D200::SmallWindow::Clock},
+            {"digital", D200::SmallWindow::DigitalTime},
+            {"digital-weekday", D200::SmallWindow::DigitalTimeWeekday},
+            {"digital-date", D200::SmallWindow::DigitalTimeDate},
+            {"digital-datetime", D200::SmallWindow::DigitalDateTimeWeekday},
+            {"stats", D200::SmallWindow::Stats}};
         for (const auto &m : modes) {
             const QByteArray extra = QByteArray("\"largeCell\":\"") + m.first + "\",";
             const auto r = DeckStore::parseProfile(v2(R"([{"id":"a"}])", extra));
@@ -353,7 +362,8 @@ private Q_SLOTS:
     }
     void theLargeCellModeRoundTripsAndCountsForEquality()
     {
-        for (auto mode : {D200::SmallWindow::Background, D200::SmallWindow::Clock, D200::SmallWindow::Stats}) {
+        for (auto mode : {D200::SmallWindow::Background, D200::SmallWindow::Clock, D200::SmallWindow::Stats, D200::SmallWindow::DigitalTime,
+                          D200::SmallWindow::DigitalTimeDate}) {
             DeckProfile p = twoPages();
             p.largeCell = mode;
             const auto r = DeckStore::parseProfile(DeckStore::serializeProfile(p));
@@ -388,6 +398,10 @@ private Q_SLOTS:
         const QJsonObject o = QJsonDocument::fromJson(DeckStore::serializeProfile(twoPages())).object();
         QVERIFY(!o.contains("largeCellPicture")); // only written when there is something to say
         QVERIFY(!o.contains("largeCellText"));
+        QCOMPARE(r.profile.largeCellLabelSize, 32); // missing means the readable default, not the key size
+        QCOMPARE(o["largeCellLabelSize"].toInt(), 32);
+        QCOMPARE(r.profile.labelInset, 16);
+        QCOMPARE(o["labelInset"].toInt(), 16);
     }
     void aPictureAndATextAreReadWrittenAndCompared()
     {

@@ -116,7 +116,6 @@ private Q_SLOTS:
         QTest::newRow("text not string") << QByteArray(R"({"version":1,"page":[{"index":1,"text":5}]})");
         QTest::newRow("icon not string") << QByteArray(R"({"version":1,"page":[{"index":1,"icon":[]}]})");
         QTest::newRow("key not object") << QByteArray(R"({"version":1,"page":[3]})");
-        QTest::newRow("large cell with text") << QByteArray(R"({"version":1,"page":[{"index":13,"text":"x"}]})");
         QTest::newRow("large cell with icon") << QByteArray(R"({"version":1,"page":[{"index":13,"icon":"/x.png"}]})");
         QTest::newRow("action not object") << QByteArray(R"({"version":1,"page":[{"index":1,"action":"ctrl+c"}]})");
         QTest::newRow("action unknown type") << QByteArray(R"({"version":1,"page":[{"index":1,"action":{"type":"nope"}}]})");
@@ -233,7 +232,7 @@ private Q_SLOTS:
         s.page = {{0, "Mute", {}, keysAction({KEY_M})}, {1, {}, {}, keysAction({KEY_F5})}, {13, "big", {}, keysAction({KEY_F6})}};
         const auto r = DeckStore::toPageKeys(s);
         QVERIFY2(r.ok(), qPrintable(r.error));
-        QCOMPARE(r.keys.size(), D200::ButtonCount + 1); // the 13 keys and the large cell's picture; its label and icon settings are ignored
+        QCOMPARE(r.keys.size(), D200::ButtonCount + 1); // the 13 keys and the large cell's picture; its label is painted in, not sent as text
         QVERIFY(r.keys.last().text.isEmpty());
         QCOMPARE(r.keys[0].text, QString("Mute"));
         QVERIFY(r.keys[1].text.isEmpty()); // key 1 has an action but nothing to show: a blank
@@ -311,7 +310,8 @@ private Q_SLOTS:
     // --- the large cell (version 1 settings carry it too, so a round trip never loses it) -----------
     void theLargeCellModeSurvivesTheVersion1Format()
     {
-        for (auto mode : {D200::SmallWindow::Background, D200::SmallWindow::Clock, D200::SmallWindow::Stats}) {
+        for (auto mode : {D200::SmallWindow::Background, D200::SmallWindow::Clock, D200::SmallWindow::Stats, D200::SmallWindow::DigitalTime,
+                          D200::SmallWindow::DigitalTimeWeekday, D200::SmallWindow::DigitalTimeDate, D200::SmallWindow::DigitalDateTimeWeekday}) {
             DeckSettings s;
             s.largeCell = mode;
             const auto r = DeckStore::parse(DeckStore::serialize(s));
@@ -321,6 +321,14 @@ private Q_SLOTS:
         QCOMPARE(int(DeckStore::parse(R"({"version":1})").settings.largeCell), int(D200::SmallWindow::Clock)); // the default: the time
         QVERIFY(!DeckStore::parse(R"({"version":1,"largeCell":"disco"})").ok());
         QVERIFY(!DeckStore::parse(R"({"version":1,"largeCell":3})").ok());
+        DeckSettings hour;
+        hour.largeCell = D200::SmallWindow::DigitalTime;
+        hour.largeCellTwelveHour = true;
+        const auto back = DeckStore::parse(DeckStore::serialize(hour));
+        QVERIFY2(back.ok(), qPrintable(back.error));
+        QVERIFY(back.settings.largeCellTwelveHour);
+        QVERIFY(!DeckStore::parse(R"({"version":1,"largeCellTwelveHour":"yes"})").ok());
+        QVERIFY(!DeckStore::parse(R"({"version":1})").settings.largeCellTwelveHour);
     }
 
     // --- default path ------------------------------------------------------------------
@@ -381,6 +389,42 @@ private Q_SLOTS:
         QCOMPARE(r2.keys.last().iconData, big.iconData);
         const auto zip = D200::buildPageZip(r.keys);
         QVERIFY2(zip.error.isEmpty(), qPrintable(zip.error));
+    }
+    void aLabelOnTheLargeCellIsPartOfThePageEvenOverTheClock()
+    {
+        DeckSettings clock, labelled;
+        clock.largeCell = labelled.largeCell = D200::SmallWindow::Clock;
+        labelled.page = {{13, "Next >", {}}};
+        QVERIFY(!DeckStore::samePageContent(clock, labelled));
+        const auto parsed = DeckStore::parse(R"({"version":1,"page":[{"index":13,"text":"Next >"}]})");
+        QVERIFY2(parsed.ok(), qPrintable(parsed.error));
+        QCOMPARE(parsed.settings.page[0].text, QString("Next >"));
+        const auto r = DeckStore::toPageKeys(labelled);
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(r.keys.last().text.isEmpty()); // the deck draws no text of its own on this cell
+        QVERIFY(D200::buildPageZip(r.keys).error.isEmpty());
+        DeckSettings bigger = labelled;
+        bigger.largeCellLabelSize = 48;
+        QVERIFY(!DeckStore::samePageContent(labelled, bigger)); // its own size, not the key size
+        const auto sized = DeckStore::parse(R"({"version":1,"largeCellLabelSize":48})");
+        QVERIFY2(sized.ok(), qPrintable(sized.error));
+        QCOMPARE(sized.settings.largeCellLabelSize, 48);
+        QCOMPARE(DeckStore::parse(R"({"version":1})").settings.largeCellLabelSize, 32);
+        QVERIFY(!DeckStore::parse(R"({"version":1,"largeCellLabelSize":0})").ok());
+        QCOMPARE(DeckStore::parse(R"({"version":1})").settings.labelInset, 16); // the large cell's gap
+        const auto spaced = DeckStore::parse(R"({"version":1,"labelInset":24})");
+        QVERIFY2(spaced.ok(), qPrintable(spaced.error));
+        QCOMPARE(spaced.settings.labelInset, 24);
+        QVERIFY(DeckStore::parse(R"({"version":1,"labelInset":0})").ok()); // flush with the edge, on purpose
+        QVERIFY(!DeckStore::parse(R"({"version":1,"labelInset":-1})").ok());
+        QVERIFY(!DeckStore::parse(R"({"version":1,"labelInset":81})").ok());
+        DeckSettings lifted = labelled;
+        lifted.labelInset = 28;
+        QVERIFY(!(labelled == lifted));
+        QVERIFY(!DeckStore::samePageContent(labelled, lifted)); // the pictures change, so the page is sent again
+        const auto back = DeckStore::parse(DeckStore::serialize(lifted));
+        QVERIFY2(back.ok(), qPrintable(back.error));
+        QCOMPARE(back.settings.labelInset, 28);
     }
     void theLargeCellPictureIsIndependentOfAnythingConfiguredOnTheLargeCell()
     {
@@ -476,9 +520,9 @@ private Q_SLOTS:
         QVERIFY(D200::buildPageZip(r.keys).error.isEmpty());
         QVERIFY(DeckStore::hasVisibleContent(s));
     }
-    // The large cell's picture and caption count when the large cell shows its picture (mode "background"); a clock or stats
-    // need the plain black one, since they cannot be read over a picture.
-    void thePictureAndTextOnlyChangeThePageWhenTheyWillBeShown()
+    // The picture is the cell's background in every mode, so choosing one means a new upload. The caption is drawn
+    // only when the cell shows nothing else.
+    void theLargeCellPictureIsSentBehindEveryMode()
     {
         DeckSettings a, b;
         a.largeCell = b.largeCell = D200::SmallWindow::Background;
@@ -489,13 +533,17 @@ private Q_SLOTS:
         b.largeCellPicture = "theme:x";
         QVERIFY(!DeckStore::samePageContent(a, b));
         a.largeCell = b.largeCell = D200::SmallWindow::Clock;
-        QVERIFY(DeckStore::samePageContent(a, b)); // not shown over a clock: nothing to send
-        b.largeCell = D200::SmallWindow::Stats;
-        QVERIFY(DeckStore::samePageContent(a, b)); // clock to stats: both black
+        a.largeCellPicture = "theme:x";
+        QVERIFY(DeckStore::samePageContent(a, b)); // the same picture behind the clock
+        b.largeCellPicture.clear();
+        QVERIFY(!DeckStore::samePageContent(a, b)); // dropping it goes back to black
+        b.largeCellPicture = "theme:x";
+        b.largeCell = D200::SmallWindow::DigitalTime;
+        QVERIFY(DeckStore::samePageContent(a, b)); // the overlay is not part of the picture
         DeckSettings c = b, d = b;
         c.largeCell = D200::SmallWindow::Background;
         c.largeCellText = "Hi";
-        QVERIFY(!DeckStore::samePageContent(c, d)); // switching to the picture mode does need a new picture
+        QVERIFY(!DeckStore::samePageContent(c, d)); // the caption is drawn only in this mode
     }
     void withoutAGraphicalApplicationTheLargeCellFallsBackToPlainBlack()
     {

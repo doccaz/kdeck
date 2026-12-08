@@ -147,7 +147,7 @@ QString manifestKey(int index)
     return QStringLiteral("%1_%2").arg(index % PageColumns).arg(index / PageColumns);
 }
 
-PageZip buildPageZip(const QList<PageKey> &keys)
+PageZip buildPageZip(const QList<PageKey> &keys, const QJsonObject &font)
 {
     PageZip res;
     QJsonObject manifest;
@@ -169,6 +169,9 @@ PageZip buildPageZip(const QList<PageKey> &keys)
             return res;
         }
         QJsonObject view;
+        // Studio nests the label style here. Firmware 5.3.1 still drew one face; size follows 0x000B.
+        if (!font.isEmpty())
+            view.insert(QStringLiteral("Font"), font);
         if (!k.text.isEmpty())
             view.insert(QStringLiteral("Text"), k.text);
         if (!k.iconName.isEmpty() || !k.iconData.isEmpty()) {

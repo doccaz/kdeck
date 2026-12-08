@@ -442,9 +442,12 @@ private Q_SLOTS:
         QCOMPARE(commands(f->written), (QList<quint16>{D200::SetBrightness}));
         f->written.clear();
 
+        s.labelStyle.fontName = "DejaVu Sans";
         s.labelStyle.size = 14;
         m.setSettings(s);
-        QCOMPARE(commands(f->written), (QList<quint16>{D200::SetLabelStyle}));
+        // style first, then the page: the deck paints labels from the style that is current at upload time
+        QCOMPARE(commands(f->written), (QList<quint16>{D200::SetLabelStyle, D200::SetButtons}));
+        QVERIFY(f->written[0].contains("\"FontName\":\"DejaVu Sans\""));
         f->written.clear();
 
         s.page.append({2, "Mic", {}});

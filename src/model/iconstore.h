@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <QSize>
 #include <QString>
 
 // Turns any picture the user picks into what the deck can show: a 196x196 PNG. The result lives in a folder this
@@ -15,8 +16,8 @@ public:
     explicit IconStore(const QString &dir = defaultDir());
 
     // The path of the stored icon, or an empty string (and `error` filled in) when the file is not a usable picture.
-    // The picture is fitted inside the square without stretching, on black.
-    QString import(const QString &source, QString *error = nullptr) const;
+    // The picture is fitted inside `fit` without stretching, on black. Keys use 196x196; the large cell uses 458x196.
+    QString import(const QString &source, QString *error = nullptr, const QSize &fit = QSize(196, 196)) const;
 
 private:
     QString m_dir;

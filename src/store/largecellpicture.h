@@ -14,3 +14,15 @@
 //            when there is nothing else.
 // A PNG, or empty when there is no graphical application to draw with.
 QByteArray renderLargeCellPicture(const QString &picture, const QString &text);
+
+// Draws `text` at the bottom right of an existing large-cell PNG (the clock or the load is drawn over this picture
+// by the deck). `size` and `rgb` are the label settings (0xRRGGBB). `inset` is the clear pixels below the words;
+// 16 is the gap that keeps them off the edge. The size is shrunk only when the line would not fit. An empty line,
+// a picture that cannot be read, or no graphical application leaves `png` unchanged.
+QByteArray paintLargeCellLabel(const QByteArray &png, const QString &text, int size = 10, int rgb = 0xFFFFFF, int inset = 16);
+
+// Draws `text` centred along the bottom of a key picture (196x196), `inset` pixels above the edge. The deck itself
+// always draws a label on that edge and has no spacing of its own, so the words are drawn here and the zip text is
+// left empty. `size` is a pixel size. An empty picture starts from black. An empty line, or no graphical application,
+// leaves `png` unchanged.
+QByteArray paintKeyLabel(const QByteArray &png, const QString &text, int size, int rgb, int inset);

@@ -50,6 +50,7 @@ void DeckManager::sendLargeCell()
 {
     D200::SmallWindow w;
     w.mode = m_settings.largeCell;
+    w.twelveHour = m_settings.largeCellTwelveHour;
     if (w.mode == D200::SmallWindow::Stats && m_hooks.stats) {
         const StatsSample s = m_hooks.stats();
         w.cpu = s.cpu;
@@ -168,9 +169,10 @@ void DeckManager::setSettings(const DeckSettings &settings)
 {
     const DeckSettings old = m_settings;
     m_settings = settings;
-    if (old.labelStyle.toJson() != settings.labelStyle.toJson())
+    const bool styleChanged = old.labelStyle.toJson() != settings.labelStyle.toJson();
+    if (styleChanged)
         m_client.setLabelStyle(settings.labelStyle); // sent right away when a session is running
-    if (old.largeCell != settings.largeCell) {
+    if (old.largeCell != settings.largeCell || old.largeCellTwelveHour != settings.largeCellTwelveHour) {
         if (m_state == Connected)
             sendLargeCell(); // without a device there is nothing to send to; connecting sends it
         updateStatsTimer();
@@ -179,7 +181,9 @@ void DeckManager::setSettings(const DeckSettings &settings)
         return;
     if (old.brightness != settings.brightness)
         m_client.setBrightness(settings.brightness);
-    if (!DeckStore::samePageContent(old, settings)) {
+    // A later 0x000B changes size and leaves the drawn face as it is. The page is uploaded again so
+    // the style, including ViewParam.Font, matches what Studio sends. Firmware 5.3.1 still uses one face and one weight.
+    if (styleChanged || !DeckStore::samePageContent(old, settings)) {
         const auto page = DeckStore::toPageKeys(settings);
         QString err;
         if (!page.ok())

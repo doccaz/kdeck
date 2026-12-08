@@ -4,6 +4,7 @@
 #include "profileeditor.h"
 
 #include <QRegularExpression>
+#include <QSize>
 #include <QUrl>
 #include <QUuid>
 #include <algorithm>
@@ -386,8 +387,6 @@ QString ProfileEditor::setKeyText(int index, const QString &text)
 {
     if (index < 0 || index > DeckStore::MaxKeyIndex)
         return QStringLiteral("There is no key %1").arg(index);
-    if (index == DeckStore::MaxKeyIndex)
-        return QStringLiteral("The large cell cannot show text yet");
     if (DeckKeySpec *k = keyForEdit(index))
         k->text = text;
     edited(index);
@@ -399,7 +398,7 @@ QString ProfileEditor::setKeyIcon(int index, const QString &path)
     if (index < 0 || index > DeckStore::MaxKeyIndex)
         return QStringLiteral("There is no key %1").arg(index);
     if (index == DeckStore::MaxKeyIndex)
-        return QStringLiteral("The large cell cannot show an icon yet");
+        return QStringLiteral("The large cell's picture is set on the cell itself");
     if (DeckKeySpec *k = keyForEdit(index))
         k->iconPath = path;
     edited(index);
@@ -411,7 +410,7 @@ QString ProfileEditor::setKeyIconFromFile(int index, const QUrl &source)
     if (index < 0 || index > DeckStore::MaxKeyIndex)
         return QStringLiteral("There is no key %1").arg(index);
     if (index == DeckStore::MaxKeyIndex)
-        return QStringLiteral("The large cell cannot show an icon yet");
+        return QStringLiteral("The large cell's picture is set on the cell itself");
     if (!source.isLocalFile() && !source.scheme().isEmpty())
         return QStringLiteral("Only files on this computer can be used");
     QString err;
@@ -419,6 +418,44 @@ QString ProfileEditor::setKeyIconFromFile(int index, const QUrl &source)
     if (path.isEmpty())
         return err;
     return setKeyIcon(index, path);
+}
+
+void ProfileEditor::setLargeCellPicture(const QString &path)
+{
+    if (path == m_p.largeCellPicture)
+        return;
+    m_p.largeCellPicture = path;
+    Q_EMIT settingsChanged();
+    edited(-2);
+}
+
+QString ProfileEditor::setLargeCellPictureFromFile(const QUrl &source)
+{
+    if (!source.isLocalFile() && !source.scheme().isEmpty())
+        return QStringLiteral("Only files on this computer can be used");
+    QString err;
+    const QString path = m_icons.import(source.isLocalFile() ? source.toLocalFile() : source.toString(), &err,
+                                         QSize(D200::LargeCellWidth, D200::LargeCellHeight));
+    if (path.isEmpty())
+        return err;
+    setLargeCellPicture(path);
+    return {};
+}
+
+QString ProfileEditor::setLargeCellThemeIcon(const QString &spec)
+{
+    QStringList names;
+    for (const QString &n : spec.split(QLatin1Char('|')))
+        if (!n.trimmed().isEmpty())
+            names << n.trimmed();
+    if (names.isEmpty())
+        return QStringLiteral("Choose an icon");
+    static const QRegularExpression valid(QStringLiteral("^[a-z0-9][a-z0-9._-]*$"));
+    for (const QString &n : std::as_const(names))
+        if (!valid.match(n).hasMatch())
+            return QStringLiteral("\"%1\" is not an icon name").arg(n);
+    setLargeCellPicture(QStringLiteral("theme:") + names.join(QLatin1Char('|')));
+    return {};
 }
 
 QVariantList ProfileEditor::presets() const
@@ -439,6 +476,11 @@ QString ProfileEditor::loadPreset(const QString &id)
     next.brightness = m_p.brightness;       // the user's own settings stay
     next.labelStyle = m_p.labelStyle;
     next.largeCell = m_p.largeCell;
+    next.largeCellPicture = m_p.largeCellPicture;
+    next.largeCellText = m_p.largeCellText;
+    next.largeCellTwelveHour = m_p.largeCellTwelveHour;
+    next.largeCellLabelSize = m_p.largeCellLabelSize;
+    next.labelInset = m_p.labelInset;
     next.name.clear();                      // and a preset's name is not copied into their file
     next.description.clear();
     m_p = next;
@@ -501,6 +543,38 @@ void ProfileEditor::clearKey(int index)
         return;
     page->keys.removeIf([index](const DeckKeySpec &k) { return k.index == index; });
     edited(index);
+}
+
+void ProfileEditor::moveKey(int from, int to)
+{
+    // Index 13 is the large cell. It has no icon, so it stays out of the drag.
+    if (from == to || from < 0 || to < 0 || from >= DeckStore::MaxKeyIndex || to >= DeckStore::MaxKeyIndex)
+        return;
+    DeckPage *page = selectedPageData();
+    if (!page)
+        return;
+    auto take = [page](int index) {
+        for (const DeckKeySpec &k : page->keys)
+            if (k.index == index)
+                return k;
+        DeckKeySpec empty;
+        empty.index = index;
+        return empty;
+    };
+    DeckKeySpec src = take(from);
+    DeckKeySpec dst = take(to);
+    const auto blank = [](const DeckKeySpec &k) { return k.text.isEmpty() && k.iconPath.isEmpty() && !k.action && !k.nav; };
+    if (blank(src) && blank(dst))
+        return;
+    src.index = to;
+    dst.index = from;
+    page->keys.removeIf([from, to](const DeckKeySpec &k) { return k.index == from || k.index == to; });
+    if (!blank(src))
+        page->keys.append(src);
+    if (!blank(dst))
+        page->keys.append(dst);
+    std::sort(page->keys.begin(), page->keys.end(), [](const DeckKeySpec &a, const DeckKeySpec &b) { return a.index < b.index; });
+    edited(-1);
 }
 
 QString ProfileEditor::setKeyAction(int index, const QString &kind, const QString &text, bool hold, int amount)
@@ -605,6 +679,10 @@ QString ProfileEditor::largeCell() const
     switch (m_p.largeCell) {
     case D200::SmallWindow::Clock: return QStringLiteral("clock");
     case D200::SmallWindow::Stats: return QStringLiteral("stats");
+    case D200::SmallWindow::DigitalTime: return QStringLiteral("digital");
+    case D200::SmallWindow::DigitalTimeWeekday: return QStringLiteral("digital-weekday");
+    case D200::SmallWindow::DigitalTimeDate: return QStringLiteral("digital-date");
+    case D200::SmallWindow::DigitalDateTimeWeekday: return QStringLiteral("digital-datetime");
     case D200::SmallWindow::Background: break;
     }
     return QStringLiteral("background");
@@ -618,11 +696,27 @@ void ProfileEditor::setLargeCell(const QString &mode)
         m = D200::SmallWindow::Clock;
     else if (mode == QLatin1String("stats"))
         m = D200::SmallWindow::Stats;
+    else if (mode == QLatin1String("digital"))
+        m = D200::SmallWindow::DigitalTime;
+    else if (mode == QLatin1String("digital-weekday"))
+        m = D200::SmallWindow::DigitalTimeWeekday;
+    else if (mode == QLatin1String("digital-date"))
+        m = D200::SmallWindow::DigitalTimeDate;
+    else if (mode == QLatin1String("digital-datetime"))
+        m = D200::SmallWindow::DigitalDateTimeWeekday;
     else
         return;
     if (m == m_p.largeCell)
         return;
     m_p.largeCell = m;
+    Q_EMIT settingsChanged();
+    edited(-2);
+}
+void ProfileEditor::setLargeCellTwelveHour(bool twelveHour)
+{
+    if (twelveHour == m_p.largeCellTwelveHour)
+        return;
+    m_p.largeCellTwelveHour = twelveHour;
     Q_EMIT settingsChanged();
     edited(-2);
 }
@@ -640,6 +734,24 @@ void ProfileEditor::setFontSize(int size)
     if (size == m_p.labelStyle.size)
         return;
     m_p.labelStyle.size = size;
+    Q_EMIT settingsChanged();
+    edited(-2);
+}
+void ProfileEditor::setLargeCellLabelSize(int size)
+{
+    size = std::clamp(size, 1, 200);
+    if (size == m_p.largeCellLabelSize)
+        return;
+    m_p.largeCellLabelSize = size;
+    Q_EMIT settingsChanged();
+    edited(-2);
+}
+void ProfileEditor::setLabelInset(int pixels)
+{
+    pixels = std::clamp(pixels, 0, 80);
+    if (pixels == m_p.labelInset)
+        return;
+    m_p.labelInset = pixels;
     Q_EMIT settingsChanged();
     edited(-2);
 }

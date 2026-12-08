@@ -26,7 +26,7 @@ QByteArray LabelStyle::toJson() const
 
 D200Client::D200Client(D200Transport *transport, QObject *parent)
     : QObject(parent)
-    , m_clock([] { return QTime::currentTime(); })
+    , m_clock([] { return QDateTime::currentDateTime(); })
 {
     m_timer.setInterval(DefaultKeepAliveMs);
     connect(&m_timer, &QTimer::timeout, this, &D200Client::sendKeepAlive);
@@ -104,7 +104,8 @@ bool D200Client::setBrightness(int percent)
 
 bool D200Client::uploadPage(const QList<D200::PageKey> &keys, bool partial, QString *error)
 {
-    const D200::PageZip zip = D200::buildPageZip(keys);
+    const QJsonObject font = QJsonDocument::fromJson(m_style.toJson()).object();
+    const D200::PageZip zip = D200::buildPageZip(keys, font);
     if (!zip.error.isEmpty()) {
         if (error)
             *error = zip.error;
@@ -129,15 +130,51 @@ bool D200Client::send(quint16 command, const QByteArray &payload)
     return true;
 }
 
+namespace {
+bool isDigital(D200::SmallWindow::Mode mode)
+{
+    return mode == D200::SmallWindow::DigitalDateTimeWeekday || mode == D200::SmallWindow::DigitalTimeWeekday
+        || mode == D200::SmallWindow::DigitalTimeDate || mode == D200::SmallWindow::DigitalTime;
+}
+
+// Studio's captures use these English abbreviations, not the desktop's language.
+QString weekdayToken(const QDate &date)
+{
+    static const char *days[] = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+    const int dow = date.dayOfWeek(); // Monday = 1 … Sunday = 7
+    return QString::fromLatin1(days[qBound(1, dow, 7) - 1]);
+}
+
+QByteArray smallWindowPayload(const D200::SmallWindow &window, const QDateTime &now)
+{
+    const QString time = now.time().toString(QStringLiteral("HH:mm:ss"));
+    QString text = QStringLiteral("%1|%2|%3|%4|%5").arg(int(window.mode)).arg(window.cpu).arg(window.mem).arg(time).arg(window.gpu);
+    if (!isDigital(window.mode))
+        return text.toLatin1();
+    const QString date = now.date().toString(QStringLiteral("yyyy/MM/dd"));
+    const QString day = weekdayToken(now.date());
+    QString suffix;
+    switch (window.mode) {
+    case D200::SmallWindow::DigitalDateTimeWeekday:
+        suffix = date + QLatin1Char(' ') + day;
+        break;
+    case D200::SmallWindow::DigitalTimeWeekday:
+        suffix = day;
+        break;
+    case D200::SmallWindow::DigitalTimeDate:
+        suffix = date;
+        break;
+    default:
+        break;
+    }
+    text += QLatin1Char('|') + QString(window.twelveHour ? QLatin1String("12H") : QLatin1String("24H")) + QLatin1Char('|') + suffix;
+    return text.toLatin1();
+}
+} // namespace
+
 void D200Client::sendKeepAlive()
 {
-    const QString text = QStringLiteral("%1|%2|%3|%4|%5")
-                             .arg(int(m_window.mode))
-                             .arg(m_window.cpu)
-                             .arg(m_window.mem)
-                             .arg(m_clock().toString(QStringLiteral("HH:mm:ss")))
-                             .arg(m_window.gpu);
-    send(D200::SmallWindowData, text.toLatin1());
+    send(D200::SmallWindowData, smallWindowPayload(m_window, m_clock()));
 }
 
 void D200Client::sendLabelStyle()

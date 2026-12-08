@@ -4,6 +4,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QJsonObject>
 #include <QList>
 #include <QString>
 
@@ -31,6 +32,8 @@ constexpr int PageColumns = 5;
 // "col_row" key used by manifest.json for a key index.
 QString manifestKey(int index);
 
-PageZip buildPageZip(const QList<PageKey> &keys);
+// `font`, when set, is written into every key as ViewParam[0].Font, which is where Studio puts the
+// style. On firmware 5.3.1 the face still did not change. An empty object leaves the field out.
+PageZip buildPageZip(const QList<PageKey> &keys, const QJsonObject &font = {});
 
 } // namespace D200

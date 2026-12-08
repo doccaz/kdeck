@@ -142,13 +142,15 @@ private Q_SLOTS:
         s.page = {{0, "Red", "theme:color-icon"}, {1, {}, "theme:color-icon"}, {2, "Nope", "theme:no-such-icon"}};
         const auto r = DeckStore::toPageKeys(s);
         QVERIFY2(r.ok(), qPrintable(r.error));
-        QCOMPARE(r.keys[0].text, QString("Red"));
-        QCOMPARE(r.keys[0].iconData, renderThemeIcon("theme:color-icon", true));  // with a label: smaller, higher
-        QCOMPARE(r.keys[1].iconData, renderThemeIcon("theme:color-icon", false)); // without: larger, centred
+        QVERIFY(r.keys[0].text.isEmpty()); // drawn into the picture, so the deck does not add a second line on the edge
+        const QImage labelled = decode(r.keys[0].iconData);
+        QVERIFY(labelled.pixelColor(98, 70).red() > 150);             // the icon stays, shifted up to leave room
+        QVERIFY(labelled.pixelColor(98, 190) == QColor(Qt::black));   // and the words sit above the edge
+        QCOMPARE(r.keys[1].iconData, renderThemeIcon("theme:color-icon", false)); // without a label: larger, centred, untouched
         QVERIFY(r.keys[0].iconData != r.keys[1].iconData);
         QVERIFY(r.keys[0].iconName.endsWith(".png") && r.keys[0].iconName != r.keys[1].iconName);
-        QVERIFY(r.keys[2].iconData.isEmpty()); // not in the theme: just the label
-        QCOMPARE(r.keys[2].text, QString("Nope"));
+        QVERIFY(r.keys[2].text.isEmpty());
+        QVERIFY(!r.keys[2].iconData.isEmpty()); // no theme icon: a black key with the words drawn on it
         QVERIFY(D200::buildPageZip(r.keys).error.isEmpty());
     }
     void aChangedThemeIconNameIsAChangedPage()

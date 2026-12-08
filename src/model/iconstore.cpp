@@ -11,10 +11,6 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 
-namespace {
-constexpr int Side = 196;
-}
-
 QString IconStore::defaultDir()
 {
     return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/kdeck/icons");
@@ -25,23 +21,25 @@ IconStore::IconStore(const QString &dir)
 {
 }
 
-QString IconStore::import(const QString &source, QString *error) const
+QString IconStore::import(const QString &source, QString *error, const QSize &fit) const
 {
     auto fail = [&](const QString &why) {
         if (error)
             *error = why;
         return QString();
     };
+    if (fit.width() < 1 || fit.height() < 1)
+        return fail(QStringLiteral("the stored picture needs a real size"));
     QImage src(source);
     if (src.isNull())
         return fail(QStringLiteral("%1 is not a picture that can be read").arg(source));
 
-    QImage out(Side, Side, QImage::Format_RGB32);
+    QImage out(fit, QImage::Format_RGB32);
     out.fill(Qt::black);
-    const QImage fitted = src.scaled(Side, Side, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    const QImage fitted = src.scaled(fit, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     {
         QPainter p(&out);
-        p.drawImage((Side - fitted.width()) / 2, (Side - fitted.height()) / 2, fitted); // transparency blends onto the black
+        p.drawImage((fit.width() - fitted.width()) / 2, (fit.height() - fitted.height()) / 2, fitted); // transparency blends onto the black
     }
     QByteArray png;
     QBuffer buf(&png);

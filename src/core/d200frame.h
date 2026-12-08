@@ -18,7 +18,7 @@ constexpr int FirstPayloadMax = ReportSize - HeaderSize; // 1016
 
 enum Command : quint16 {
     SetButtons = 0x0001,        // zip, verified
-    SmallWindowData = 0x0006,   // "mode|cpu|mem|HH:MM:SS|gpu", verified; also the keep-alive
+    SmallWindowData = 0x0006,   // "mode|cpu|mem|HH:MM:SS|gpu", verified; digital modes append "|12H|…" or "|24H|…"; also the keep-alive
     SetBrightness = 0x000A,     // ASCII decimal, verified
     SetLabelStyle = 0x000B,     // JSON, reported only
     PartialUpdateButtons = 0x000D, // zip, reported only

@@ -6,10 +6,10 @@
 #include "d200frame.h"
 #include "pagezip.h"
 
+#include <QDateTime>
 #include <QObject>
 #include <QPointer>
 #include <QString>
-#include <QTime>
 #include <QTimer>
 
 #include <functional>
@@ -31,12 +31,23 @@ struct LabelStyle {
 };
 
 // Content of the large cell, sent with every keep-alive.
+// Clock is the analog dial. The digital layouts (200..203) and the 12H/24H marker are what Ulanzi Studio
+// sends; modes 0, 1 and 2 stay the five-field payload that was checked on this deck.
 struct SmallWindow {
-    enum Mode { Stats = 0, Clock = 1, Background = 2 };
+    enum Mode {
+        Stats = 0,
+        Clock = 1,
+        Background = 2,
+        DigitalDateTimeWeekday = 200,
+        DigitalTimeWeekday = 201,
+        DigitalTimeDate = 202,
+        DigitalTime = 203
+    };
     Mode mode = Clock;
     int cpu = 0;
     int mem = 0;
     int gpu = 0;
+    bool twelveHour = false; // digital layouts only: the device still receives a 24-hour HH:MM:SS
 };
 
 } // namespace D200
@@ -68,7 +79,7 @@ public:
 
     void setKeepAliveInterval(int ms);
     int keepAliveInterval() const { return m_timer.interval(); }
-    void setClock(std::function<QTime()> clock) { m_clock = std::move(clock); }
+    void setClock(std::function<QDateTime()> clock) { m_clock = std::move(clock); }
 
     void setLabelStyle(const D200::LabelStyle &style);
     void setSmallWindow(const D200::SmallWindow &window);
@@ -91,7 +102,7 @@ private:
 
     QPointer<D200Transport> m_transport;
     QTimer m_timer;
-    std::function<QTime()> m_clock;
+    std::function<QDateTime()> m_clock;
     D200::LabelStyle m_style;
     D200::SmallWindow m_window;
     void setConnected(bool connected);

@@ -48,7 +48,7 @@ UlanziTechnology/UlanziDeckPlugin-SDK (Apache-2.0). Our implementation is writte
   - out 0x0001 SET_BUTTONS (zip), 0x000D PARTIAL_UPDATE (same zip format), 0x0006 SET_SMALL_WINDOW_DATA,
     0x000A SET_BRIGHTNESS (ASCII decimal), 0x000B SET_LABEL_STYLE (JSON: Align, Color(int), FontName, ShowTitle, Size, Weight)
   - in 0x0101 BUTTON (payload `[state, index 0..12, 0x01, pressed]`) [matches D], 0x0303 DEVICE_INFO (NUL-terminated ASCII) [0x03 matches D]
-  - small window payload: ASCII `mode|cpu|mem|HH:MM:SS|gpu`, mode 0 stats, 1 clock, 2 background. The app sends it
+  - small window payload: ASCII `mode|cpu|mem|HH:MM:SS|gpu`, mode 0 stats, 1 analog clock, 2 background. Studio also sends digital layouts 203 (time), 201 (time and weekday), 202 (time and date) and 200 (date, time and weekday), appending `|12H|` or `|24H|` and a suffix when the layout needs one (`YYYY/MM/DD`, `Mon`…`Sun`, or both). The time field stays 24-hour. Those four are reported from Studio captures, not yet checked on this unit. The app sends it
     periodically (strmdck's `keep_alive` is a 0x0006 packet), so the device likely reverts without it. Interval unknown.
 - Button zip [R]: folder `page/` with `manifest.json` (keys `"<col>_<row>"` -> `{"State":0,"ViewParam":[{"Text","Icon":"icons/x.png"}]}`),
   `icons/*` (196x196). First packet: header + first 1016 zip bytes; each continuation packet is a raw 1024 bytes of zip with
@@ -125,13 +125,24 @@ UlanziTechnology/UlanziDeckPlugin-SDK (Apache-2.0). Our implementation is writte
 - **Large cell size [V, 2026-12-07, user watching]:** the `3_2` picture is **458x196** pixels: a big circle in a 458-wide picture looked perfectly
   round, while 392, 412 and 432 wide were stretched to fit (ovals). A **480-wide picture showed a question mark** (the deck's placeholder for a
   picture it cannot use), so a picture wider than the cell is rejected: always send exactly 458x196. Narrower ones are accepted and stretched.
+- **Digital clock layouts [R]:** the same `0x0006` packet with mode 203, 201, 202 or 200, plus a `|12H|` or `|24H|` field and an optional
+  date/weekday suffix. Taken from Studio captures. Not yet tried on firmware 5.3.1.
 - **Keep-alive interval [V, partial]:** a 0x0006 packet every 10 s was enough to keep key events flowing (2 s also worked);
   the real timeout is between 10 s and ~40 s, not measured yet.
 
 - **0x000B SET_LABEL_STYLE [V]:** text labels from a SET_BUTTONS upload were invisible (both Python-built and our own zip)
   until the host sent `{"Align":"bottom","Color":16777215,"FontName":"Source Han Sans SC","ShowTitle":true,"Size":10,"Weight":80}`
-  (the Windows app's own `Font` setting). Sent right before the page upload; afterwards both labels appeared. Not yet
-  tested: whether the style alone updates an already uploaded page, and other fonts. This second upload got no 0x010B reply.
+  (the Windows app's own `Font` setting). Sent right before the page upload; afterwards both labels appeared.
+  A style packet on its own does not repaint labels already on the keys: with `FontName` changed to `DejaVu Sans` in
+  `deck.json` and only `0x000B` sent, the drawn labels stayed as they were. Size does follow a later `0x000B`.
+  The typeface does not: on firmware 5.3.1 the same face was drawn for `Source Han Sans SC`, `Crimson Text`, `Syke`
+  and `Bareona`, including when the style object was also written into every key as `ViewParam[0].Font` (what Studio
+  does) and the page was uploaded again. `Weight` is in that same object and does not change the strokes either.
+  Size and color do. See `docs/fonts.md`. This second upload got no 0x010B reply.
+  There is no spacing field. Align bottom draws the words on the edge of the key. KDeck therefore paints key labels
+  into the 196x196 picture and leaves `Text` out of the zip when that paint succeeds, so the firmware does not draw
+  a second line. `labelInset` (default 16, the gap already used under the large-cell label) is the clear pixels
+  under the words. It is a host setting, not part of this JSON. Firmware size 10 is painted at 32 pixels.
 - **Our own page builder [V]:** `buildPageZip` output (482 bytes, compact JSON) was accepted and showed the same blue and black
   keys as the Python-built zip, with labels once the style was set.
 

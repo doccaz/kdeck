@@ -4,6 +4,8 @@
 #include "d200client.h"
 #include "fakeD200.h"
 
+#include <QDateTime>
+#include <QJsonDocument>
 #include <QSignalSpy>
 #include <QtTest>
 
@@ -40,7 +42,10 @@ class TstD200Client : public QObject
 {
     Q_OBJECT
 private:
-    static void fixedClock(D200Client &c) { c.setClock([] { return QTime(12, 34, 56); }); }
+    static void fixedClock(D200Client &c)
+    {
+        c.setClock([] { return QDateTime(QDate(2026, 12, 7), QTime(12, 34, 56)); }); // a Monday
+    }
 
 private Q_SLOTS:
     // --- label style --------------------------------------------------------
@@ -124,7 +129,7 @@ private Q_SLOTS:
         FakeD200 f;
         D200Client c(&f);
         int s = 0;
-        c.setClock([&s] { return QTime(1, 2, s++); });
+        c.setClock([&s] { return QDateTime(QDate(2026, 12, 7), QTime(1, 2, s++)); });
         c.setKeepAliveInterval(20);
         QVERIFY(c.start());
         QTRY_VERIFY(f.written.size() >= 4);
@@ -179,6 +184,37 @@ private Q_SLOTS:
         D200Client c(&f);
         c.setSmallWindow({SmallWindow::Background, 0, 0, 0});
         QVERIFY(f.written.isEmpty());
+    }
+    void aDigitalClockAppendsTheHourFormatAndWhatElseItShows()
+    {
+        FakeD200 f;
+        D200Client c(&f);
+        fixedClock(c);
+        QVERIFY(c.start());
+        f.written.clear();
+        SmallWindow time;
+        time.mode = SmallWindow::DigitalTime;
+        c.setSmallWindow(time);
+        QCOMPARE(payloadOf(f.written.last(), 23), QByteArray("203|0|0|12:34:56|0|24H|"));
+        time.twelveHour = true;
+        c.setSmallWindow(time);
+        QCOMPARE(payloadOf(f.written.last(), 23), QByteArray("203|0|0|12:34:56|0|12H|"));
+        SmallWindow weekday;
+        weekday.mode = SmallWindow::DigitalTimeWeekday;
+        c.setSmallWindow(weekday);
+        QCOMPARE(payloadOf(f.written.last(), 26), QByteArray("201|0|0|12:34:56|0|24H|Mon"));
+        SmallWindow date;
+        date.mode = SmallWindow::DigitalTimeDate;
+        c.setSmallWindow(date);
+        QCOMPARE(payloadOf(f.written.last(), 33), QByteArray("202|0|0|12:34:56|0|24H|2026/12/07"));
+        SmallWindow full;
+        full.mode = SmallWindow::DigitalDateTimeWeekday;
+        full.twelveHour = true;
+        c.setSmallWindow(full);
+        QCOMPARE(payloadOf(f.written.last(), 37), QByteArray("200|0|0|12:34:56|0|12H|2026/12/07 Mon"));
+        // The analog clock keeps the five fields that were checked on the device.
+        c.setSmallWindow({});
+        QCOMPARE(payloadOf(f.written.last(), 16), QByteArray("1|0|0|12:34:56|0"));
     }
 
     // --- label style at runtime ------------------------------------------------
@@ -244,7 +280,7 @@ private Q_SLOTS:
         FakeD200 f;
         D200Client c(&f);
         const QList<PageKey> keys{{0, "TEST", "t.png", QByteArray(300, 'p')}, {1, "KDeck", {}, {}}};
-        const auto zip = buildPageZip(keys);
+        const auto zip = buildPageZip(keys, QJsonDocument::fromJson(LabelStyle{}.toJson()).object());
         QVERIFY(zip.error.isEmpty());
         QString err;
         QVERIFY(c.uploadPage(keys, false, &err));
@@ -269,7 +305,7 @@ private Q_SLOTS:
             icon[i] = char(x & 0xff);
         }
         const QList<PageKey> keys{{0, {}, "a.png", icon}};
-        const auto zip = buildPageZip(keys);
+        const auto zip = buildPageZip(keys, QJsonDocument::fromJson(LabelStyle{}.toJson()).object());
         QVERIFY(c.uploadPage(keys));
         QVERIFY(f.written.size() >= 4);
         QCOMPARE(f.written, encode(SetButtons, zip.data));

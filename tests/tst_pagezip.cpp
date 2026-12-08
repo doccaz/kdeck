@@ -126,6 +126,21 @@ private Q_SLOTS:
         const auto vp1 = m["1_0"].toObject()["ViewParam"].toArray();
         QCOMPARE(vp1[0].toObject()["Text"].toString(), QString("KDeck"));
         QVERIFY(!vp1[0].toObject().contains("Icon"));
+        QVERIFY(!vp0[0].toObject().contains("Font")); // omitted unless a style is given
+    }
+    void eachKeyCarriesTheTypefaceTheDeckDraws()
+    {
+        const QJsonObject font = QJsonDocument::fromJson(
+            QByteArray(R"({"Align":"bottom","Color":16777215,"FontName":"Crimson Text","ShowTitle":true,"Size":12,"Weight":80})")).object();
+        const auto p = buildPageZip({{0, "TEST", "t.png", noise(20, 1)}, {1, "KDeck", {}, {}}}, font);
+        QVERIFY2(p.error.isEmpty(), qPrintable(p.error));
+        for (const char *slot : {"0_0", "1_0"}) {
+            const auto view = manifestOf(p)[slot].toObject()["ViewParam"].toArray()[0].toObject();
+            QCOMPARE(view["Font"].toObject()["FontName"].toString(), QString("Crimson Text"));
+            QCOMPARE(view["Font"].toObject()["Size"].toInt(), 12);
+        }
+        QCOMPARE(manifestOf(p)["1_0"].toObject()["ViewParam"].toArray()[0].toObject().keys(),
+                 (QStringList{"Font", "Text"}));
     }
     void keysWithoutTextHaveNoTextField()
     {

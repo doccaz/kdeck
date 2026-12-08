@@ -4,7 +4,7 @@
         "Description": "Configure your Ulanzi Stream Deck D200",
         "Icon": "kdeck",
         "License": "GPL-2.0-only OR GPL-3.0-only",
-        "Name": "KDeck",
+        "Name": "Streamdeck",
         "Version": "0.0.1"
     },
     "X-KDE-Keywords": "kdeck,ulanzi,d200,stream deck,macro pad,deck,keys",

@@ -145,10 +145,28 @@ class TstKcmQml : public QObject
             qWarning("no item named %s", name);
         return i;
     }
+    void reveal(QQuickItem *i)
+    {
+        for (QQuickItem *p = i->parentItem(); p; p = p->parentItem()) {
+            if (p->metaObject()->indexOfProperty("contentY") < 0 || p->metaObject()->indexOfProperty("contentHeight") < 0)
+                continue;
+            auto *content = p->property("contentItem").value<QQuickItem *>();
+            if (!content)
+                continue;
+            const qreal y = i->mapToItem(content, QPointF(0, 0)).y();
+            const qreal viewTop = p->property("contentY").toReal();
+            const qreal viewH = p->height();
+            if (y < viewTop || y + i->height() > viewTop + viewH)
+                p->setProperty("contentY", qBound(0.0, y - 8, qMax(0.0, p->property("contentHeight").toReal() - viewH)));
+            QCoreApplication::processEvents();
+            return;
+        }
+    }
     void click(QQuickItem *i)
     {
         QVERIFY(i);
         QVERIFY2(i->isVisible() && i->isEnabled(), qPrintable(i->objectName()));
+        reveal(i);
         QTest::mouseClick(m_view, Qt::LeftButton, {}, i->mapToScene(QPointF(i->width() / 2, i->height() / 2)).toPoint());
     }
     void edit(QQuickItem *field, const QString &text)
@@ -170,6 +188,20 @@ class TstKcmQml : public QObject
     {
         click(cells()[index]);
         QCOMPARE(m_view->rootObject()->property("selectedKey").toInt(), index);
+    }
+    void dragCell(int from, int to)
+    {
+        auto *a = cells()[from];
+        auto *b = cells()[to];
+        const QPoint start = a->mapToScene(QPointF(a->width() / 2, a->height() / 2)).toPoint();
+        const QPoint end = b->mapToScene(QPointF(b->width() / 2, b->height() / 2)).toPoint();
+        QTest::mousePress(m_view, Qt::LeftButton, {}, start);
+        for (int s = 1; s <= 8; ++s) {
+            QTest::mouseMove(m_view, QPoint(start.x() + (end.x() - start.x()) * s / 8, start.y() + (end.y() - start.y()) * s / 8));
+            QCoreApplication::processEvents();
+        }
+        QTest::mouseRelease(m_view, Qt::LeftButton, {}, end);
+        QCoreApplication::processEvents();
     }
     const DeckKeySpec *keyOn(const QString &page, int index)
     {
@@ -421,18 +453,46 @@ private Q_SLOTS:
         QVERIFY(keyOn("a", 0)->action.has_value()); // clearing the label keeps the action
         QVERIFY(keyOn("a", 0)->text.isEmpty());
     }
-    void theLargeCellHasNoLabelOrPictureControls()
+    void theLargeCellTakesALabelAndAPicture()
     {
         m_view = makeView();
         QVERIFY(m_view);
         selectKey(13);
-        QVERIFY(!item("labelField")->isEnabled());
-        QVERIFY(!item("iconButton")->isEnabled());
+        QVERIFY(item("labelField")->isEnabled());
+        QVERIFY(item("iconButton")->isEnabled());
+        QVERIFY(item("themeIconButton")->isEnabled());
         QVERIFY(item("largeCellNote")->isVisible());
+        QVERIFY(item("largeCellBox")->isVisible());
+        QCOMPARE(cells()[13]->property("largeMode").toString(), QString("clock"));
+        QVERIFY(cells()[13]->property("showsClockFace").toBool());
+        edit(item("labelField"), "Next >");
+        QCOMPARE(keyOn("a", 13)->text, QString("Next >"));
+        QCOMPARE(cells()[13]->property("label").toString(), QString("Next >"));
+        m_editor->setLargeCellPicture("theme:firefox");
+        QCOMPARE(cells()[13]->property("iconPath").toString(), QString("theme:firefox"));
+        QVERIFY(cells()[13]->property("hasThemeIcon").toBool());
+        click(item("removeIconButton"));
+        QVERIFY(m_editor->largeCellPicture().isEmpty());
+        QCOMPARE(cells()[13]->property("iconPath").toString(), QString());
+        m_editor->setFontSize(22);
+        m_editor->setFontColor(0xFF2040);
+        QCOMPARE(cells()[0]->property("labelSize").toInt(), 22);          // the keys follow the key size
+        QCOMPARE(cells()[13]->property("labelSize").toInt(), 32);         // the large cell has its own, and 32 is the default
+        m_editor->setLargeCellLabelSize(40);
+        QCOMPARE(cells()[13]->property("labelSize").toInt(), 40);
+        QCOMPARE(cells()[0]->property("labelSize").toInt(), 22);
+        // The large cell's size is pixels on its 196-tall picture, so the preview scales it to the cell.
+        const int cellH = qRound(cells()[13]->height());
+        QVERIFY(cellH > 0);
+        QCOMPARE(cells()[13]->property("shownLabelSize").toInt(), qRound(40.0 * cellH / 196.0));
+        QVERIFY(cells()[13]->property("shownLabelSize").toInt() < cells()[13]->property("labelSize").toInt());
+        QCOMPARE(cells()[0]->property("shownLabelSize").toInt(), 22);
+        QCOMPARE(cells()[13]->property("labelColor").toInt(), 0xFF2040);
         selectKey(3);
         QVERIFY(item("labelField")->isEnabled());
         QVERIFY(item("iconButton")->isEnabled());
         QVERIFY(!item("largeCellNote")->isVisible());
+        QVERIFY(!item("largeCellBox")->isVisible());
     }
     void aKeyComboIsTypedAndValidated()
     {
@@ -626,6 +686,20 @@ private Q_SLOTS:
         pick(item("kindBox"), "next");
         QVERIFY(keyOn("a", 13)->nav);
         shot("large_cell_selected");
+    }
+    void draggingAKeyOntoAnotherSwapsThem()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(0);
+        dragCell(0, 1);
+        QCOMPARE(cells()[1]->property("label").toString(), QString("Undo"));
+        QCOMPARE(cells()[0]->property("label").toString(), QString("Terminal"));
+        QCOMPARE(keyOn("a", 1)->text, QString("Undo"));
+        QVERIFY(keyOn("a", 1)->action);
+        QCOMPARE(keyOn("a", 0)->text, QString("Terminal"));
+        QCOMPARE(m_view->rootObject()->property("selectedKey").toInt(), 1); // the editor follows the key that moved
+        QCOMPARE(item("keysField")->property("text").toString(), QString("ctrl+z"));
     }
     void clearingAKeyRemovesItsLabelPictureAndAction()
     {
@@ -827,15 +901,27 @@ private Q_SLOTS:
         click(item("settingsTab"));
         QVERIFY(item("wrapBox")->property("checked").toBool());
     }
-    void theLargeCellModeIsChosenInTheSettings()
+    void theLargeCellModeIsChosenOnItsPanel()
     {
         m_view = makeView();
         QVERIFY(m_view);
-        click(item("settingsTab"));
+        selectKey(13);
         auto *box = item("largeCellBox");
         QVERIFY(box);
-        QCOMPARE(box->property("count").toInt(), 3);
-        QCOMPARE(box->property("currentValue").toString(), QString("clock")); // the time is the default
+        QCOMPARE(box->property("count").toInt(), 7);
+        QCOMPARE(box->property("currentValue").toString(), QString("clock")); // the analog clock is the default
+        QVERIFY(!item("twelveHourBox")->isVisible());
+        pick(box, "digital");
+        QCOMPARE(m_editor->largeCell(), QString("digital"));
+        QVERIFY(item("twelveHourBox")->isVisible());
+        QTest::qWait(50); // the form finishes laying the new row out before a click can land on it
+        click(item("twelveHourBox"));
+        QVERIFY(m_editor->largeCellTwelveHour());
+        QCOMPARE(cells()[13]->property("largeMode").toString(), QString("digital"));
+        QVERIFY(cells()[13]->property("twelveHour").toBool());
+        QVERIFY(cells()[13]->property("showsDigital").toBool());
+        QVERIFY(cells()[13]->property("clockText").toString().contains(":"));
+        click(item("twelveHourBox")); // back to 24-hour, so returning to the analog clock is not an edit
         pick(box, "background");
         QCOMPARE(m_editor->largeCell(), QString("background"));
         QVERIFY(m_editor->dirty());
@@ -845,14 +931,17 @@ private Q_SLOTS:
         QCOMPARE(m_editor->largeCell(), QString("clock"));
         QVERIFY(!m_editor->dirty());
         QVERIFY(item("largeCellModeNote")->isVisible());
-        shot("settings_large_cell");
+        selectKey(0);
+        QVERIFY(!item("largeCellBox")->isVisible());
+        QVERIFY(!item("twelveHourBox")->isVisible());
+        shot("deck_large_cell");
     }
     void theLargeCellChoiceFollowsTheProfile()
     {
         m_editor->setLargeCell("stats");
         m_view = makeView();
         QVERIFY(m_view);
-        click(item("settingsTab"));
+        selectKey(13);
         QCOMPARE(item("largeCellBox")->property("currentValue").toString(), QString("stats"));
         m_editor->setLargeCell("background");
         QTRY_COMPARE(item("largeCellBox")->property("currentValue").toString(), QString("background"));
@@ -861,12 +950,13 @@ private Q_SLOTS:
     {
         m_view = makeView();
         QVERIFY(m_view);
-        click(item("settingsTab"));
+        selectKey(13);
         const QVariantList model = item("largeCellBox")->property("model").toList();
         QStringList texts;
         for (const QVariant &v : model)
             texts << v.toMap().value("text").toString();
-        QCOMPARE(texts, (QStringList{"Nothing", "The time", "CPU, memory and GPU load"}));
+        QCOMPARE(texts, (QStringList{"Nothing", "Analog clock", "Digital time", "Digital time and weekday", "Digital time and date",
+                                      "Digital date, time and weekday", "CPU, memory and GPU load"}));
         QVERIFY(!item("largeCellModeNote")->property("text").toString().contains("logo, which can make"));
     }
     void wrapAndTitlesAreCheckBoxes()
@@ -891,31 +981,47 @@ private Q_SLOTS:
         size->setProperty("value", 14);
         QMetaObject::invokeMethod(size, "valueModified");
         QCOMPARE(m_editor->fontSize(), 14);
+        auto *cellSize = item("largeCellSizeBox");
+        QCOMPARE(cellSize->property("value").toInt(), 32);
+        cellSize->setProperty("value", 40);
+        QMetaObject::invokeMethod(cellSize, "valueModified");
+        QCOMPARE(m_editor->largeCellLabelSize(), 40);
+        QCOMPARE(m_editor->fontSize(), 14);
         auto *weight = item("fontWeightBox");
         weight->setProperty("value", 60);
         QMetaObject::invokeMethod(weight, "valueModified");
         QCOMPARE(m_editor->profile().labelStyle.weight, 60);
+        auto *inset = item("labelInsetBox");
+        QCOMPARE(inset->property("value").toInt(), 16);
+        inset->setProperty("value", 24);
+        QMetaObject::invokeMethod(inset, "valueModified");
+        QCOMPARE(m_editor->labelInset(), 24);
+        const int h = qRound(cells()[0]->height());
+        QVERIFY(h > 0);
+        QCOMPARE(cells()[0]->property("labelInset").toInt(), 24);
+        QCOMPARE(cells()[0]->property("labelBottomMargin").toInt(), qMax(1, qRound(24.0 * h / 196.0)));
     }
-    void theFontIsTheDevicesFontNameTypedNotPickedFromTheDesktopsFonts()
+    void theFontIsChosenFromTheDecksOwnFonts()
     {
-        // The labels are drawn by the device, with its own fonts, so the desktop's installed fonts mean nothing here.
+        // The names are the ones Studio sends. This deck's firmware still draws a single face.
         m_view = makeView();
         QVERIFY(m_view);
         click(item("settingsTab"));
-        auto *field = item("fontField");
-        QVERIFY(field);
-        QCOMPARE(field->property("text").toString(), m_editor->fontName()); // shows what is set, installed or not
-        edit(field, "Noto Sans");
-        QCOMPARE(m_editor->fontName(), QString("Noto Sans"));
-        edit(field, "  Droid Sans  ");
-        QCOMPARE(m_editor->fontName(), QString("Droid Sans")); // spaces around a name are not part of it
-        edit(field, "Noto Sans");
-        edit(field, "   ");
-        QCOMPARE(m_editor->fontName(), QString("Noto Sans")); // blank is not a font: kept
-        QCOMPARE(field->property("text").toString(), QString("Noto Sans")); // and the field shows what is really set
+        auto *box = item("fontBox");
+        QVERIFY(box);
+        QCOMPARE(box->property("currentValue").toString(), m_editor->fontName());
+        const QVariantList model = box->property("model").toList();
+        QStringList names;
+        for (const QVariant &v : model)
+            names << v.toMap().value(QStringLiteral("value")).toString();
+        QCOMPARE(names, (QStringList{QStringLiteral("Source Han Sans SC"), QStringLiteral("FZShuSong-Z01"), QStringLiteral("DejaVu Sans"),
+                                      QStringLiteral("Bareona"), QStringLiteral("Crimson Text"), QStringLiteral("Magiera"), QStringLiteral("Syke")}));
+        pick(box, "DejaVu Sans");
+        QCOMPARE(m_editor->fontName(), QString("DejaVu Sans"));
+        QCOMPARE(box->property("currentValue").toString(), QString("DejaVu Sans"));
         QVERIFY(item("fontNote")->isVisible());
-        m_editor->setFontName("Other");
-        QTRY_COMPARE(field->property("text").toString(), QString("Other")); // follows changes made elsewhere
+        m_editor->setFontName("Other"); // a name already saved stays shown, and is not dropped from the profile
+        QTRY_COMPARE(box->property("currentValue").toString(), QString("Other"));
         shot("settings");
     }
     // --- icons --------------------------------------------------------------------------------------
@@ -1011,12 +1117,13 @@ private Q_SLOTS:
         QVERIFY(!cells()[9]->property("hasThemeIcon").toBool());
         QCOMPARE(cells()[9]->property("themeIconName").toString(), QString());
     }
-    void theLargeCellHasNoIconChooserEither()
+    void theLargeCellPictureButtonsAreEnabled()
     {
         m_view = makeView();
         QVERIFY(m_view);
         selectKey(13);
-        QVERIFY(!item("themeIconButton")->isEnabled());
+        QVERIFY(item("themeIconButton")->isEnabled());
+        QVERIFY(item("iconButton")->isEnabled());
         selectKey(3);
         QVERIFY(item("themeIconButton")->isEnabled());
     }

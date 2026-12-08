@@ -9,8 +9,17 @@ Item {
     id: grid
 
     property var model
+    property int labelSize: 10
+    property int largeLabelSize: 32
+    property int labelInset: 16
+    property int labelColor: 0xFFFFFF
+    property string largeMode: "clock"
+    property string largePicture: ""
+    property bool twelveHour: false
     property int selectedIndex: -1
+    property int dropIndex: -1
     signal cellClicked(int index)
+    signal cellDropped(int from, int to)
 
     readonly property real gap: Kirigami.Units.smallSpacing * 1.5
     readonly property real cellSize: (width - 4 * gap) / 5
@@ -19,6 +28,31 @@ Item {
     height: implicitHeight
 
     function cellAt(i) { return repeater.itemAt(i) }
+
+    function homeRect(index) {
+        const s = cellSize
+        const g = gap
+        if (index === 13)
+            return Qt.rect(3 * (s + g), 2 * (s + g), 2 * s + g, s)
+        return Qt.rect((index % 5) * (s + g), Math.floor(index / 5) * (s + g), s, s)
+    }
+    // Which key box contains the point, ignoring the one being dragged and the large cell.
+    function indexAt(px, py, ignore) {
+        for (let i = 0; i < 13; ++i) {
+            if (i === ignore)
+                continue
+            const r = homeRect(i)
+            if (px >= r.x && py >= r.y && px < r.x + r.width && py < r.y + r.height)
+                return i
+        }
+        return -1
+    }
+    function finishDrag(from, px, py) {
+        dropIndex = -1
+        const to = indexAt(px, py, from)
+        if (to >= 0)
+            cellDropped(from, to)
+    }
 
     Rectangle { // the body of the device
         anchors.fill: parent
@@ -35,7 +69,12 @@ Item {
             cellIndex: model.keyIndex
             isLarge: model.isLarge
             label: model.text
-            iconPath: model.iconPath
+            labelSize: model.isLarge ? grid.largeLabelSize : grid.labelSize
+            labelInset: grid.labelInset
+            labelColor: grid.labelColor
+            iconPath: model.isLarge ? grid.largePicture : model.iconPath
+            largeMode: model.isLarge ? grid.largeMode : ""
+            twelveHour: grid.twelveHour
             kind: model.kind
             summary: model.summary
             actionText: model.actionText
@@ -44,11 +83,28 @@ Item {
             target: model.target
             hasContent: model.hasContent
             selected: grid.selectedIndex === model.keyIndex
-            x: isLarge ? 3 * (grid.cellSize + grid.gap) : (model.keyIndex % 5) * (grid.cellSize + grid.gap)
-            y: (isLarge ? 2 : Math.floor(model.keyIndex / 5)) * (grid.cellSize + grid.gap)
+            dropTarget: grid.dropIndex === model.keyIndex
             width: isLarge ? 2 * grid.cellSize + grid.gap : grid.cellSize
             height: grid.cellSize
+            readonly property real slotX: isLarge ? 3 * (grid.cellSize + grid.gap) : (model.keyIndex % 5) * (grid.cellSize + grid.gap)
+            readonly property real slotY: (isLarge ? 2 : Math.floor(model.keyIndex / 5)) * (grid.cellSize + grid.gap)
+            // Scene positions, so moving the box does not change where the pointer is reported.
+            // mapFromItem(null) is the scene. mapFromScene is not callable from QML.
+            readonly property point pointerInGrid: grid.mapFromItem(null, pointerSceneX, pointerSceneY)
+            readonly property point pressInGrid: grid.mapFromItem(null, pressSceneX, pressSceneY)
+            x: dragging ? slotX + pointerInGrid.x - pressInGrid.x : slotX
+            y: dragging ? slotY + pointerInGrid.y - pressInGrid.y : slotY
+            z: dragging ? 2 : 0
+            opacity: dragging ? 0.92 : 1
             onClicked: grid.cellClicked(model.keyIndex)
+            onDragHover: (x, y) => {
+                const p = grid.mapFromItem(null, x, y)
+                grid.dropIndex = grid.indexAt(p.x, p.y, model.keyIndex)
+            }
+            onDropped: (x, y) => {
+                const p = grid.mapFromItem(null, x, y)
+                grid.finishDrag(model.keyIndex, p.x, p.y)
+            }
         }
     }
 }

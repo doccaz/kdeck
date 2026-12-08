@@ -637,7 +637,7 @@ private Q_SLOTS:
         bad.brightness = 50;
         bad.page = {{1, "a", {}}, {1, "b", {}}}; // duplicate key
         QVERIFY(!s.updateSettings(bad));
-        bad.page = {{13, "a", {}}};
+        bad.page = {{13, {}, "/x.png"}}; // the large cell takes a label, not a key icon
         QVERIFY(!s.updateSettings(bad));
         QCOMPARE(changed.count(), 0);
         QCOMPARE(s.settings().brightness, 86);

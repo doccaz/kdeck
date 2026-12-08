@@ -60,10 +60,15 @@ class ProfileEditor : public QObject
     Q_PROPERTY(QString startPage READ startPage NOTIFY settingsChanged)
     Q_PROPERTY(int brightness READ brightness WRITE setBrightness NOTIFY settingsChanged)
     Q_PROPERTY(bool wrap READ wrap WRITE setWrap NOTIFY settingsChanged)
-    // What the large cell shows: "background" (just the logo), "clock" or "stats".
+    // What the large cell shows: "background", "clock" (analog), "digital", "digital-weekday",
+    // "digital-date", "digital-datetime" or "stats".
     Q_PROPERTY(QString largeCell READ largeCell WRITE setLargeCell NOTIFY settingsChanged)
+    Q_PROPERTY(QString largeCellPicture READ largeCellPicture WRITE setLargeCellPicture NOTIFY settingsChanged)
+    Q_PROPERTY(bool largeCellTwelveHour READ largeCellTwelveHour WRITE setLargeCellTwelveHour NOTIFY settingsChanged)
     Q_PROPERTY(QString fontName READ fontName WRITE setFontName NOTIFY settingsChanged)
     Q_PROPERTY(int fontSize READ fontSize WRITE setFontSize NOTIFY settingsChanged)
+    Q_PROPERTY(int largeCellLabelSize READ largeCellLabelSize WRITE setLargeCellLabelSize NOTIFY settingsChanged)
+    Q_PROPERTY(int labelInset READ labelInset WRITE setLabelInset NOTIFY settingsChanged)
     Q_PROPERTY(int fontWeight READ fontWeight WRITE setFontWeight NOTIFY settingsChanged)
     Q_PROPERTY(int fontColor READ fontColor WRITE setFontColor NOTIFY settingsChanged)
     Q_PROPERTY(QString align READ align WRITE setAlign NOTIFY settingsChanged)
@@ -83,8 +88,12 @@ public:
     int brightness() const { return m_p.brightness; }
     bool wrap() const { return m_p.wrap; }
     QString largeCell() const;
+    QString largeCellPicture() const { return m_p.largeCellPicture; }
+    bool largeCellTwelveHour() const { return m_p.largeCellTwelveHour; }
     QString fontName() const { return m_p.labelStyle.fontName; }
     int fontSize() const { return m_p.labelStyle.size; }
+    int largeCellLabelSize() const { return m_p.largeCellLabelSize; }
+    int labelInset() const { return m_p.labelInset; }
     int fontWeight() const { return m_p.labelStyle.weight; }
     int fontColor() const { return m_p.labelStyle.color; }
     QString align() const { return m_p.labelStyle.align; }
@@ -116,12 +125,17 @@ public:
     Q_INVOKABLE QString setKeyIcon(int index, const QString &path);
     // Imports a picture the user chose (any format Qt reads) as a 196x196 PNG in the icon store and uses it.
     Q_INVOKABLE QString setKeyIconFromFile(int index, const QUrl &source);
+    // The large cell's background, shared by every page: a stored 458x196 PNG, a theme icon ("theme:name"), or empty.
+    Q_INVOKABLE void setLargeCellPicture(const QString &path);
+    Q_INVOKABLE QString setLargeCellPictureFromFile(const QUrl &source);
+    Q_INVOKABLE QString setLargeCellThemeIcon(const QString &spec);
     // An icon from the desktop's theme (written theme:name); fallbacks are separated by |, as in theme:chromium|internet-web-browser.
     Q_INVOKABLE QString setKeyThemeIcon(int index, const QString &spec);
     void setIconStore(const IconStore &store) { m_icons = store; }
 
     // Ready-made profiles: a list of {id, name, description}, and loading one. Loading replaces the pages, the start
-    // page and the wrap setting, and keeps the user's brightness, label style and large-cell mode; it is an unsaved edit like any other
+    // page and the wrap setting, and keeps the user's brightness, label style, large-cell mode, picture and hour
+    // format; it is an unsaved edit like any other
     // (Reset takes it back, Apply sends it). Returns an explanation when it cannot.
     void setPresetStore(const PresetStore &store) { m_presets = store; }
     Q_INVOKABLE QVariantList presets() const;
@@ -131,12 +145,18 @@ public:
     //   the steps (macro), "Title | body" (notify) or the page id (goto, folder). hold: keep it down while the key is held. amount: scroll notches.
     Q_INVOKABLE QString setKeyAction(int index, const QString &kind, const QString &text, bool hold, int amount);
     Q_INVOKABLE void clearKey(int index);
+    // Swaps everything on two keys of the page being edited. The large cell is not a key, so an index
+    // of 13 does nothing. Two empty slots do nothing either.
+    Q_INVOKABLE void moveKey(int from, int to);
 
     void setBrightness(int percent);
     void setWrap(bool wrap);
     void setLargeCell(const QString &mode);
+    void setLargeCellTwelveHour(bool twelveHour);
     void setFontName(const QString &name);
     void setFontSize(int size);
+    void setLargeCellLabelSize(int size);
+    void setLabelInset(int pixels);
     void setFontWeight(int weight);
     void setFontColor(int rgb);
     void setAlign(const QString &align);

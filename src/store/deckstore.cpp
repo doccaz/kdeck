@@ -129,8 +129,8 @@ bool parseKeys(const QJsonArray &array, QList<DeckKeySpec> *out, QString *err)
             }
             spec.iconPath = k[QLatin1String("icon")].toString();
         }
-        if (spec.index == DeckStore::MaxKeyIndex && (!spec.text.isEmpty() || !spec.iconPath.isEmpty())) {
-            *err = QStringLiteral("key %1 is the large cell: it cannot show text or an icon yet").arg(spec.index);
+        if (spec.index == DeckStore::MaxKeyIndex && !spec.iconPath.isEmpty()) {
+            *err = QStringLiteral("key %1 is the large cell: it cannot show an icon yet").arg(spec.index);
             return false;
         }
         if (k.contains(QLatin1String("action"))) {
@@ -167,8 +167,16 @@ bool parseLargeCell(const QJsonObject &o, D200::SmallWindow::Mode *mode, QString
         *mode = D200::SmallWindow::Clock;
     else if (s == QLatin1String("stats"))
         *mode = D200::SmallWindow::Stats;
+    else if (s == QLatin1String("digital"))
+        *mode = D200::SmallWindow::DigitalTime;
+    else if (s == QLatin1String("digital-weekday"))
+        *mode = D200::SmallWindow::DigitalTimeWeekday;
+    else if (s == QLatin1String("digital-date"))
+        *mode = D200::SmallWindow::DigitalTimeDate;
+    else if (s == QLatin1String("digital-datetime"))
+        *mode = D200::SmallWindow::DigitalDateTimeWeekday;
     else {
-        *err = QStringLiteral("largeCell must be \"background\", \"clock\" or \"stats\"");
+        *err = QStringLiteral("largeCell must be \"background\", \"clock\", \"digital\", \"digital-weekday\", \"digital-date\", \"digital-datetime\" or \"stats\"");
         return false;
     }
     return true;
@@ -195,11 +203,50 @@ bool parseLargeCellExtras(const QJsonObject &o, QString *picture, QString *text,
     return true;
 }
 
+bool parseLargeCellHour(const QJsonObject &o, bool *twelveHour, QString *err)
+{
+    if (!o.contains(QLatin1String("largeCellTwelveHour")))
+        return true;
+    if (!o[QLatin1String("largeCellTwelveHour")].isBool()) {
+        *err = QStringLiteral("largeCellTwelveHour must be true or false");
+        return false;
+    }
+    *twelveHour = o[QLatin1String("largeCellTwelveHour")].toBool();
+    return true;
+}
+
+bool parseLargeCellLabelSize(const QJsonObject &o, int *size, QString *err)
+{
+    if (!o.contains(QLatin1String("largeCellLabelSize")))
+        return true;
+    if (!asInt(o[QLatin1String("largeCellLabelSize")], 1, 200, size)) {
+        *err = QStringLiteral("largeCellLabelSize must be an integer 1..200");
+        return false;
+    }
+    return true;
+}
+
+// Missing means 16, the gap already used under the large-cell label. 0 is flush with the edge.
+bool parseLabelInset(const QJsonObject &o, int *inset, QString *err)
+{
+    if (!o.contains(QLatin1String("labelInset")))
+        return true;
+    if (!asInt(o[QLatin1String("labelInset")], 0, 80, inset)) {
+        *err = QStringLiteral("labelInset must be an integer 0..80");
+        return false;
+    }
+    return true;
+}
+
 QString largeCellName(D200::SmallWindow::Mode mode)
 {
     switch (mode) {
     case D200::SmallWindow::Clock: return QStringLiteral("clock");
     case D200::SmallWindow::Stats: return QStringLiteral("stats");
+    case D200::SmallWindow::DigitalTime: return QStringLiteral("digital");
+    case D200::SmallWindow::DigitalTimeWeekday: return QStringLiteral("digital-weekday");
+    case D200::SmallWindow::DigitalTimeDate: return QStringLiteral("digital-date");
+    case D200::SmallWindow::DigitalDateTimeWeekday: return QStringLiteral("digital-datetime");
     case D200::SmallWindow::Background: break;
     }
     return QStringLiteral("background");
@@ -307,7 +354,10 @@ DeckStore::LoadResult DeckStore::parse(const QByteArray &json)
 
     QString err;
     if (!parseShared(o, &r.settings.brightness, &r.settings.labelStyle, &r.settings.largeCell, &err)
-        || !parseLargeCellExtras(o, &r.settings.largeCellPicture, &r.settings.largeCellText, &err))
+        || !parseLargeCellExtras(o, &r.settings.largeCellPicture, &r.settings.largeCellText, &err)
+        || !parseLargeCellHour(o, &r.settings.largeCellTwelveHour, &err)
+        || !parseLargeCellLabelSize(o, &r.settings.largeCellLabelSize, &err)
+        || !parseLabelInset(o, &r.settings.labelInset, &err))
         return fail(err);
 
     if (o.contains(QLatin1String("page"))) {
@@ -330,6 +380,10 @@ QByteArray DeckStore::serialize(const DeckSettings &s)
         root.insert(QStringLiteral("largeCellPicture"), s.largeCellPicture);
     if (!s.largeCellText.isEmpty())
         root.insert(QStringLiteral("largeCellText"), s.largeCellText);
+    if (s.largeCellTwelveHour)
+        root.insert(QStringLiteral("largeCellTwelveHour"), true);
+    root.insert(QStringLiteral("largeCellLabelSize"), s.largeCellLabelSize);
+    root.insert(QStringLiteral("labelInset"), s.labelInset);
     root.insert(QStringLiteral("page"), keysToJson(s.page));
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }
@@ -369,9 +423,15 @@ QList<QStringList> visual(const DeckSettings &s)
     for (const DeckKeySpec &k : s.page)
         if (k.index < D200::ButtonCount && (!k.text.isEmpty() || !k.iconPath.isEmpty()))
             v.append({QString::number(k.index), k.text, k.iconPath});
-    // the large cell's picture: only what will really be drawn (in picture mode); a clock or stats sit on plain black
-    const bool picture = s.largeCell == D200::SmallWindow::Background;
-    v.append({QStringLiteral("large"), picture ? s.largeCellPicture : QString(), picture ? s.largeCellText : QString()});
+    // the large cell's picture, plus the label drawn into its bottom-right corner in every mode
+    QString corner;
+    for (const DeckKeySpec &k : s.page)
+        if (k.index == D200::LargeCellIndex)
+            corner = k.text;
+    // The picture sits behind every mode. The caption is drawn only when the cell shows nothing else.
+    const bool caption = s.largeCell == D200::SmallWindow::Background;
+    v.append({QStringLiteral("large"), s.largeCellPicture, caption ? s.largeCellText : QString(), corner,
+              corner.isEmpty() ? QString() : QString::number(s.largeCellLabelSize), QString::number(s.labelInset)});
     return v;
 }
 } // namespace
@@ -461,15 +521,34 @@ DeckStore::PageResult DeckStore::toPageKeys(const DeckSettings &s)
                 key.iconData = data;
                 key.iconName = contentName(data);
             }
+            // The deck draws Text on the bottom edge and has no spacing field. Draw the words into the picture
+            // instead, and leave Text empty so it does not draw a second line on the edge. Size 10 of the deck's
+            // own scale is about 32 pixels on these screens. Without a graphical application the picture is
+            // unchanged and the text stays, so the deck still draws it.
+            if (s.labelStyle.showTitle && !key.text.isEmpty()) {
+                const int pixels = std::max(1, s.labelStyle.size * 32 / 10);
+                const QByteArray painted = paintKeyLabel(key.iconData, key.text, pixels, s.labelStyle.color, s.labelInset);
+                if (!painted.isEmpty() && painted != key.iconData) {
+                    key.iconData = painted;
+                    key.iconName = contentName(painted);
+                    key.text.clear();
+                }
+            }
         }
         r.keys.append(key);
     }
     D200::PageKey big;
     big.index = D200::LargeCellIndex;
-    if (s.largeCell == D200::SmallWindow::Background && (!s.largeCellPicture.trimmed().isEmpty() || !s.largeCellText.trimmed().isEmpty()))
-        big.iconData = renderLargeCellPicture(s.largeCellPicture, s.largeCellText); // empty when nothing can draw it here
+    const QString caption = s.largeCell == D200::SmallWindow::Background ? s.largeCellText : QString();
+    if (!s.largeCellPicture.trimmed().isEmpty() || !caption.trimmed().isEmpty())
+        big.iconData = renderLargeCellPicture(s.largeCellPicture, caption); // empty when nothing can draw it here
     if (big.iconData.isEmpty())
         big.iconData = blackLargeCellPicture();
+    QString corner;
+    for (const DeckKeySpec &k : s.page)
+        if (k.index == D200::LargeCellIndex)
+            corner = k.text;
+    big.iconData = paintLargeCellLabel(big.iconData, corner, s.largeCellLabelSize, s.labelStyle.color, s.labelInset);
     big.iconName = contentName(big.iconData);
     r.keys.append(big);
     return r;
@@ -491,6 +570,9 @@ DeckSettings DeckProfile::settingsFor(const QString &pageId) const
     s.largeCell = largeCell;
     s.largeCellPicture = largeCellPicture;
     s.largeCellText = largeCellText;
+    s.largeCellTwelveHour = largeCellTwelveHour;
+    s.largeCellLabelSize = largeCellLabelSize;
+    s.labelInset = labelInset;
     if (const DeckPage *p = page(pageId))
         s.page = p->keys;
     return s;
@@ -536,6 +618,9 @@ DeckStore::ProfileResult DeckStore::parseProfile(const QByteArray &json)
         r.profile.largeCell = v1.settings.largeCell;
         r.profile.largeCellPicture = v1.settings.largeCellPicture;
         r.profile.largeCellText = v1.settings.largeCellText;
+        r.profile.largeCellTwelveHour = v1.settings.largeCellTwelveHour;
+        r.profile.largeCellLabelSize = v1.settings.largeCellLabelSize;
+        r.profile.labelInset = v1.settings.labelInset;
         DeckPage main;
         main.id = QStringLiteral("main");
         main.keys = v1.settings.page;
@@ -544,7 +629,10 @@ DeckStore::ProfileResult DeckStore::parseProfile(const QByteArray &json)
     } else if (version == 2) {
         QString err;
         if (!parseShared(o, &r.profile.brightness, &r.profile.labelStyle, &r.profile.largeCell, &err)
-            || !parseLargeCellExtras(o, &r.profile.largeCellPicture, &r.profile.largeCellText, &err))
+            || !parseLargeCellExtras(o, &r.profile.largeCellPicture, &r.profile.largeCellText, &err)
+            || !parseLargeCellHour(o, &r.profile.largeCellTwelveHour, &err)
+            || !parseLargeCellLabelSize(o, &r.profile.largeCellLabelSize, &err)
+            || !parseLabelInset(o, &r.profile.labelInset, &err))
             return fail(err);
         for (const char *key : {"name", "description"}) {
             if (!o.contains(QLatin1String(key)))
@@ -625,6 +713,10 @@ QByteArray DeckStore::serializeProfile(const DeckProfile &p)
         root.insert(QStringLiteral("largeCellPicture"), p.largeCellPicture);
     if (!p.largeCellText.isEmpty())
         root.insert(QStringLiteral("largeCellText"), p.largeCellText);
+    if (p.largeCellTwelveHour)
+        root.insert(QStringLiteral("largeCellTwelveHour"), true);
+    root.insert(QStringLiteral("largeCellLabelSize"), p.largeCellLabelSize);
+    root.insert(QStringLiteral("labelInset"), p.labelInset);
     root.insert(QStringLiteral("start"), p.start);
     root.insert(QStringLiteral("wrap"), p.wrap);
     root.insert(QStringLiteral("pages"), pages);

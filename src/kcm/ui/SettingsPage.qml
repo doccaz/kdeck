@@ -43,35 +43,6 @@ Kirigami.FormLayout {
         onClicked: sp.editor.wrap = checked
     }
 
-    QQC2.ComboBox {
-        id: largeCellBox
-        objectName: "largeCellBox"
-        Kirigami.FormData.label: i18n("Large cell shows:")
-        Layout.fillWidth: true
-        textRole: "text"
-        valueRole: "value"
-        model: [
-            { value: "background", text: i18n("Nothing") },
-            { value: "clock", text: i18n("The time") },
-            { value: "stats", text: i18n("CPU, memory and GPU load") }
-        ]
-        // indexOfValue() is not reactive, so the index is set when the control exists and whenever the setting changes
-        function sync() { currentIndex = indexOfValue(sp.editor.largeCell) }
-        Component.onCompleted: sync()
-        Connections {
-            target: sp.editor
-            function onSettingsChanged() { largeCellBox.sync() }
-        }
-        onActivated: sp.editor.largeCell = currentValue
-    }
-    QQC2.Label {
-        objectName: "largeCellModeNote"
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        color: Kirigami.Theme.disabledTextColor
-        text: i18n("Shown on a plain black background: the deck's own logo is replaced. The change shows when the deck next connects.")
-    }
-
     Item { Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Labels") }
 
     QQC2.CheckBox {
@@ -81,33 +52,77 @@ Kirigami.FormLayout {
         checked: sp.editor.showTitle
         onClicked: sp.editor.showTitle = checked
     }
-    QQC2.TextField {
-        id: fontField
-        objectName: "fontField"
+    QQC2.ComboBox {
+        id: fontBox
+        objectName: "fontBox"
         Kirigami.FormData.label: i18n("Font:")
         Layout.fillWidth: true
-        text: sp.editor.fontName
-        onEditingFinished: {
-            if (text.trim() === "")
-                text = Qt.binding(() => sp.editor.fontName) // not a font: keep what is set
-            else
-                sp.editor.fontName = text.trim()
+        textRole: "text"
+        valueRole: "value"
+        // docs/fonts.md — the faces Ulanzi Studio 3.4.16 sends to the deck
+        property var deckFonts: [
+            "Source Han Sans SC",
+            "FZShuSong-Z01",
+            "DejaVu Sans",
+            "Bareona",
+            "Crimson Text",
+            "Magiera",
+            "Syke"
+        ]
+        // indexOfValue() is not reactive, so the index is set when the control exists and whenever the setting changes.
+        // A name already saved that is not one of these stays selectable, so opening the page does not change it.
+        function sync() {
+            const name = sp.editor.fontName
+            const names = deckFonts.slice()
+            if (name !== "" && names.indexOf(name) < 0)
+                names.push(name)
+            const rows = []
+            for (let i = 0; i < names.length; ++i)
+                rows.push({ value: names[i], text: names[i] })
+            model = rows
+            currentIndex = indexOfValue(name)
         }
+        Component.onCompleted: sync()
+        Connections {
+            target: sp.editor
+            function onSettingsChanged() { fontBox.sync() }
+        }
+        onActivated: sp.editor.fontName = currentValue
     }
     QQC2.Label {
         objectName: "fontNote"
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         color: Kirigami.Theme.disabledTextColor
-        text: i18n("The deck draws its own labels, so this is the name of a font the deck has, not one installed on this computer. The Windows app uses Source Han Sans SC.")
+        text: i18n("Size, color and spacing are drawn into the key pictures, so the words sit above the edge. The font name and the weight are still sent, but this deck draws one face at one weight.")
     }
     QQC2.SpinBox {
         objectName: "fontSizeBox"
-        Kirigami.FormData.label: i18n("Size:")
+        Kirigami.FormData.label: i18n("Key size:")
         from: 1
         to: 200
         value: sp.editor.fontSize
         onValueModified: sp.editor.fontSize = value
+    }
+    QQC2.SpinBox {
+        objectName: "labelInsetBox"
+        Kirigami.FormData.label: i18n("Spacing:")
+        from: 0
+        to: 80
+        value: sp.editor.labelInset
+        onValueModified: sp.editor.labelInset = value
+        QQC2.ToolTip.visible: hovered
+        QQC2.ToolTip.text: i18n("Pixels between the label and the bottom edge. 16 is the gap the large cell already uses, so the words stay off the curved edge.")
+    }
+    QQC2.SpinBox {
+        objectName: "largeCellSizeBox"
+        Kirigami.FormData.label: i18n("Large cell size:")
+        from: 1
+        to: 200
+        value: sp.editor.largeCellLabelSize
+        onValueModified: sp.editor.largeCellLabelSize = value
+        QQC2.ToolTip.visible: hovered
+        QQC2.ToolTip.text: i18n("Pixel size of the label drawn on the large cell. Key size is the deck's own scale, which is much smaller.")
     }
     QQC2.SpinBox {
         objectName: "fontWeightBox"
@@ -117,7 +132,7 @@ Kirigami.FormLayout {
         value: sp.editor.fontWeight
         onValueModified: sp.editor.fontWeight = value
         QQC2.ToolTip.visible: hovered
-        QQC2.ToolTip.text: i18n("80 is what the Windows app uses")
+        QQC2.ToolTip.text: i18n("80 is what the Windows app sends. This deck draws one weight anyway.")
     }
     RowLayout {
         Kirigami.FormData.label: i18n("Colour:")

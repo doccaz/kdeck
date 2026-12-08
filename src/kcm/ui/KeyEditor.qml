@@ -74,11 +74,11 @@ ColumnLayout {
     }
 
     function useThemeIcon(name) {
-        iconProblem = editor.setKeyThemeIcon(keyIndex, name)
+        iconProblem = ed.cell && ed.cell.isLarge ? editor.setLargeCellThemeIcon(name) : editor.setKeyThemeIcon(keyIndex, name)
     }
 
     function useIcon(url) {
-        iconProblem = editor.setKeyIconFromFile(keyIndex, url)
+        iconProblem = ed.cell && ed.cell.isLarge ? editor.setLargeCellPictureFromFile(url) : editor.setKeyIconFromFile(keyIndex, url)
     }
 
     onCellChanged: sync()
@@ -132,7 +132,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: ed.cell !== null && ed.cell.isLarge
         wrapMode: Text.Wrap
-        text: i18n("The large cell can be pressed, but it cannot show a label or a picture yet.")
+        text: i18n("The label is drawn at the bottom right. The clock or the load is drawn over the picture by the deck. The picture is the background of this cell on every page.")
         color: Kirigami.Theme.disabledTextColor
     }
 
@@ -143,8 +143,8 @@ ColumnLayout {
             objectName: "labelField"
             Kirigami.FormData.label: i18n("Label:")
             Layout.fillWidth: true
-            enabled: ed.cell !== null && !ed.cell.isLarge
-            placeholderText: i18n("Shown on the key")
+            enabled: ed.cell !== null
+            placeholderText: ed.cell && ed.cell.isLarge ? i18n("Shown at the bottom right") : i18n("Shown on the key")
             onEditingFinished: ed.editor.setKeyText(ed.keyIndex, text)
         }
         RowLayout {
@@ -153,7 +153,7 @@ ColumnLayout {
                 objectName: "themeIconButton"
                 text: i18n("Icon…")
                 icon.name: "preferences-desktop-icons"
-                enabled: ed.cell !== null && !ed.cell.isLarge
+                enabled: ed.cell !== null
                 onClicked: iconDialog.open()
                 QQC2.ToolTip.visible: hovered
                 QQC2.ToolTip.text: i18n("Choose an icon from your desktop's icon theme")
@@ -162,17 +162,17 @@ ColumnLayout {
                 objectName: "iconButton"
                 text: i18n("Picture…")
                 icon.name: "document-open"
-                enabled: ed.cell !== null && !ed.cell.isLarge
+                enabled: ed.cell !== null
                 onClicked: picker.open()
                 QQC2.ToolTip.visible: hovered
-                QQC2.ToolTip.text: i18n("Use a picture from a file")
+                QQC2.ToolTip.text: ed.cell && ed.cell.isLarge ? i18n("Use a picture as the large cell's background") : i18n("Use a picture from a file")
             }
             QQC2.Button {
                 objectName: "removeIconButton"
                 text: i18n("Remove")
                 icon.name: "edit-delete"
-                enabled: ed.cell !== null && !ed.cell.isLarge && ed.cell.iconPath !== ""
-                onClicked: ed.editor.setKeyIcon(ed.keyIndex, "")
+                enabled: ed.cell !== null && (ed.cell.isLarge ? ed.editor.largeCellPicture !== "" : ed.cell.iconPath !== "")
+                onClicked: ed.cell.isLarge ? ed.editor.setLargeCellPicture("") : ed.editor.setKeyIcon(ed.keyIndex, "")
             }
         }
         QQC2.Label {
@@ -182,6 +182,47 @@ ColumnLayout {
             text: ed.iconProblem
             color: Kirigami.Theme.negativeTextColor
             wrapMode: Text.Wrap
+        }
+        QQC2.ComboBox {
+            id: largeCellBox
+            objectName: "largeCellBox"
+            visible: ed.cell !== null && ed.cell.isLarge
+            Kirigami.FormData.label: i18n("Large cell shows:")
+            Layout.fillWidth: true
+            textRole: "text"
+            valueRole: "value"
+            model: [
+                { value: "background", text: i18n("Nothing") },
+                { value: "clock", text: i18n("Analog clock") },
+                { value: "digital", text: i18n("Digital time") },
+                { value: "digital-weekday", text: i18n("Digital time and weekday") },
+                { value: "digital-date", text: i18n("Digital time and date") },
+                { value: "digital-datetime", text: i18n("Digital date, time and weekday") },
+                { value: "stats", text: i18n("CPU, memory and GPU load") }
+            ]
+            // indexOfValue() is not reactive, so the index is set when the control exists and whenever the setting changes
+            function sync() { currentIndex = indexOfValue(ed.editor.largeCell) }
+            Component.onCompleted: sync()
+            Connections {
+                target: ed.editor
+                function onSettingsChanged() { largeCellBox.sync() }
+            }
+            onActivated: ed.editor.largeCell = currentValue
+        }
+        QQC2.Label {
+            objectName: "largeCellModeNote"
+            Layout.fillWidth: true
+            visible: ed.cell !== null && ed.cell.isLarge
+            wrapMode: Text.Wrap
+            color: Kirigami.Theme.disabledTextColor
+            text: i18n("The deck draws this over the large cell's picture. With no picture chosen, the background is black so it stays readable.")
+        }
+        QQC2.CheckBox {
+            objectName: "twelveHourBox"
+            visible: ed.cell !== null && ed.cell.isLarge && ed.editor.largeCell.indexOf("digital") === 0
+            text: i18n("12-hour clock")
+            checked: ed.editor.largeCellTwelveHour
+            onClicked: ed.editor.largeCellTwelveHour = checked
         }
 
         QQC2.ComboBox {

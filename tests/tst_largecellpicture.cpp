@@ -5,6 +5,7 @@
 // the deck draws no label there.
 #include "largecellpicture.h"
 
+#include <QBuffer>
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
@@ -200,6 +201,55 @@ private Q_SLOTS:
     {
         const QImage img = decode(renderLargeCellPicture("theme:no-such-icon", "Text"));
         QVERIFY(whitish(img, QRect(60, 60, 338, 76)) > 100);
+    }
+    void aCornerLabelSitsAtTheBottomRightAndLeavesTheRestAlone()
+    {
+        QImage black(458, 196, QImage::Format_RGB32);
+        black.fill(Qt::black);
+        QByteArray png;
+        QBuffer buf(&png);
+        buf.open(QIODevice::WriteOnly);
+        black.save(&buf, "PNG");
+        const QImage img = decode(paintLargeCellLabel(png, "Next >", 32, 0xFFFFFF));
+        QCOMPARE(img.size(), QSize(458, 196));
+        QVERIFY(whitish(img, QRect(280, 140, 170, 50)) > 40);          // the words, bottom right
+        QVERIFY(!anyNonBlack(img, QRect(0, 0, 458, 120)));              // the clock's area stays clear
+        QVERIFY(!anyNonBlack(img, QRect(0, 140, 180, 50)));             // and the bottom left
+        QCOMPARE(paintLargeCellLabel(png, "   "), png);                 // nothing to draw
+        const QImage small = decode(paintLargeCellLabel(png, "Next >", 14, 0xFF2040));
+        const QImage large = decode(paintLargeCellLabel(png, "Next >", 40, 0xFF2040));
+        const auto reds = [](const QImage &img) {
+            int n = 0;
+            for (int y = 120; y < 196; ++y)
+                for (int x = 250; x < 458; ++x) {
+                    const QColor c = img.pixelColor(x, y);
+                    n += c.red() > 180 && c.green() < 80 && c.blue() < 120;
+                }
+            return n;
+        };
+        QVERIFY(reds(small) > 20);
+        QVERIFY(reds(large) > reds(small));                              // the settings size is the pixel size
+        QVERIFY(whitish(small, QRect(250, 120, 208, 76)) == 0);          // and the colour is the settings colour
+        QVERIFY(!anyNonBlack(small, QRect(0, 0, 458, 100)));
+    }
+    void aLargerInsetLiftsTheLabelOffTheEdge()
+    {
+        QImage black(458, 196, QImage::Format_RGB32);
+        black.fill(Qt::black);
+        QByteArray png;
+        QBuffer buf(&png);
+        buf.open(QIODevice::WriteOnly);
+        black.save(&buf, "PNG");
+        const QImage low = decode(paintLargeCellLabel(png, "Next >", 32, 0xFFFFFF, 4));
+        const QImage high = decode(paintLargeCellLabel(png, "Next >", 32, 0xFFFFFF, 48));
+        QVERIFY(boundsOfNonBlack(high).bottom() < boundsOfNonBlack(low).bottom() - 20);
+        QVERIFY(!anyNonBlack(low, QRect(0, 192, 458, 4)));   // even a small gap stays off the last rows
+        QVERIFY(!anyNonBlack(high, QRect(0, 160, 458, 36)));
+        const QImage key = decode(paintKeyLabel({}, "Mute", 32, 0xAAFF00, 16));
+        QCOMPARE(key.size(), QSize(196, 196));
+        QVERIFY(anyNonBlack(key, QRect(20, 140, 156, 40)));
+        QVERIFY(!anyNonBlack(key, QRect(0, 188, 196, 8)));    // the default gap, clear of the edge
+        QCOMPARE(paintKeyLabel({}, "   ", 32, 0xFFFFFF, 16), QByteArray());
     }
     void theSamePictureComesOutEveryTime()
     {

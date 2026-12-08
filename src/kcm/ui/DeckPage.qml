@@ -37,15 +37,29 @@ ColumnLayout {
         Layout.maximumWidth: Kirigami.Units.gridUnit * 28 // keys need not be huge; this keeps the editor in view
         Layout.alignment: Qt.AlignHCenter
         model: dp.editor.keys
+        labelSize: dp.editor.fontSize
+        largeLabelSize: dp.editor.largeCellLabelSize
+        labelInset: dp.editor.labelInset
+        labelColor: dp.editor.fontColor
+        largeMode: dp.editor.largeCell
+        largePicture: dp.editor.largeCellPicture
+        twelveHour: dp.editor.largeCellTwelveHour
         selectedIndex: dp.selectedKey
         onCellClicked: index => dp.selectedKey = index
+        onCellDropped: (from, to) => {
+            dp.editor.moveKey(from, to)
+            if (dp.selectedKey === from)
+                dp.selectedKey = to
+            else if (dp.selectedKey === to)
+                dp.selectedKey = from
+        }
     }
     QQC2.Label {
         objectName: "keyHint"
         Layout.fillWidth: true
         visible: dp.selectedKey < 0
         horizontalAlignment: Text.AlignHCenter
-        text: i18n("Select a key to change what it shows and does.")
+        text: i18n("Select a key to change what it shows and does. Drag a key onto another to swap them.")
         color: Kirigami.Theme.disabledTextColor
     }
     Kirigami.Separator { Layout.fillWidth: true; visible: editorPanel.visible }

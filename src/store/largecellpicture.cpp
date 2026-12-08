@@ -7,6 +7,7 @@
 #include "themeicon.h"
 
 #include <QBuffer>
+#include <QColor>
 #include <QFont>
 #include <QFontMetrics>
 #include <QGuiApplication>
@@ -14,6 +15,8 @@
 #include <QImage>
 #include <QPainter>
 #include <QPainterPath>
+
+#include <algorithm>
 
 namespace {
 constexpr int Margin = 16;
@@ -67,6 +70,34 @@ void drawCaption(QPainter &p, const QRect &box, const QString &text, Qt::Alignme
     p.setBrush(Qt::white);
     p.drawPath(path);
 }
+
+// A label in the settings' size and colour. `bottomInset` is the clear pixels under the words (16 keeps them off the
+// edge). The sides stay at Margin, so a bottom-right label does not move sideways when only the spacing changes.
+void drawStyledCaption(QPainter &p, const QSize &cell, const QString &text, int pixelSize, int rgb, int bottomInset, Qt::Alignment hAlign)
+{
+    const int bottom = std::clamp(bottomInset, 0, std::max(0, cell.height() - 1));
+    const QRect box(Margin, Margin, std::max(1, cell.width() - 2 * Margin), std::max(1, cell.height() - Margin - bottom));
+    QFont font = p.font();
+    int size = std::clamp(pixelSize, 1, std::max(1, box.height()));
+    font.setPixelSize(size);
+    QFontMetrics fm(font);
+    while (size > 1 && (fm.horizontalAdvance(text) > box.width() || fm.height() > box.height())) {
+        font.setPixelSize(--size);
+        fm = QFontMetrics(font);
+    }
+    const QString shown = fm.elidedText(text, Qt::ElideRight, box.width());
+    const int w = fm.horizontalAdvance(shown);
+    const int x = hAlign & Qt::AlignRight ? box.right() - w
+                 : hAlign & Qt::AlignLeft  ? box.left()
+                                            : box.left() + (box.width() - w) / 2;
+    const int y = box.bottom() - fm.descent();
+    QPainterPath path;
+    path.addText(x, y, font, shown);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor::fromRgb((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF));
+    p.drawPath(path);
+}
 } // namespace
 
 QByteArray renderLargeCellPicture(const QString &picture, const QString &text)
@@ -106,4 +137,48 @@ QByteArray renderLargeCellPicture(const QString &picture, const QString &text)
     buf.open(QIODevice::WriteOnly);
     cell.save(&buf, "PNG");
     return png;
+}
+
+QByteArray paintLargeCellLabel(const QByteArray &png, const QString &text, int size, int rgb, int inset)
+{
+    const QString caption = text.trimmed();
+    if (caption.isEmpty() || png.isEmpty() || !qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
+        return png;
+    QImage cell;
+    if (!cell.loadFromData(png, "PNG") || cell.isNull())
+        return png;
+    {
+        QPainter p(&cell);
+        drawStyledCaption(p, cell.size(), caption, size, rgb, inset, Qt::AlignRight);
+    }
+    QByteArray out;
+    QBuffer buf(&out);
+    buf.open(QIODevice::WriteOnly);
+    cell.save(&buf, "PNG");
+    return out;
+}
+
+QByteArray paintKeyLabel(const QByteArray &png, const QString &text, int size, int rgb, int inset)
+{
+    const QString caption = text.trimmed();
+    if (caption.isEmpty() || !qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
+        return png;
+    QImage cell;
+    if (!png.isEmpty())
+        cell.loadFromData(png, "PNG");
+    if (cell.isNull()) {
+        if (!png.isEmpty())
+            return png; // a picture we cannot draw on keeps the firmware label
+        cell = QImage(D200::KeyPictureSize, D200::KeyPictureSize, QImage::Format_RGB32);
+        cell.fill(Qt::black);
+    }
+    {
+        QPainter p(&cell);
+        drawStyledCaption(p, cell.size(), caption, size, rgb, inset, Qt::AlignHCenter);
+    }
+    QByteArray out;
+    QBuffer buf(&out);
+    buf.open(QIODevice::WriteOnly);
+    cell.save(&buf, "PNG");
+    return out;
 }
