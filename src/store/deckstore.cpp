@@ -3,6 +3,8 @@
 
 #include "deckstore.h"
 
+#include "pressfeedback.h"
+
 #include "largecellpicture.h"
 #include "themeicon.h"
 
@@ -238,6 +240,43 @@ bool parseLabelInset(const QJsonObject &o, int *inset, QString *err)
     return true;
 }
 
+// pressFeedback "none" or "highlight", pageTransition "none" or "wipe", transitionMs 30..400. Missing means the default (on).
+bool parseFeedback(const QJsonObject &o, Feedback *fb, QString *err)
+{
+    if (o.contains(QLatin1String("pressFeedback"))) {
+        const QString v = o[QLatin1String("pressFeedback")].toString();
+        if (!o[QLatin1String("pressFeedback")].isString() || (v != QLatin1String("none") && v != QLatin1String("highlight"))) {
+            *err = QStringLiteral("pressFeedback must be \"none\" or \"highlight\"");
+            return false;
+        }
+        fb->press = v == QLatin1String("none") ? Feedback::PressNone : Feedback::PressHighlight;
+    }
+    if (o.contains(QLatin1String("pageTransition"))) {
+        const QString v = o[QLatin1String("pageTransition")].toString();
+        if (!o[QLatin1String("pageTransition")].isString() || (v != QLatin1String("none") && v != QLatin1String("wipe"))) {
+            *err = QStringLiteral("pageTransition must be \"none\" or \"wipe\"");
+            return false;
+        }
+        fb->transition = v == QLatin1String("none") ? Feedback::TransitionNone : Feedback::TransitionWipe;
+    }
+    if (o.contains(QLatin1String("transitionMs")) && !asInt(o[QLatin1String("transitionMs")], Feedback::MinTransitionMs, Feedback::MaxTransitionMs, &fb->transitionMs)) {
+        *err = QStringLiteral("transitionMs must be an integer %1..%2").arg(Feedback::MinTransitionMs).arg(Feedback::MaxTransitionMs);
+        return false;
+    }
+    return true;
+}
+
+// Only what differs from the default is written, so a file that never touched these stays as it was.
+void insertFeedback(QJsonObject &root, const Feedback &fb)
+{
+    if (fb.press == Feedback::PressNone)
+        root.insert(QStringLiteral("pressFeedback"), QStringLiteral("none"));
+    if (fb.transition == Feedback::TransitionNone)
+        root.insert(QStringLiteral("pageTransition"), QStringLiteral("none"));
+    if (fb.transitionMs != Feedback::DefaultTransitionMs)
+        root.insert(QStringLiteral("transitionMs"), fb.transitionMs);
+}
+
 QString largeCellName(D200::SmallWindow::Mode mode)
 {
     switch (mode) {
@@ -357,7 +396,8 @@ DeckStore::LoadResult DeckStore::parse(const QByteArray &json)
         || !parseLargeCellExtras(o, &r.settings.largeCellPicture, &r.settings.largeCellText, &err)
         || !parseLargeCellHour(o, &r.settings.largeCellTwelveHour, &err)
         || !parseLargeCellLabelSize(o, &r.settings.largeCellLabelSize, &err)
-        || !parseLabelInset(o, &r.settings.labelInset, &err))
+        || !parseLabelInset(o, &r.settings.labelInset, &err)
+        || !parseFeedback(o, &r.settings.feedback, &err))
         return fail(err);
 
     if (o.contains(QLatin1String("page"))) {
@@ -384,6 +424,7 @@ QByteArray DeckStore::serialize(const DeckSettings &s)
         root.insert(QStringLiteral("largeCellTwelveHour"), true);
     root.insert(QStringLiteral("largeCellLabelSize"), s.largeCellLabelSize);
     root.insert(QStringLiteral("labelInset"), s.labelInset);
+    insertFeedback(root, s.feedback);
     root.insert(QStringLiteral("page"), keysToJson(s.page));
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }
@@ -488,6 +529,25 @@ bool DeckStore::hasVisibleContent(const DeckSettings &s)
     return std::any_of(s.page.cbegin(), s.page.cend(), showsSomething);
 }
 
+D200::PageKey DeckStore::pressedLook(const D200::PageKey &key)
+{
+    D200::PageKey out;
+    if (key.index < 0 || key.index >= D200::ButtonCount)
+        return out;
+    // A key that only has words (and no picture under them) is lit over plain black.
+    const bool bare = key.iconData.isEmpty();
+    if (key.text.isEmpty() && (bare || key.iconData == blankIcon()))
+        return out; // an empty key does not light up
+    const QByteArray png = PressFeedback::highlighted(bare ? blankIcon() : key.iconData);
+    if (png.isEmpty())
+        return out;
+    out.index = key.index;
+    out.text = key.text; // the deck draws it over the picture, as it does for the key itself
+    out.iconData = png;
+    out.iconName = contentName(png);
+    return out;
+}
+
 DeckStore::PageResult DeckStore::toPageKeys(const DeckSettings &s)
 {
     PageResult r;
@@ -573,6 +633,7 @@ DeckSettings DeckProfile::settingsFor(const QString &pageId) const
     s.largeCellTwelveHour = largeCellTwelveHour;
     s.largeCellLabelSize = largeCellLabelSize;
     s.labelInset = labelInset;
+    s.feedback = feedback;
     if (const DeckPage *p = page(pageId))
         s.page = p->keys;
     return s;
@@ -621,6 +682,7 @@ DeckStore::ProfileResult DeckStore::parseProfile(const QByteArray &json)
         r.profile.largeCellTwelveHour = v1.settings.largeCellTwelveHour;
         r.profile.largeCellLabelSize = v1.settings.largeCellLabelSize;
         r.profile.labelInset = v1.settings.labelInset;
+        r.profile.feedback = v1.settings.feedback;
         DeckPage main;
         main.id = QStringLiteral("main");
         main.keys = v1.settings.page;
@@ -632,7 +694,8 @@ DeckStore::ProfileResult DeckStore::parseProfile(const QByteArray &json)
             || !parseLargeCellExtras(o, &r.profile.largeCellPicture, &r.profile.largeCellText, &err)
             || !parseLargeCellHour(o, &r.profile.largeCellTwelveHour, &err)
             || !parseLargeCellLabelSize(o, &r.profile.largeCellLabelSize, &err)
-            || !parseLabelInset(o, &r.profile.labelInset, &err))
+            || !parseLabelInset(o, &r.profile.labelInset, &err)
+            || !parseFeedback(o, &r.profile.feedback, &err))
             return fail(err);
         for (const char *key : {"name", "description"}) {
             if (!o.contains(QLatin1String(key)))
@@ -748,6 +811,7 @@ QByteArray DeckStore::serializeProfile(const DeckProfile &p)
         root.insert(QStringLiteral("largeCellTwelveHour"), true);
     root.insert(QStringLiteral("largeCellLabelSize"), p.largeCellLabelSize);
     root.insert(QStringLiteral("labelInset"), p.labelInset);
+    insertFeedback(root, p.feedback);
     root.insert(QStringLiteral("start"), p.start);
     root.insert(QStringLiteral("wrap"), p.wrap);
     if (!p.apps.isEmpty()) {

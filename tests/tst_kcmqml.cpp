@@ -1084,6 +1084,32 @@ private Q_SLOTS:
         QCOMPARE(cells()[0]->property("labelInset").toInt(), 24);
         QCOMPARE(cells()[0]->property("labelBottomMargin").toInt(), qMax(1, qRound(24.0 * h / 196.0)));
     }
+    void theFeedbackSettingsAreOnTheSettingsTabAndWriteToTheEditor()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        auto *press = item("pressHighlightBox");
+        auto *wipe = item("pageWipeBox");
+        auto *step = item("transitionMsBox");
+        QVERIFY(press && wipe && step);
+        QCOMPARE(press->property("checked").toBool(), true); // on by default
+        QCOMPARE(wipe->property("checked").toBool(), true);
+        QCOMPARE(step->property("value").toInt(), 100);
+        QCOMPARE(step->property("enabled").toBool(), true);
+        click(press);
+        QVERIFY(!m_editor->pressHighlight());
+        click(wipe);
+        QVERIFY(!m_editor->pageWipe());
+        QCOMPARE(step->property("enabled").toBool(), false); // the step time means nothing without the wipe
+        click(wipe);
+        QVERIFY(m_editor->pageWipe());
+        step->setProperty("value", 200);
+        QMetaObject::invokeMethod(step, "valueModified");
+        QCOMPARE(m_editor->transitionMs(), 200);
+        m_editor->setTransitionMs(60); // and the other way round
+        QCOMPARE(step->property("value").toInt(), 60);
+    }
     void theFontIsChosenFromTheDecksOwnFonts()
     {
         // The names are the ones Studio sends. This deck's firmware still draws a single face.

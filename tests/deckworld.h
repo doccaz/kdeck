@@ -5,6 +5,12 @@
 
 #include "deckmanager.h"
 #include "fakeD200.h"
+#include "zipreader.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMap>
 
 #include <QPointer>
 
@@ -39,6 +45,74 @@ QByteArray lastPayload(const QList<QByteArray> &reports, quint16 command)
         out = payload;
     }
     return out;
+}
+
+struct Message {
+    quint16 command = 0;
+    QByteArray payload;
+};
+
+// Every message in the order sent, each payload put back together from its reports.
+QList<Message> messages(const QList<QByteArray> &reports)
+{
+    QList<Message> out;
+    for (int i = 0; i < reports.size(); ++i) {
+        const QByteArray &r = reports[i];
+        if (!startsMessage(r))
+            continue;
+        const int len = int(quint32(quint8(r[4])) | quint32(quint8(r[5])) << 8 | quint32(quint8(r[6])) << 16 | quint32(quint8(r[7])) << 24);
+        QByteArray payload = r.mid(8, qMin(len, r.size() - 8));
+        for (int j = i + 1; j < reports.size() && payload.size() < len && !startsMessage(reports[j]); ++j)
+            payload += reports[j].left(len - payload.size());
+        out.append({cmdOf(r), payload});
+    }
+    return out;
+}
+
+// The payload of every message with this command, in the order sent.
+QList<QByteArray> payloads(const QList<QByteArray> &reports, quint16 command)
+{
+    QList<QByteArray> out;
+    for (const Message &m : messages(reports))
+        if (m.command == command)
+            out.append(m.payload);
+    return out;
+}
+
+// The keys of one upload's zip: key index -> the picture's file name. (The large cell is index 13.)
+QMap<int, QString> keysOfZip(const QByteArray &zip)
+{
+    QMap<int, QString> keys;
+    ZipReader z(zip);
+    const QJsonObject manifest = QJsonDocument::fromJson(z.read(QStringLiteral("manifest.json"))).object();
+    for (auto it = manifest.begin(); it != manifest.end(); ++it) {
+        const QStringList pos = it.key().split('_');
+        if (pos.size() != 2)
+            continue;
+        const int index = pos[1].toInt() * 5 + pos[0].toInt(); // "column_row"
+        const QJsonArray view = it.value().toObject().value("ViewParam").toArray();
+        keys.insert(index, view.isEmpty() ? QString() : view[0].toObject().value("Icon").toString().mid(6)); // after "icons/"
+    }
+    return keys;
+}
+
+// What each upload with this command put on the deck, one map per message in the order sent.
+QList<QMap<int, QString>> uploadedKeys(const QList<QByteArray> &reports, quint16 command)
+{
+    QList<QMap<int, QString>> out;
+    for (const QByteArray &zip : payloads(reports, command))
+        out.append(keysOfZip(zip));
+    return out;
+}
+
+// What the deck shows once every upload (full or partial, in the order sent) is on it: an upload merges into what was there.
+QMap<int, QString> deckShows(const QList<QByteArray> &reports)
+{
+    QMap<int, QString> shown;
+    for (const Message &m : messages(reports))
+        if (m.command == D200::SetButtons || m.command == D200::PartialUpdateButtons)
+            shown.insert(keysOfZip(m.payload)); // QMap::insert(QMap) overwrites key by key
+    return shown;
 }
 
 // The file names inside the zip of the last SetButtons message, read from its central directory.

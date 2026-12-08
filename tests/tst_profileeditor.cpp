@@ -294,6 +294,9 @@ private Q_SLOTS:
         e.setLargeCell("background");
         e.setLargeCellLabelSize(48);
         e.setLabelInset(28);
+        e.setPressHighlight(false);
+        e.setPageWipe(false);
+        e.setTransitionMs(250);
         e.setLargeCellPicture("theme:firefox");
         e.setLargeCellTwelveHour(true);
         e.setPresetStore(PresetStore({d.path()}));
@@ -301,8 +304,71 @@ private Q_SLOTS:
         QCOMPARE(e.largeCell(), QString("background")); // a personal setting, like brightness (the preset says stats)
         QCOMPARE(e.largeCellLabelSize(), 48);
         QCOMPARE(e.labelInset(), 28);
+        QVERIFY(!e.pressHighlight()); // how the deck answers a press is the user's too
+        QVERIFY(!e.pageWipe());
+        QCOMPARE(e.transitionMs(), 250);
         QCOMPARE(e.largeCellPicture(), QString("theme:firefox"));
         QVERIFY(e.largeCellTwelveHour());
+    }
+    void feedbackIsOnByDefaultAndEachSettingIsAnEditThatIsClamped()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.pressHighlight());
+        QVERIFY(e.pageWipe());
+        QCOMPARE(e.transitionMs(), 100);
+        QVERIFY(!e.dirty());
+        QSignalSpy changed(&e, &ProfileEditor::settingsChanged);
+        e.setPressHighlight(true); // already so: not an edit
+        e.setPageWipe(true);
+        e.setTransitionMs(Feedback::DefaultTransitionMs);
+        QCOMPARE(changed.count(), 0);
+        QVERIFY(!e.dirty());
+        e.setPressHighlight(false);
+        QVERIFY(e.dirty());
+        QVERIFY(!e.pressHighlight());
+        QCOMPARE(e.profile().feedback.press, Feedback::PressNone);
+        e.setPageWipe(false);
+        QCOMPARE(e.profile().feedback.transition, Feedback::TransitionNone);
+        QVERIFY(!e.pageWipe());
+        e.setTransitionMs(5);
+        QCOMPARE(e.transitionMs(), 30);
+        e.setTransitionMs(9999);
+        QCOMPARE(e.transitionMs(), 400);
+        e.setTransitionMs(200);
+        QCOMPARE(e.profile().feedback.transitionMs, 200);
+        QCOMPARE(changed.count(), 5);
+        QVERIFY(DeckStore::parseProfile(DeckStore::serializeProfile(e.profile())).ok()); // what the editor makes always validates
+    }
+    void feedbackBackToTheDefaultsIsNotDirty()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setPageWipe(false);
+        QVERIFY(e.dirty());
+        e.setPageWipe(true);
+        QVERIFY(!e.dirty());
+        // each of the three is an unsaved edit on its own, and the panel is told (that is what lights its Save button)
+        QSignalSpy dirtied(&e, &ProfileEditor::dirtyChanged);
+        QSignalSpy edits(&e, &ProfileEditor::profileChanged);
+        e.setTransitionMs(200);
+        QVERIFY(e.dirty());
+        QCOMPARE(dirtied.count(), 1);
+        QCOMPARE(edits.count(), 1);
+        e.setTransitionMs(Feedback::DefaultTransitionMs);
+        QVERIFY(!e.dirty());
+        QCOMPARE(dirtied.count(), 2);
+        e.setPressHighlight(false);
+        QVERIFY(e.dirty());
+        QCOMPARE(dirtied.count(), 3);
+        e.setPressHighlight(true);
+        QVERIFY(!e.dirty());
+        QCOMPARE(dirtied.count(), 4);
+        e.setPageWipe(false);
+        QCOMPARE(dirtied.count(), 5);
+        e.setPageWipe(true);
+        QCOMPARE(dirtied.count(), 6);
+        QCOMPARE(edits.count(), 6);
     }
     void outOfRangeSettingsAreClamped()
     {
@@ -902,6 +968,8 @@ private Q_SLOTS:
         p.largeCell = D200::SmallWindow::Stats;
         p.largeCellText = "mine";
         p.labelInset = 22;
+        p.feedback.press = Feedback::PressNone;
+        p.feedback.transitionMs = 300;
         p.apps = {{"kate", {}, "b"}};
         p.name = "old name";
         ProfileEditor e;
@@ -923,6 +991,7 @@ private Q_SLOTS:
         QCOMPARE(now.largeCell, D200::SmallWindow::Stats);
         QCOMPARE(now.largeCellText, QString("mine"));
         QCOMPARE(now.labelInset, 22);
+        QVERIFY(now.feedback == p.feedback); // the press and page-change feedback stay too
         QVERIFY(now.apps.isEmpty()); // rules named pages that are gone
         QVERIFY(now.name.isEmpty());
         QVERIFY(e.dirty());

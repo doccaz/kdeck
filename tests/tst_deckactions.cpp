@@ -5,6 +5,7 @@
 #include "deckactions.h"
 #include "deckworld.h"
 
+#include <QImage>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -32,6 +33,34 @@ struct FakeSender : InputSender {
     }
 };
 using Events = QList<std::pair<int, bool>>;
+
+// Two pages with a picture on each of the first five keys; key 2 of page a is a "next page" key.
+DeckProfile picturePages(const QString &dir)
+{
+    DeckProfile p = DeckStore::defaultProfile();
+    p.pages.clear();
+    int n = 0;
+    for (const QString &id : {QStringLiteral("a"), QStringLiteral("b")}) {
+        DeckPage page;
+        page.id = id;
+        for (int i = 0; i < 5; ++i) {
+            const QString path = QStringLiteral("%1/q%2.png").arg(dir).arg(n++);
+            QImage img(196, 196, QImage::Format_RGB32);
+            img.fill(QColor::fromHsv((n * 53) % 360, 200, 70 + (n * 17) % 110));
+            img.save(path);
+            DeckKeySpec k;
+            k.index = i;
+            k.iconPath = path;
+            if (id == "a" && i == 2)
+                k.nav = NavAction{NavAction::Next, {}};
+            page.keys.append(k);
+        }
+        p.pages.append(page);
+    }
+    p.start = QStringLiteral("a");
+    p.feedback.transitionMs = 30;
+    return p;
+}
 
 Action keysAction(std::initializer_list<int> codes, bool hold = false)
 {
@@ -172,6 +201,31 @@ private Q_SLOTS:
         world.last()->inject(keyReport(3, true)); // page a had F9 here
         world.last()->inject(keyReport(3, false));
         QVERIFY(sender.events.isEmpty());
+    }
+    void aPageKeyLightsUpBeforeTheNewPageArrivesAndThePageIsNotUndoneByLettingGo()
+    {
+        QTemporaryDir icons;
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), picturePages(icons.path())));
+        connectDevice();
+        auto *f = world.last();
+        f->written.clear();
+        f->inject(keyReport(2, true));
+        QCOMPARE(svc->currentPage(), QString("b"));
+        auto pictures = [&] {
+            QMap<int, QString> names;
+            for (const auto &k : DeckStore::toPageKeys(svc->settings()).keys)
+                if (k.index < 5)
+                    names.insert(k.index, k.iconName);
+            return names;
+        };
+        const auto sent = uploadedKeys(f->written, D200::PartialUpdateButtons);
+        QVERIFY(sent.size() >= 2);
+        QCOMPARE(sent[0].keys(), (QList<int>{2})); // the highlight of the key that was pressed, drawn first
+        QVERIFY(sent[0][2] != pictures()[2]);
+        QTRY_COMPARE_WITH_TIMEOUT(deckShows(f->written).value(4), pictures()[4], 3000); // the wipe has reached the last column
+        f->inject(keyReport(2, false));
+        QTest::qWait(200);
+        QCOMPARE(deckShows(f->written).value(2), pictures()[2]); // the new page's picture, not the old one put back
     }
     void navigationKeysWorkOnPressOnlyAndOnTheLargeCell()
     {

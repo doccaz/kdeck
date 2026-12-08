@@ -7,9 +7,17 @@
 
 #include "d200transport.h"
 #include "hidrawtransport.h"
+#include "pagezip.h"
 
 namespace {
 constexpr int DefaultScanMs = 2000;
+constexpr int MinHighlightMs = 80; // a tap must still be seen
+// The deck takes about 28 single pictures a second (measured; at 30 a second the write waits for the deck, nothing is lost and it
+// looked smooth). A step never comes sooner than this per picture it carries, whatever the setting says: a faster wipe would only
+// make the daemon wait for the write.
+constexpr int MsPerPicture = 30;
+// The large cell spans the last two columns; its picture arrives with the column it starts in.
+int columnOf(int index) { return index == D200::LargeCellIndex ? 3 : index % D200::PageColumns; }
 }
 
 DeckManager::DeckManager(Hooks hooks, QObject *parent)
@@ -20,7 +28,9 @@ DeckManager::DeckManager(Hooks hooks, QObject *parent)
     connect(&m_timer, &QTimer::timeout, this, &DeckManager::scanNow);
     m_statsTimer.setInterval(2000);
     connect(&m_statsTimer, &QTimer::timeout, this, &DeckManager::sendLargeCell);
-    connect(&m_client, &D200Client::buttonEvent, this, &DeckManager::buttonEvent);
+    m_wipeTimer.setSingleShot(true);
+    connect(&m_wipeTimer, &QTimer::timeout, this, &DeckManager::nextWipeStep);
+    connect(&m_client, &D200Client::buttonEvent, this, &DeckManager::onButton);
     connect(&m_client, &D200Client::deviceInfoReceived, this, &DeckManager::deviceInfoReceived);
     connect(&m_client, &D200Client::connectedChanged, this, &DeckManager::onClientConnected);
 }
@@ -135,7 +145,7 @@ void DeckManager::connectTo(const QString &path)
 void DeckManager::drop()
 {
     const bool wasConnected = m_state == Connected;
-    m_shown.clear(); // a new session starts with a full upload
+    forgetShown(); // a new session starts with a full upload
     m_state = NoDevice; // before touching the client, so its connectedChanged(false) is ignored
     m_statsTimer.stop();
     m_path.clear();
@@ -152,6 +162,7 @@ void DeckManager::drop()
 
 void DeckManager::apply()
 {
+    cancelWipe(); // the whole page goes out now
     m_client.setBrightness(m_settings.brightness);
     const auto page = DeckStore::toPageKeys(m_settings);
     if (!page.ok()) {
@@ -172,26 +183,173 @@ bool DeckManager::uploadKeys(const QList<D200::PageKey> &keys, bool full, QStrin
     const bool diff = !full && !m_shown.isEmpty();
     if (diff) {
         toSend.clear();
-        for (const auto &k : keys) {
-            const auto it = m_shown.constFind(k.index);
-            if (it == m_shown.constEnd() || it->text != k.text || it->iconName != k.iconName || it->iconData != k.iconData)
+        for (const auto &k : keys)
+            if (differs(k))
                 toSend.append(k);
-        }
         if (toSend.isEmpty())
             return true; // the deck already shows all of it
     }
     if (!m_client.uploadPage(toSend, diff, err)) {
-        m_shown.clear(); // unknown now: the next upload is a full one
+        forgetShown(); // unknown now: the next upload is a full one
         return false;
     }
-    if (!diff)
+    if (!diff) {
         m_shown.clear();
-    for (const auto &k : toSend)
+        m_flashed.clear(); // every key was drawn again
+    }
+    for (const auto &k : toSend) {
         m_shown.insert(k.index, k);
+        m_flashed.remove(k.index); // drawn over the highlight
+    }
     return true;
 }
 
-void DeckManager::setSettings(const DeckSettings &settings)
+bool DeckManager::differs(const D200::PageKey &k) const
+{
+    if (m_flashed.contains(k.index))
+        return true; // the deck shows the highlight, whatever m_shown says
+    const auto it = m_shown.constFind(k.index);
+    return it == m_shown.constEnd() || it->text != k.text || it->iconName != k.iconName || it->iconData != k.iconData;
+}
+
+void DeckManager::forgetShown()
+{
+    m_shown.clear();
+    m_flashed.clear();
+    cancelWipe();
+}
+
+// --- press feedback ----------------------------------------------------------------------------------------------------------------
+void DeckManager::onButton(const D200::ButtonEvent &event)
+{
+    // The highlight goes up before anyone else hears of the press, so a page key lights up the key that was pressed and not
+    // whatever the new page has there. A press also ends a wipe that is still arriving: the new page's actions are already in
+    // force, so what the person sees must be that page, whole.
+    if (event.pressed) {
+        finishWipe();
+        pressKey(event.index);
+    } else {
+        releaseKey(event.index);
+    }
+    Q_EMIT buttonEvent(event);
+}
+
+void DeckManager::pressKey(int index)
+{
+    if (m_state != Connected || m_settings.feedback.press != Feedback::PressHighlight)
+        return;
+    const auto lit = m_flashed.find(index);
+    if (lit != m_flashed.end()) { // already lit (a quick second press): keep it lit for this one too
+        lit->since.restart();
+        lit->released = false;
+        lit->id = ++m_flashCount;
+        return;
+    }
+    const auto base = m_shown.constFind(index);
+    if (base == m_shown.constEnd())
+        return; // not known what the key shows: nothing to light up, and nothing to come back to
+    const D200::PageKey look = DeckStore::pressedLook(*base);
+    if (look.iconData.isEmpty())
+        return;
+    QString err;
+    if (!m_client.uploadPage({look}, true, &err)) {
+        forgetShown();
+        Q_EMIT errorOccurred(QStringLiteral("page upload failed: %1").arg(err));
+        return;
+    }
+    Flash f;
+    f.since.start();
+    f.id = ++m_flashCount;
+    m_flashed.insert(index, f);
+}
+
+void DeckManager::releaseKey(int index)
+{
+    const auto lit = m_flashed.find(index);
+    if (lit == m_flashed.end())
+        return;
+    const qint64 left = MinHighlightMs - lit->since.elapsed();
+    if (left <= 0) {
+        restoreKey(index);
+        return;
+    }
+    lit->released = true;
+    const quint64 id = lit->id;
+    QTimer::singleShot(left, this, [this, index, id] {
+        const auto f = m_flashed.constFind(index);
+        if (f != m_flashed.constEnd() && f->id == id && f->released)
+            restoreKey(index);
+    });
+}
+
+// Draws what the key is meant to show: the CURRENT picture, which a page change since the press may have replaced.
+void DeckManager::restoreKey(int index)
+{
+    m_flashed.remove(index);
+    const auto base = m_shown.constFind(index);
+    if (base == m_shown.constEnd() || m_state != Connected)
+        return;
+    QString err;
+    if (!m_client.uploadPage({*base}, true, &err)) {
+        forgetShown();
+        Q_EMIT errorOccurred(QStringLiteral("page upload failed: %1").arg(err));
+    }
+}
+
+// --- page transition -------------------------------------------------------------------------------------------------------------
+bool DeckManager::startWipe(const QList<D200::PageKey> &keys)
+{
+    if (m_shown.isEmpty())
+        return false; // nothing known to wipe over: a full upload
+    QMap<int, QList<D200::PageKey>> columns; // in order, left to right
+    for (const auto &k : keys)
+        if (differs(k))
+            columns[columnOf(k.index)].append(k);
+    if (columns.size() < 2)
+        return false; // one column (or none) arriving is the same as a plain upload
+    m_wipe = columns.values();
+    nextWipeStep();
+    return true;
+}
+
+void DeckManager::nextWipeStep()
+{
+    if (m_wipe.isEmpty())
+        return;
+    if (m_state != Connected || m_shown.isEmpty()) {
+        cancelWipe();
+        return;
+    }
+    const QList<D200::PageKey> step = m_wipe.takeFirst();
+    QString err;
+    if (!uploadKeys(step, false, &err)) { // forgets what the deck shows, which ends the wipe
+        Q_EMIT errorOccurred(QStringLiteral("page upload failed: %1").arg(err));
+        return;
+    }
+    if (!m_wipe.isEmpty())
+        m_wipeTimer.start(qMax(m_settings.feedback.transitionMs, int(step.size()) * MsPerPicture));
+}
+
+void DeckManager::finishWipe()
+{
+    if (m_wipe.isEmpty())
+        return;
+    QList<D200::PageKey> rest;
+    for (const auto &step : m_wipe)
+        rest += step;
+    cancelWipe(); // first: the upload below may fail, which forgets everything
+    QString err;
+    if (m_state == Connected && !m_shown.isEmpty() && !uploadKeys(rest, false, &err))
+        Q_EMIT errorOccurred(QStringLiteral("page upload failed: %1").arg(err));
+}
+
+void DeckManager::cancelWipe()
+{
+    m_wipeTimer.stop();
+    m_wipe.clear();
+}
+
+void DeckManager::setSettings(const DeckSettings &settings, Change how)
 {
     const DeckSettings old = m_settings;
     m_settings = settings;
@@ -210,10 +368,13 @@ void DeckManager::setSettings(const DeckSettings &settings)
     // A later 0x000B changes size and leaves the drawn face as it is. The page is uploaded again so
     // the style, including ViewParam.Font, matches what Studio sends. Firmware 5.3.1 still uses one face and one weight.
     if (styleChanged || !DeckStore::samePageContent(old, settings)) {
+        cancelWipe(); // a newer page replaces the one that was still arriving
         const auto page = DeckStore::toPageKeys(settings);
         QString err;
         if (!page.ok())
             Q_EMIT errorOccurred(page.error);
+        else if (how == Change::Navigation && !styleChanged && settings.feedback.transition == Feedback::TransitionWipe && startWipe(page.keys))
+            return; // the columns are on their way
         else if (!uploadKeys(page.keys, styleChanged, &err))
             Q_EMIT errorOccurred(QStringLiteral("page upload failed: %1").arg(err));
     }

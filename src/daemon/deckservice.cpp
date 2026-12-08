@@ -105,6 +105,7 @@ bool DeckService::updateSettings(const DeckSettings &settings, QString *error)
     p.largeCellTwelveHour = settings.largeCellTwelveHour;
     p.largeCellLabelSize = settings.largeCellLabelSize;
     p.labelInset = settings.labelInset;
+    p.feedback = settings.feedback;
     for (DeckPage &page : p.pages)
         if (page.id == m_nav.current())
             page.keys = settings.page;
@@ -140,7 +141,7 @@ bool DeckService::navigate(const NavAction &action)
 {
     if (!m_nav.handle(action))
         return false;
-    showCurrent();
+    showCurrent(DeckManager::Change::Navigation);
     Q_EMIT currentPageChanged();
     Q_EMIT settingsChanged();
     return true;
@@ -163,9 +164,9 @@ void DeckService::applyProfile(const DeckProfile &profile)
         Q_EMIT settingsChanged();
 }
 
-void DeckService::showCurrent()
+void DeckService::showCurrent(DeckManager::Change how)
 {
-    m_manager.setSettings(m_profile.settingsFor(m_nav.current()));
+    m_manager.setSettings(m_profile.settingsFor(m_nav.current()), how);
 }
 
 void DeckService::setWindowDelay(int ms)

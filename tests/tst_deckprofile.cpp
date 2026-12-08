@@ -700,6 +700,93 @@ private Q_SLOTS:
         QCOMPARE(matched(rules, "", "", ""), QString("-"));
         QCOMPARE(matched({}, "firefox", "firefox", "x"), QString("-"));
     }
+    // --- how the deck answers a press and a page change --------------------------------------------------
+    void feedbackIsOnByDefaultAndNotWrittenWhileItIs()
+    {
+        const DeckProfile p = twoPages();
+        QCOMPARE(int(p.feedback.press), int(Feedback::PressHighlight));
+        QCOMPARE(int(p.feedback.transition), int(Feedback::TransitionWipe));
+        QCOMPARE(p.feedback.transitionMs, 100);
+        const QJsonObject o = QJsonDocument::fromJson(DeckStore::serializeProfile(p)).object();
+        QVERIFY(!o.contains("pressFeedback"));
+        QVERIFY(!o.contains("pageTransition"));
+        QVERIFY(!o.contains("transitionMs"));
+        // and a file that says nothing about it means the defaults
+        const auto r = DeckStore::parseProfile(v2("[{\"id\":\"a\"}]"));
+        QVERIFY(r.ok());
+        QVERIFY(r.profile.feedback == Feedback());
+    }
+    void feedbackThatIsChangedIsWrittenAndReadBack()
+    {
+        DeckProfile p = twoPages();
+        p.feedback.press = Feedback::PressNone;
+        p.feedback.transition = Feedback::TransitionNone;
+        p.feedback.transitionMs = 150;
+        const QJsonObject o = QJsonDocument::fromJson(DeckStore::serializeProfile(p)).object();
+        QCOMPARE(o["pressFeedback"].toString(), QString("none"));
+        QCOMPARE(o["pageTransition"].toString(), QString("none"));
+        QCOMPARE(o["transitionMs"].toInt(), 150);
+        const auto back = DeckStore::parseProfile(DeckStore::serializeProfile(p));
+        QVERIFY2(back.ok(), qPrintable(back.error));
+        QVERIFY(back.profile.feedback == p.feedback);
+        QVERIFY(back.profile == p);
+        // each on its own
+        DeckProfile q = twoPages();
+        q.feedback.transitionMs = 30;
+        QCOMPARE(DeckStore::parseProfile(DeckStore::serializeProfile(q)).profile.feedback.transitionMs, 30);
+        q.feedback.transitionMs = 400;
+        QCOMPARE(DeckStore::parseProfile(DeckStore::serializeProfile(q)).profile.feedback.transitionMs, 400);
+        const QJsonObject only = QJsonDocument::fromJson(DeckStore::serializeProfile(q)).object();
+        QVERIFY(!only.contains("pressFeedback") && !only.contains("pageTransition"));
+    }
+    void feedbackInTheOldSingleSettingsFormKeepsWorking()
+    {
+        DeckSettings s;
+        s.feedback.press = Feedback::PressNone;
+        s.feedback.transitionMs = 200;
+        const auto back = DeckStore::parse(DeckStore::serialize(s));
+        QVERIFY(back.ok());
+        QVERIFY(back.settings.feedback == s.feedback);
+        // a version 1 file with it becomes a profile that has it
+        const auto prof = DeckStore::parseProfile(DeckStore::serialize(s));
+        QVERIFY(prof.ok());
+        QVERIFY(prof.profile.feedback == s.feedback);
+        QVERIFY(prof.profile.settingsFor(prof.profile.start).feedback == s.feedback);
+    }
+    void badFeedbackSettingsAreRefusedWithAReason()
+    {
+        auto bad = [&](const QByteArray &extra, const QString &fragment) {
+            const auto r = DeckStore::parseProfile(v2("[{\"id\":\"a\"}]", extra));
+            QVERIFY2(!r.ok(), qPrintable(fragment));
+            QVERIFY2(r.error.contains(fragment), qPrintable(r.error));
+        };
+        bad("\"pressFeedback\":\"flash\",", "pressFeedback");
+        bad("\"pressFeedback\":true,", "pressFeedback");
+        bad("\"pressFeedback\":5,", "pressFeedback");
+        bad("\"pageTransition\":\"fade\",", "pageTransition");
+        bad("\"pageTransition\":false,", "pageTransition");
+        bad("\"transitionMs\":29,", "transitionMs");
+        bad("\"transitionMs\":401,", "transitionMs");
+        bad("\"transitionMs\":\"80\",", "transitionMs");
+        bad("\"transitionMs\":80.5,", "transitionMs");
+        QVERIFY(DeckStore::parseProfile(v2("[{\"id\":\"a\"}]", "\"pressFeedback\":\"highlight\",\"pageTransition\":\"wipe\",\"transitionMs\":120,")).ok());
+    }
+    void feedbackIsNotPartOfWhatAPageShows()
+    {
+        DeckSettings a, b;
+        b.feedback.press = Feedback::PressNone;
+        b.feedback.transition = Feedback::TransitionNone;
+        b.feedback.transitionMs = 300;
+        QVERIFY(!(a == b));
+        QVERIFY(DeckStore::samePageContent(a, b)); // changing it uploads nothing
+    }
+    void profilesDifferByTheirFeedback()
+    {
+        DeckProfile a = twoPages(), b = twoPages();
+        QVERIFY(a == b);
+        b.feedback.transitionMs = 150;
+        QVERIFY(!(a == b));
+    }
 };
 
 QTEST_GUILESS_MAIN(TstDeckProfile)

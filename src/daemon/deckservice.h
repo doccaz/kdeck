@@ -71,7 +71,7 @@ private:
     void evaluateWindow();
     void arm();
     void applyProfile(const DeckProfile &profile);
-    void showCurrent();
+    void showCurrent(DeckManager::Change how = DeckManager::Change::Edit);
     void reload();
     void report(const QString &message);
     void setLastError(const QString &message);

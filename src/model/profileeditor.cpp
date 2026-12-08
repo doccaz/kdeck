@@ -633,6 +633,7 @@ DeckProfile ProfileEditor::keepingUsersLook(DeckProfile next) const
     next.largeCellTwelveHour = m_p.largeCellTwelveHour;
     next.largeCellLabelSize = m_p.largeCellLabelSize;
     next.labelInset = m_p.labelInset;
+    next.feedback = m_p.feedback;           // and how the deck answers a press and a page change
     next.name.clear();                      // and a name or description from outside is not copied into their file
     next.description.clear();
     next.apps.clear();                      // rules name pages of the old set, which are gone
@@ -981,6 +982,33 @@ void ProfileEditor::setLabelInset(int pixels)
     if (pixels == m_p.labelInset)
         return;
     m_p.labelInset = pixels;
+    Q_EMIT settingsChanged();
+    edited(-2);
+}
+void ProfileEditor::setPressHighlight(bool on)
+{
+    const Feedback::PressStyle style = on ? Feedback::PressHighlight : Feedback::PressNone;
+    if (style == m_p.feedback.press)
+        return;
+    m_p.feedback.press = style;
+    Q_EMIT settingsChanged();
+    edited(-2);
+}
+void ProfileEditor::setPageWipe(bool on)
+{
+    const Feedback::TransitionStyle style = on ? Feedback::TransitionWipe : Feedback::TransitionNone;
+    if (style == m_p.feedback.transition)
+        return;
+    m_p.feedback.transition = style;
+    Q_EMIT settingsChanged();
+    edited(-2);
+}
+void ProfileEditor::setTransitionMs(int ms)
+{
+    ms = std::clamp(ms, int(Feedback::MinTransitionMs), int(Feedback::MaxTransitionMs));
+    if (ms == m_p.feedback.transitionMs)
+        return;
+    m_p.feedback.transitionMs = ms;
     Q_EMIT settingsChanged();
     edited(-2);
 }

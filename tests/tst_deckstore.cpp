@@ -583,6 +583,74 @@ private Q_SLOTS:
         s.page = {{0, {}, d.filePath("empty.png")}};
         QVERIFY(!DeckStore::toPageKeys(s).ok());
     }
+    // --- the picture of a held key -------------------------------------------------------------------
+    void aKeyWithAPictureHasAHighlightedLookOfTheSameSize()
+    {
+        QTemporaryDir d;
+        QImage img(196, 196, QImage::Format_RGB32);
+        img.fill(QColor(30, 60, 160));
+        QVERIFY(img.save(d.filePath("a.png")));
+        DeckSettings s;
+        s.page = {{2, {}, d.filePath("a.png")}};
+        const auto keys = DeckStore::toPageKeys(s).keys;
+        const D200::PageKey base = keys[2];
+        const D200::PageKey look = DeckStore::pressedLook(base);
+        QCOMPARE(look.index, 2);
+        QVERIFY(!look.iconData.isEmpty());
+        QVERIFY(look.iconData != base.iconData);
+        QVERIFY(look.iconName.endsWith(".png"));
+        QVERIFY(look.iconName != base.iconName);
+        QImage out;
+        QVERIFY(out.loadFromData(look.iconData, "PNG"));
+        QCOMPARE(out.size(), QSize(196, 196));
+        QCOMPARE(DeckStore::pressedLook(base).iconName, look.iconName); // the same key always gets the same picture name
+    }
+    void theLargeCellAnEmptyKeyAndNonsenseDoNotLightUp()
+    {
+        DeckSettings s;
+        s.page = {{1, "Mute", {}}};
+        const auto keys = DeckStore::toPageKeys(s).keys;
+        QVERIFY(DeckStore::pressedLook(keys[13]).iconData.isEmpty()); // the large cell
+        QVERIFY(DeckStore::pressedLook(keys[5]).iconData.isEmpty());  // nothing on it
+        D200::PageKey bad = keys[1];
+        bad.iconData = "not a picture"; // not a picture at all (a key with no picture is another matter, below)
+        QVERIFY(DeckStore::pressedLook(bad).iconData.isEmpty());
+        bad = keys[1];
+        bad.index = -1;
+        QVERIFY(DeckStore::pressedLook(bad).iconData.isEmpty());
+        bad.index = 14;
+        QVERIFY(DeckStore::pressedLook(bad).iconData.isEmpty());
+    }
+    void aKeyWithOnlyWordsAndNoPictureIsLitOverPlainBlack()
+    {
+        D200::PageKey k;
+        k.index = 6;
+        k.text = "Mute"; // what a key is while titles are off, or without a graphical application: no picture under the words
+        const D200::PageKey look = DeckStore::pressedLook(k);
+        QVERIFY(!look.iconData.isEmpty());
+        QCOMPARE(look.text, QString("Mute"));
+        QImage out;
+        QVERIFY(out.loadFromData(look.iconData, "PNG"));
+        QCOMPARE(out.size(), QSize(196, 196));
+        D200::PageKey nothing;
+        nothing.index = 6; // no words and no picture: nothing to light
+        QVERIFY(DeckStore::pressedLook(nothing).iconData.isEmpty());
+    }
+    void aLitKeyKeepsTheWordsTheDeckDrawsOverItsPicture()
+    {
+        QTemporaryDir d;
+        QImage img(196, 196, QImage::Format_RGB32);
+        img.fill(QColor(160, 60, 30));
+        QVERIFY(img.save(d.filePath("a.png")));
+        DeckSettings s;
+        s.labelStyle.showTitle = false; // the words are not painted into the picture, the deck draws them
+        s.page = {{4, "Mute", d.filePath("a.png")}};
+        const D200::PageKey base = DeckStore::toPageKeys(s).keys[4];
+        QCOMPARE(base.text, QString("Mute"));
+        const D200::PageKey look = DeckStore::pressedLook(base);
+        QVERIFY(!look.iconData.isEmpty());
+        QCOMPARE(look.text, QString("Mute")); // the title must not vanish while the key is held
+    }
 };
 
 QTEST_APPLESS_MAIN(TstDeckStore)

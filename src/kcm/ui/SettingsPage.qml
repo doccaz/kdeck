@@ -43,6 +43,41 @@ Kirigami.FormLayout {
         onClicked: sp.editor.wrap = checked
     }
 
+    Item { Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Feedback") }
+
+    QQC2.CheckBox {
+        objectName: "pressHighlightBox"
+        Kirigami.FormData.label: i18n("Key press:")
+        text: i18n("Light up a key while it is held")
+        checked: sp.editor.pressHighlight
+        onClicked: sp.editor.pressHighlight = checked
+        QQC2.ToolTip.visible: hovered
+        QQC2.ToolTip.text: i18n("The deck's keys move under your finger, but the screen under the key does not change. This draws a lighter picture with a bright border while the key is down.")
+    }
+    QQC2.CheckBox {
+        objectName: "pageWipeBox"
+        Kirigami.FormData.label: i18n("Page change:")
+        text: i18n("Bring the new page in column by column")
+        checked: sp.editor.pageWipe
+        onClicked: sp.editor.pageWipe = checked
+        QQC2.ToolTip.visible: hovered
+        QQC2.ToolTip.text: i18n("Applies to page keys and to the page an application switches to. Saving a change in this panel always shows at once.")
+    }
+    QQC2.SpinBox {
+        objectName: "transitionMsBox"
+        Kirigami.FormData.label: i18n("Step time:")
+        enabled: sp.editor.pageWipe
+        from: 30
+        to: 400
+        stepSize: 10
+        value: sp.editor.transitionMs
+        textFromValue: function(value) { return i18n("%1 ms", value) }
+        valueFromText: function(text) { return parseInt(text) }
+        onValueModified: sp.editor.transitionMs = value
+        QQC2.ToolTip.visible: hovered
+        QQC2.ToolTip.text: i18n("Time between one column and the next. The deck draws about 30 pictures a second, so a column with three pictures never arrives faster than about a tenth of a second, whatever is set here.")
+    }
+
     Item { Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Labels") }
 
     QQC2.CheckBox {

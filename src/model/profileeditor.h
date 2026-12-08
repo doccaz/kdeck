@@ -90,6 +90,10 @@ class ProfileEditor : public QObject
     Q_PROPERTY(int fontSize READ fontSize WRITE setFontSize NOTIFY settingsChanged)
     Q_PROPERTY(int largeCellLabelSize READ largeCellLabelSize WRITE setLargeCellLabelSize NOTIFY settingsChanged)
     Q_PROPERTY(int labelInset READ labelInset WRITE setLabelInset NOTIFY settingsChanged)
+    // How the deck answers a press (the key is highlighted while held) and a page change (the new page arrives column by column).
+    Q_PROPERTY(bool pressHighlight READ pressHighlight WRITE setPressHighlight NOTIFY settingsChanged)
+    Q_PROPERTY(bool pageWipe READ pageWipe WRITE setPageWipe NOTIFY settingsChanged)
+    Q_PROPERTY(int transitionMs READ transitionMs WRITE setTransitionMs NOTIFY settingsChanged)
     Q_PROPERTY(int fontWeight READ fontWeight WRITE setFontWeight NOTIFY settingsChanged)
     Q_PROPERTY(int fontColor READ fontColor WRITE setFontColor NOTIFY settingsChanged)
     Q_PROPERTY(QString align READ align WRITE setAlign NOTIFY settingsChanged)
@@ -116,6 +120,9 @@ public:
     int fontSize() const { return m_p.labelStyle.size; }
     int largeCellLabelSize() const { return m_p.largeCellLabelSize; }
     int labelInset() const { return m_p.labelInset; }
+    bool pressHighlight() const { return m_p.feedback.press == Feedback::PressHighlight; }
+    bool pageWipe() const { return m_p.feedback.transition == Feedback::TransitionWipe; }
+    int transitionMs() const { return m_p.feedback.transitionMs; }
     int fontWeight() const { return m_p.labelStyle.weight; }
     int fontColor() const { return m_p.labelStyle.color; }
     QString align() const { return m_p.labelStyle.align; }
@@ -206,6 +213,9 @@ public:
     void setFontSize(int size);
     void setLargeCellLabelSize(int size);
     void setLabelInset(int pixels);
+    void setPressHighlight(bool on);
+    void setPageWipe(bool on);
+    void setTransitionMs(int ms);
     void setFontWeight(int weight);
     void setFontColor(int rgb);
     void setAlign(const QString &align);

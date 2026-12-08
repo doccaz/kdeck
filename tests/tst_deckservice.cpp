@@ -5,6 +5,7 @@
 #include "deckworld.h"
 
 #include <QFile>
+#include <QImage>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -89,6 +90,54 @@ int uploads(const QList<QByteArray> &written)
     return n;
 }
 
+// Two pages whose first rows show different pictures, one in each of the five columns, so that going from a to b is a wipe of five
+// steps. `dir` holds the pictures.
+DeckProfile pagesWithPictures(const QString &dir)
+{
+    auto icon = [&](int n) {
+        const QString path = QStringLiteral("%1/p%2.png").arg(dir).arg(n);
+        if (!QFile::exists(path)) {
+            QImage img(196, 196, QImage::Format_RGB32);
+            img.fill(QColor::fromHsv((n * 41) % 360, 200, 60 + (n * 13) % 120));
+            img.save(path);
+        }
+        return path;
+    };
+    DeckProfile p = DeckStore::defaultProfile();
+    p.pages.clear();
+    int n = 0;
+    for (const QString &id : {QStringLiteral("a"), QStringLiteral("b")}) {
+        DeckPage page;
+        page.id = id;
+        for (int i = 0; i < 5; ++i) {
+            DeckKeySpec k;
+            k.index = i;
+            k.iconPath = icon(n++);
+            page.keys.append(k);
+        }
+        p.pages.append(page);
+    }
+    p.start = QStringLiteral("a");
+    p.feedback.transitionMs = 30;
+    return p;
+}
+// The picture file name each of the first five keys has on the page the service shows now.
+QMap<int, QString> pictureNames(const DeckService &s)
+{
+    QMap<int, QString> out;
+    for (const auto &k : DeckStore::toPageKeys(s.settings()).keys)
+        if (k.index < 5)
+            out.insert(k.index, k.iconName);
+    return out;
+}
+QMap<int, QString> firstRow(const QMap<int, QString> &shown)
+{
+    QMap<int, QString> out;
+    for (int i = 0; i < 5; ++i)
+        out.insert(i, shown.value(i));
+    return out;
+}
+
 // A service on a saved profile with rules and a short debounce.
 struct Rig {
     QTemporaryDir dir;
@@ -118,6 +167,102 @@ private Q_SLOTS:
     {
         qRegisterMetaType<DeckManager::State>();
         qRegisterMetaType<D200::ButtonEvent>();
+    }
+
+    // --- transitions and press feedback --------------------------------------------------------------
+    void aPageKeyBringsTheNewPageInColumnByColumn()
+    {
+        QTemporaryDir icons;
+        Rig r(pagesWithPictures(icons.path()));
+        r.w.paths = {"/dev/hidraw15"};
+        r.s->manager()->scanNow();
+        auto *f = r.w.last();
+        f->written.clear();
+        QVERIFY(r.s->navigate(navAction(NavAction::Next)));
+        QCOMPARE(uploads(f->written), 1); // the first column at once
+        QTRY_COMPARE_WITH_TIMEOUT(uploads(f->written), 5, 3000);
+        QCOMPARE(firstRow(deckShows(f->written)), pictureNames(*r.s));
+    }
+    void aSwitchToTheApplicationsPageIsAWipeToo()
+    {
+        QTemporaryDir icons;
+        DeckProfile p = pagesWithPictures(icons.path());
+        p.apps = {{"firefox", {}, "b"}};
+        Rig r(p);
+        r.w.paths = {"/dev/hidraw15"};
+        r.s->manager()->scanNow();
+        auto *f = r.w.last();
+        f->written.clear();
+        r.focus("firefox");
+        QCOMPARE(r.s->currentPage(), QString("b"));
+        QTRY_COMPARE_WITH_TIMEOUT(uploads(f->written), 5, 3000);
+        QCOMPARE(firstRow(deckShows(f->written)), pictureNames(*r.s));
+        f->written.clear();
+        r.focus("org.kde.kate"); // and back
+        QCOMPARE(r.s->currentPage(), QString("a"));
+        QTRY_COMPARE_WITH_TIMEOUT(uploads(f->written), 5, 3000);
+        QCOMPARE(firstRow(deckShows(f->written)), pictureNames(*r.s));
+    }
+    void anEditOfTheProfileIsOnTheDeckAtOnce()
+    {
+        QTemporaryDir icons;
+        Rig r(pagesWithPictures(icons.path()));
+        r.w.paths = {"/dev/hidraw15"};
+        r.s->manager()->scanNow();
+        auto *f = r.w.last();
+        f->written.clear();
+        DeckProfile p = pagesWithPictures(icons.path());
+        for (int i = 0; i < 5; ++i)
+            p.pages[0].keys[i].iconPath = p.pages[1].keys[i].iconPath; // page a now looks like page b
+        QVERIFY(r.s->updateProfile(p));
+        QCOMPARE(uploads(f->written), 1);
+        QCOMPARE(uploadedKeys(f->written, D200::PartialUpdateButtons)[0].keys(), (QList<int>{0, 1, 2, 3, 4}));
+        QTest::qWait(300);
+        QCOMPARE(uploads(f->written), 1);
+    }
+    void aReloadOfTheFileIsOnTheDeckAtOnce()
+    {
+        QTemporaryDir icons;
+        Rig r(pagesWithPictures(icons.path()));
+        r.s->setReloadDelay(10);
+        r.w.paths = {"/dev/hidraw15"};
+        r.s->manager()->scanNow();
+        auto *f = r.w.last();
+        f->written.clear();
+        DeckProfile p = pagesWithPictures(icons.path());
+        for (int i = 0; i < 5; ++i)
+            p.pages[0].keys[i].iconPath = p.pages[1].keys[i].iconPath;
+        QVERIFY(DeckStore::saveProfile(r.dir.filePath("deck.json"), p)); // somebody edits the file by hand
+        QTRY_COMPARE_WITH_TIMEOUT(uploads(f->written), 1, 3000);
+        QCOMPARE(uploadedKeys(f->written, D200::PartialUpdateButtons)[0].keys(), (QList<int>{0, 1, 2, 3, 4}));
+        QTest::qWait(300);
+        QCOMPARE(uploads(f->written), 1);
+    }
+    void theFeedbackSettingsAreSavedAndChangingThemUploadsNothing()
+    {
+        QTemporaryDir icons;
+        Rig r(pagesWithPictures(icons.path()));
+        r.w.paths = {"/dev/hidraw15"};
+        r.s->manager()->scanNow();
+        auto *f = r.w.last();
+        f->written.clear();
+        DeckSettings s = r.s->settings();
+        QVERIFY(s.feedback.transition == Feedback::TransitionWipe); // on by default
+        s.feedback.transition = Feedback::TransitionNone;
+        s.feedback.press = Feedback::PressNone;
+        s.feedback.transitionMs = 200;
+        QVERIFY(r.s->updateSettings(s));
+        QVERIFY(f->written.isEmpty());
+        QVERIFY(r.s->settings().feedback == s.feedback);
+        const auto saved = DeckStore::loadProfile(r.dir.filePath("deck.json"));
+        QVERIFY(saved.ok());
+        QVERIFY(saved.profile.feedback == s.feedback);
+        // and the next page key is one upload, with no wipe and no highlight
+        QVERIFY(r.s->navigate(navAction(NavAction::Next)));
+        QCOMPARE(uploads(f->written), 1);
+        QCOMPARE(uploadedKeys(f->written, D200::PartialUpdateButtons)[0].keys(), (QList<int>{0, 1, 2, 3, 4}));
+        QTest::qWait(300);
+        QCOMPARE(uploads(f->written), 1);
     }
 
     // --- start -------------------------------------------------------------------

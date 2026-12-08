@@ -33,6 +33,20 @@ struct DeckKeySpec {
     }
 };
 
+// How the deck answers a press and a page change. Both are on by default; each is drawn by the host (the deck's own keycap
+// movement is physical), using single-key updates the deck takes about 28 of a second without loss.
+struct Feedback {
+    enum PressStyle { PressNone, PressHighlight };
+    enum TransitionStyle { TransitionNone, TransitionWipe };
+    static constexpr int MinTransitionMs = 30;
+    static constexpr int MaxTransitionMs = 400;
+    static constexpr int DefaultTransitionMs = 100; // 120 ms was measured clean on the deck; the person asked for a little faster
+    PressStyle press = PressHighlight;          // the key is highlighted while it is held
+    TransitionStyle transition = TransitionWipe; // a new page arrives column by column
+    int transitionMs = DefaultTransitionMs;      // between the columns of a wipe
+    bool operator==(const Feedback &o) const { return press == o.press && transition == o.transition && transitionMs == o.transitionMs; }
+};
+
 struct DeckSettings {
     int brightness = 86; // the Windows app's default
     D200::LabelStyle labelStyle;
@@ -50,13 +64,14 @@ struct DeckSettings {
     // Clear pixels under every label. The deck draws key text on the bottom edge and has no spacing of its own,
     // so the labels are painted into the pictures. 16 is the gap the large cell already used.
     int labelInset = 16;
+    Feedback feedback; // not part of what a page shows: changing it uploads nothing
     QList<DeckKeySpec> page;
     // Page order matters (it is the upload order), label style compares by what is sent to the device.
     bool operator==(const DeckSettings &o) const
     {
         return brightness == o.brightness && labelStyle.toJson() == o.labelStyle.toJson() && largeCell == o.largeCell
             && largeCellPicture == o.largeCellPicture && largeCellText == o.largeCellText && largeCellTwelveHour == o.largeCellTwelveHour
-            && largeCellLabelSize == o.largeCellLabelSize && labelInset == o.labelInset && page == o.page;
+            && largeCellLabelSize == o.largeCellLabelSize && labelInset == o.labelInset && feedback == o.feedback && page == o.page;
     }
 };
 
@@ -88,6 +103,7 @@ struct DeckProfile {
     bool largeCellTwelveHour = false; // see DeckSettings
     int largeCellLabelSize = 32; // see DeckSettings
     int labelInset = 16;          // see DeckSettings
+    Feedback feedback;            // see DeckSettings
     QString start;         // the id of the page shown first
     QString name;          // optional: what a preset is called
     QString description;   // optional: what a preset is for
@@ -97,7 +113,7 @@ struct DeckProfile {
     {
         return brightness == o.brightness && labelStyle.toJson() == o.labelStyle.toJson() && largeCell == o.largeCell && largeCellPicture == o.largeCellPicture
             && largeCellText == o.largeCellText && largeCellTwelveHour == o.largeCellTwelveHour && largeCellLabelSize == o.largeCellLabelSize
-            && labelInset == o.labelInset && pages == o.pages && start == o.start
+            && labelInset == o.labelInset && feedback == o.feedback && pages == o.pages && start == o.start
             && wrap == o.wrap && apps == o.apps && name == o.name && description == o.description;
     }
     const DeckPage *page(const QString &id) const;
@@ -157,6 +173,10 @@ ActionBindings bindingsFrom(const DeckSettings &settings);
 // Do the two settings put the same thing on the keys' displays? Actions do not count, and neither do keys that
 // show nothing. A page upload is only needed when this is false.
 bool samePageContent(const DeckSettings &a, const DeckSettings &b);
+
+// The picture a key shows while it is held, made from the picture it shows now. An empty iconData means the key does not light up:
+// it is the large cell, an empty key (plain black, no text) or a picture that cannot be read.
+D200::PageKey pressedLook(const D200::PageKey &key);
 
 // Does any of the 13 keys show something (text or icon)? Actions and the large cell do not count.
 bool hasVisibleContent(const DeckSettings &settings);
