@@ -8,6 +8,7 @@
 #include "systemstats.h"
 
 #include <QObject>
+#include <QMap>
 #include <QPointer>
 #include <QTimer>
 
@@ -61,6 +62,9 @@ private:
     void connectTo(const QString &path);
     void drop();
     void apply();
+    // Uploads `keys`. With a known baseline only the keys that differ from what the deck shows go out (0x000D); a full upload
+    // (and a new baseline) otherwise. Nothing is sent when nothing differs.
+    bool uploadKeys(const QList<D200::PageKey> &keys, bool full, QString *err);
     void sendLargeCell();   // the large cell's mode (and numbers) to the device
     void updateStatsTimer();
     void setState(State s);
@@ -76,4 +80,5 @@ private:
     QString m_failedPath;
     QPointer<D200Transport> m_transport;
     bool m_running = false;
+    QMap<int, D200::PageKey> m_shown; // what the deck shows per key since the last full upload; empty = unknown
 };

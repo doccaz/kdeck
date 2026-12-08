@@ -42,9 +42,9 @@ QByteArray lastPayload(const QList<QByteArray> &reports, quint16 command)
 }
 
 // The file names inside the zip of the last SetButtons message, read from its central directory.
-QStringList lastUploadEntries(const QList<QByteArray> &reports)
+QStringList lastUploadEntries(const QList<QByteArray> &reports, quint16 command = D200::SetButtons)
 {
-    const QByteArray zip = lastPayload(reports, D200::SetButtons);
+    const QByteArray zip = lastPayload(reports, command);
     QStringList names;
     for (int p = zip.indexOf(QByteArray("PK\x01\x02", 4)); p >= 0; p = zip.indexOf(QByteArray("PK\x01\x02", 4), p + 4)) {
         const int nameLen = quint8(zip[p + 28]) | quint8(zip[p + 29]) << 8;

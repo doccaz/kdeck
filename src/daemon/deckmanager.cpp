@@ -135,6 +135,7 @@ void DeckManager::connectTo(const QString &path)
 void DeckManager::drop()
 {
     const bool wasConnected = m_state == Connected;
+    m_shown.clear(); // a new session starts with a full upload
     m_state = NoDevice; // before touching the client, so its connectedChanged(false) is ignored
     m_statsTimer.stop();
     m_path.clear();
@@ -161,8 +162,33 @@ void DeckManager::apply()
     // black picture, which is the last entry: otherwise the deck draws its logo behind the clock.
     const QList<D200::PageKey> toSend = DeckStore::hasVisibleContent(m_settings) ? page.keys : QList<D200::PageKey>{page.keys.last()};
     QString err;
-    if (!m_client.uploadPage(toSend, false, &err))
+    if (!uploadKeys(toSend, true, &err))
         Q_EMIT errorOccurred(QStringLiteral("page upload failed: %1").arg(err));
+}
+
+bool DeckManager::uploadKeys(const QList<D200::PageKey> &keys, bool full, QString *err)
+{
+    QList<D200::PageKey> toSend = keys;
+    const bool diff = !full && !m_shown.isEmpty();
+    if (diff) {
+        toSend.clear();
+        for (const auto &k : keys) {
+            const auto it = m_shown.constFind(k.index);
+            if (it == m_shown.constEnd() || it->text != k.text || it->iconName != k.iconName || it->iconData != k.iconData)
+                toSend.append(k);
+        }
+        if (toSend.isEmpty())
+            return true; // the deck already shows all of it
+    }
+    if (!m_client.uploadPage(toSend, diff, err)) {
+        m_shown.clear(); // unknown now: the next upload is a full one
+        return false;
+    }
+    if (!diff)
+        m_shown.clear();
+    for (const auto &k : toSend)
+        m_shown.insert(k.index, k);
+    return true;
 }
 
 void DeckManager::setSettings(const DeckSettings &settings)
@@ -188,7 +214,7 @@ void DeckManager::setSettings(const DeckSettings &settings)
         QString err;
         if (!page.ok())
             Q_EMIT errorOccurred(page.error);
-        else if (!m_client.uploadPage(page.keys, false, &err))
+        else if (!uploadKeys(page.keys, styleChanged, &err))
             Q_EMIT errorOccurred(QStringLiteral("page upload failed: %1").arg(err));
     }
 }

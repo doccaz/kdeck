@@ -76,7 +76,7 @@ int uploads(const QList<QByteArray> &written)
 {
     int n = 0;
     for (const auto &r : written)
-        if (cmdOf(r) == D200::SetButtons)
+        if (cmdOf(r) == D200::SetButtons || cmdOf(r) == D200::PartialUpdateButtons) // a full page or only what changed
             ++n;
     return n;
 }

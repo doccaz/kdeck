@@ -23,6 +23,24 @@ DeckSettings withPage()
     return s;
 }
 
+// The picture file names in the last upload with this command, and the one a key has in a settings object.
+QStringList uploadedIcons(const QList<QByteArray> &reports, quint16 command)
+{
+    QStringList out;
+    for (const QString &e : lastUploadEntries(reports, command))
+        if (e.startsWith("icons/"))
+            out << e.mid(6);
+    out.sort();
+    return out;
+}
+QString iconOf(const DeckSettings &s, int index)
+{
+    for (const auto &k : DeckStore::toPageKeys(s).keys)
+        if (k.index == index)
+            return k.iconName;
+    return {};
+}
+
 } // namespace
 
 class TstDeckManager : public QObject
@@ -282,6 +300,130 @@ private Q_SLOTS:
         const QString bigName = DeckStore::toPageKeys(withPage()).keys.last().iconName;
         QVERIFY2(entries.contains("icons/" + bigName), qPrintable(entries.join(",")));
     }
+    // --- uploading only what changed ---------------------------------------------------------------
+    void theFirstUploadOfASessionIsFullAndLaterOnesAreDifferences()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        DeckSettings s = withPage();
+        m.setSettings(s);
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        auto *f = w.last();
+        QCOMPARE(commands(f->written).count(D200::SetButtons), 1);
+        QCOMPARE(commands(f->written).count(D200::PartialUpdateButtons), 0);
+        f->written.clear();
+        s.page[1].text = "Webcam";
+        m.setSettings(s);
+        QCOMPARE(commands(f->written), (QList<quint16>{D200::PartialUpdateButtons}));
+        QCOMPARE(uploadedIcons(f->written, D200::PartialUpdateButtons), (QStringList{iconOf(s, 1)}));
+    }
+    void aChangeThatLeavesTheDeckAsItWasSendsNothing()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        DeckSettings s = withPage();
+        m.setSettings(s);
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        auto *f = w.last();
+        s.page[1].text = "Webcam";
+        m.setSettings(s);
+        f->written.clear();
+        s.page[1].text = "Cam"; // back to the first picture, which is no longer what the deck shows
+        m.setSettings(s);
+        QCOMPARE(commands(f->written), (QList<quint16>{D200::PartialUpdateButtons}));
+        f->written.clear();
+        s.page[1].text = "Cam";
+        s.page[0].action = Action{}; // still no visible change
+        m.setSettings(s);
+        QVERIFY(f->written.isEmpty());
+    }
+    void aChangedLabelStyleUploadsEveryKeyAgain()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        DeckSettings s = withPage();
+        m.setSettings(s);
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        auto *f = w.last();
+        f->written.clear();
+        s.labelStyle.size = 14;
+        m.setSettings(s);
+        QCOMPARE(commands(f->written), (QList<quint16>{D200::SetLabelStyle, D200::SetButtons}));
+    }
+    void applyNowIsAFullUploadAgain()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        m.setSettings(withPage());
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        auto *f = w.last();
+        f->written.clear();
+        m.applyNow();
+        QVERIFY(commands(f->written).contains(D200::SetButtons));
+        QVERIFY(!commands(f->written).contains(D200::PartialUpdateButtons));
+    }
+    void aReplugStartsWithAFullUploadAgain()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        DeckSettings s = withPage();
+        m.setSettings(s);
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        s.page[1].text = "Webcam";
+        m.setSettings(s); // the manager now has a baseline
+        w.paths = {};
+        w.last()->unplug();
+        QCOMPARE(m.state(), DeckManager::NoDevice);
+        w.paths = {"/dev/hidraw15"};
+        m.scanNow();
+        QCOMPARE(m.state(), DeckManager::Connected);
+        QCOMPARE(commands(w.last()->written).count(D200::SetButtons), 1);
+        QCOMPARE(commands(w.last()->written).count(D200::PartialUpdateButtons), 0);
+        // and the full upload carries the picture that was only a difference before
+        QVERIFY(uploadedIcons(w.last()->written, D200::SetButtons).contains(iconOf(s, 1)));
+    }
+    void afterAFailedUploadTheNextOneIsFull()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        DeckSettings s = withPage();
+        m.setSettings(s);
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        auto *f = w.last();
+        QSignalSpy err(&m, &DeckManager::errorOccurred);
+        f->setFailWrites(true);
+        s.page[1].text = "Webcam";
+        m.setSettings(s);
+        QCOMPARE(err.count(), 1);
+        f->setFailWrites(false);
+        f->written.clear();
+        s.page[0].text = "Mic"; // the deck may or may not have taken the failed one, so everything goes again
+        m.setSettings(s);
+        QCOMPARE(commands(f->written), (QList<quint16>{D200::SetButtons}));
+    }
+    void aSettingsChangeThatDrawsTheSamePicturesSendsNothing()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        DeckSettings s = withPage();
+        m.setSettings(s);
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        auto *f = w.last();
+        f->written.clear();
+        // A theme icon the theme does not have draws nothing, so the key looks as before although its setting changed.
+        s.page[0].iconPath = "theme:no-such-icon-in-any-theme-xyz";
+        QVERIFY(!DeckStore::samePageContent(withPage(), s));
+        QCOMPARE(iconOf(s, 0), iconOf(withPage(), 0));
+        m.setSettings(s);
+        QVERIFY(f->written.isEmpty());
+    }
     void theSavedLabelStyleIsUsedForTheSession()
     {
         World w;
@@ -460,7 +602,9 @@ private Q_SLOTS:
 
         s.page.append({2, "Mic", {}});
         m.setSettings(s);
-        QCOMPARE(commands(f->written), (QList<quint16>{D200::SetButtons}));
+        // only the key that changed goes out, as a partial update
+        QCOMPARE(commands(f->written), (QList<quint16>{D200::PartialUpdateButtons}));
+        QCOMPARE(uploadedIcons(f->written, D200::PartialUpdateButtons), (QStringList{iconOf(s, 2)}));
         QCOMPARE(m.settings().page.size(), 3);
     }
     void changingOnlyAnActionDoesNotRedrawThePage()
@@ -484,7 +628,8 @@ private Q_SLOTS:
         QVERIFY(f->written.isEmpty());
         s.page[1].text = "Camera";
         m.setSettings(s);
-        QCOMPARE(commands(f->written), (QList<quint16>{D200::SetButtons}));
+        QCOMPARE(commands(f->written), (QList<quint16>{D200::PartialUpdateButtons}));
+        QCOMPARE(uploadedIcons(f->written, D200::PartialUpdateButtons), (QStringList{iconOf(s, 1)}));
     }
     // The device merges uploads, so emptying the page has to send blanks or the old pictures stay.
     void clearingAllVisibleContentUploadsBlanks()
@@ -499,7 +644,9 @@ private Q_SLOTS:
         DeckSettings s = withPage();
         s.page.clear(); // nothing left to draw
         m.setSettings(s);
-        QCOMPARE(commands(f->written), (QList<quint16>{D200::SetButtons}));
+        QCOMPARE(commands(f->written), (QList<quint16>{D200::PartialUpdateButtons}));
+        // both keys that showed something go back to the shared blank
+        QCOMPARE(uploadedIcons(f->written, D200::PartialUpdateButtons), (QStringList{iconOf(s, 0)}));
         f->written.clear();
         m.setSettings(s); // and then it stays quiet
         QVERIFY(f->written.isEmpty());
