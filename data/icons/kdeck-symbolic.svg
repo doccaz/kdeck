@@ -1,14 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 KDeck contributors
+SPDX-License-Identifier: CC0-1.0
+-->
 <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">
+  <title>kdeck</title>
   <style type="text/css" id="current-color-scheme">.ColorScheme-Text { color:#232629; }</style>
   <g class="ColorScheme-Text" fill="currentColor">
-    <rect x="1.5"  y="4.5"  width="3" height="3"/><rect x="5.5"  y="4.5"  width="3" height="3"/>
-    <rect x="9.5"  y="4.5"  width="3" height="3"/><rect x="13.5" y="4.5"  width="3" height="3"/>
-    <rect x="17.5" y="4.5"  width="3" height="3"/>
-    <rect x="1.5"  y="8.5"  width="3" height="3"/><rect x="5.5"  y="8.5"  width="3" height="3"/>
-    <rect x="9.5"  y="8.5"  width="3" height="3"/><rect x="13.5" y="8.5"  width="3" height="3"/>
-    <rect x="17.5" y="8.5"  width="3" height="3"/>
-    <rect x="1.5"  y="12.5" width="3" height="3"/><rect x="5.5"  y="12.5" width="3" height="3"/>
-    <rect x="9.5"  y="12.5" width="3" height="3"/>
-    <rect x="13.5" y="12.5" width="7" height="3"/>
+    <rect x="1" y="4" width="3" height="3" rx="0.6"/>
+    <rect x="5" y="4" width="3" height="3" rx="0.6"/>
+    <rect x="9" y="4" width="3" height="3" rx="0.6"/>
+    <rect x="13" y="4" width="3" height="3" rx="0.6"/>
+    <rect x="17" y="4" width="3" height="3" rx="0.6"/>
+    <rect x="1" y="8" width="3" height="3" rx="0.6"/>
+    <rect x="5" y="8" width="3" height="3" rx="0.6"/>
+    <rect x="9" y="8" width="3" height="3" rx="0.6"/>
+    <rect x="13" y="8" width="3" height="3" rx="0.6"/>
+    <rect x="17" y="8" width="3" height="3" rx="0.6"/>
+    <rect x="1" y="12" width="3" height="3" rx="0.6"/>
+    <rect x="5" y="12" width="3" height="3" rx="0.6"/>
+    <rect x="9" y="12" width="3" height="3" rx="0.6"/>
+    <rect x="13" y="12" width="7" height="3" rx="0.6"/>
   </g>
 </svg>
