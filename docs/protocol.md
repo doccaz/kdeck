@@ -197,3 +197,22 @@ The dispatcher special-cases position 13 (col 3, row 2): the large 2x1 cell from
   and 5 back keys; AI Solutions has 3 pages with 33 website keys and 2 next and 2 prev keys.
 - **Pressed-key look [V, 2026-12-08, user's photos]:** while a key is held, its picture looks smaller inside a thicker bevel. It is the same picture, not another one: the keys are real caps with the screen under a dome, and the picture is seen through more glass as the cap travels down. We send one picture per key and the firmware does nothing else, so this says nothing for or against swapping pictures on press (multi-state keys are a host job).
 
+## How fast the deck redraws keys (measured 2026-12-08, one step at a time with the user watching)
+Single-key updates (0x000D, one 196x196 PNG, 2 reports) on key 8 of a numbered page, written with a precise timer; "write" is how long the host's HID write took.
+| rate asked | updates | write, median / max | what the user saw |
+|---|---|---|---|
+| flash: 300 ms white, 300 ms back, x3 | 6 | 1.5 / 1.6 ms | three clear flashes, nothing else disturbed |
+| 5 per s | 15 | 2.0 / 3.7 ms | even, no flicker |
+| 10 per s | 30 | 3.0 / 4.3 ms | smooth |
+| 20 per s | 60 | 3.1 / 23 ms | smoother, on the beat |
+| 30 per s | 90 | **36 / 71 ms** | smoothest, no skipped frames, finished at about the same time |
+| wipe: 5 column updates of 2-3 keys, 120 ms apart | 5 | 8.7 / 11 ms | five clean steps, large cell clock undisturbed |
+| 2 keys per update at 10 per s (20 pictures per s) | 30 | 4.7 / 6.1 ms | both smooth and in step |
+- **The deck's limit is about 28 single-key updates per second (roughly 35 ms each).** Up to 20 per second the write returns in ~3 ms; at 30 per second the write
+  blocks, the host falls behind the beat by 150-320 ms and 90 frames take 3.3 s instead of 3.0 s. **Nothing is lost or corrupted**: the HID write simply waits for the deck,
+  so a sender that does not pace itself blocks for ~35 ms per frame.
+- No replies at all came back from the deck for 0x0001 or 0x000D during the run (0 acknowledgements seen on the transport), so the host cannot see when a frame was drawn,
+  only when the write returned.
+- The large cell's clock kept running through every step. Other keys were never disturbed by a partial update.
+- A press-and-release flash is therefore cheap (two updates), and a 20 per second animation of one or two keys has room to spare.
+
