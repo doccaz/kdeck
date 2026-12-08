@@ -72,6 +72,7 @@ private:
     void arm();
     void applyProfile(const DeckProfile &profile);
     void showCurrent(DeckManager::Change how = DeckManager::Change::Edit);
+    void returnHome(); // the page the person had chosen before a rule took over, with its folders
     void reload();
     void report(const QString &message);
     void setLastError(const QString &message);
@@ -92,6 +93,7 @@ private:
     std::optional<Window> m_pendingWindow; // reported, not yet looked at
     std::optional<AppRule> m_activeRule;   // the rule whose page is showing because of a window
     QString m_home;                        // the page to return to when no rule fits (valid while a rule is active)
+    QStringList m_homeFolders;             // the folders it was opened from, so Back still works there afterwards
     bool m_running = false;
     bool m_fileBroken = false; // the file on disk failed to load and has not been replaced since
 };

@@ -237,6 +237,69 @@ private Q_SLOTS:
         QCOMPARE(n.current(), QString("d"));
         QCOMPARE(n.stack(), (QStringList{"a", "c"}));
     }
+    // --- restore: the deck put back where it was, folders included -------------------------------
+    void restoreReturnsToAPageAndTheFoldersBehindIt()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b", "c"}));
+        QSignalSpy changed(&n, &Navigator::pageChanged);
+        QVERIFY(n.restore("c", {"a", "b"}));
+        QCOMPARE(n.current(), QString("c"));
+        QCOMPARE(n.stack(), (QStringList{"a", "b"}));
+        QCOMPARE(changed.count(), 1);
+        QVERIFY(n.handle(nav(NavAction::Back)));
+        QCOMPARE(n.current(), QString("b"));
+        QVERIFY(n.handle(nav(NavAction::Back)));
+        QCOMPARE(n.current(), QString("a"));
+        QVERIFY(!n.handle(nav(NavAction::Back)));
+    }
+    void restoreOnTheCurrentPageStillBringsTheFoldersBack()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b"}));
+        QVERIFY(n.handle(nav(NavAction::Goto, "b"))); // no folders
+        QSignalSpy changed(&n, &Navigator::pageChanged);
+        QVERIFY(!n.restore("b", {"a"})); // the page did not change ...
+        QCOMPARE(changed.count(), 0);
+        QCOMPARE(n.stack(), (QStringList{"a"})); // ... but Back works again
+        QVERIFY(n.handle(nav(NavAction::Back)));
+        QCOMPARE(n.current(), QString("a"));
+    }
+    void restoreOfAPageThatIsGoneStartsAgainWithNoFolders()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b", "c"}, "b"));
+        QVERIFY(n.handle(nav(NavAction::Goto, "c")));
+        QVERIFY(n.restore("gone", {"a"})); // its folders mean nothing without it
+        QCOMPARE(n.current(), QString("b"));
+        QVERIFY(n.stack().isEmpty());
+        QVERIFY(!n.handle(nav(NavAction::Back)));
+    }
+    void restoreDropsFoldersThatNoLongerExist()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b", "c"}));
+        QVERIFY(n.restore("c", {"a", "gone", "b"}));
+        QCOMPARE(n.stack(), (QStringList{"a", "b"}));
+    }
+    void restoreKeepsTheInnermostFoldersWhenThereAreTooMany()
+    {
+        QStringList ids{"p"};
+        for (int i = 0; i < Navigator::MaxDepth + 10; ++i)
+            ids << QString("f%1").arg(i);
+        Navigator n;
+        n.setProfile(profileOf(ids));
+        n.restore("p", ids.mid(1));
+        QCOMPARE(n.stack().size(), int(Navigator::MaxDepth));
+        QCOMPARE(n.stack().last(), ids.last());
+    }
+    void restoreWithoutAProfileDoesNothing()
+    {
+        Navigator n;
+        QVERIFY(!n.restore("a", {"b"}));
+        QVERIFY(n.current().isEmpty());
+        QVERIFY(n.stack().isEmpty());
+    }
     void resetGoesBackToTheStartPage()
     {
         Navigator n;

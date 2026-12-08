@@ -74,6 +74,18 @@ DeckProfile threePages()
     p.start = QStringLiteral("a");
     return p;
 }
+// Four pages a b c d, and three rules: kdenlive shows page c, a Jira tab in firefox shows page d, dolphin shows page b.
+DeckProfile fourPagesWithRules()
+{
+    DeckProfile p = threePages();
+    DeckPage d;
+    d.id = QStringLiteral("d");
+    d.keys = {textKey(0, QStringLiteral("D"))};
+    p.pages.append(d);
+    p.apps = {{"org.kde.kdenlive", {}, "c"}, {"firefox", "Jira", "d"}, {"org.kde.dolphin", {}, "b"}};
+    return p;
+}
+
 // Three pages with two rules: kdenlive shows page c, a Jira tab in firefox shows page b.
 DeckProfile withRules()
 {
@@ -263,6 +275,100 @@ private Q_SLOTS:
         QCOMPARE(uploadedKeys(f->written, D200::PartialUpdateButtons)[0].keys(), (QList<int>{0, 1, 2, 3, 4}));
         QTest::qWait(300);
         QCOMPARE(uploads(f->written), 1);
+    }
+
+    // --- the folders come back with the page when an application's rule lets go ---------------------------
+    void backStillWorksAfterAnApplicationsPageIsLeft()
+    {
+        Rig r(fourPagesWithRules());
+        QVERIFY(r.s->navigate(navAction(NavAction::Folder, "b"))); // a -> b, a folder
+        r.focus("org.kde.kdenlive");
+        QCOMPARE(r.s->currentPage(), QString("c"));
+        r.focus("org.kde.kate"); // no rule: back to where the person was
+        QCOMPARE(r.s->currentPage(), QString("b"));
+        QVERIFY(r.s->navigate(navAction(NavAction::Back)));
+        QCOMPARE(r.s->currentPage(), QString("a"));
+        QVERIFY(!r.s->navigate(navAction(NavAction::Back)));
+    }
+    void aFolderOpenedInsideTheApplicationsPageIsNotTakenHome()
+    {
+        Rig r(fourPagesWithRules());
+        QVERIFY(r.s->navigate(navAction(NavAction::Folder, "b")));
+        r.focus("org.kde.kdenlive"); // page c
+        QVERIFY(r.s->navigate(navAction(NavAction::Folder, "d"))); // a folder inside the application's page
+        QCOMPARE(r.s->currentPage(), QString("d"));
+        r.focus("org.kde.kate");
+        QCOMPARE(r.s->currentPage(), QString("b"));
+        QVERIFY(r.s->navigate(navAction(NavAction::Back)));
+        QCOMPARE(r.s->currentPage(), QString("a")); // the home's folder, not the one from page c
+        QVERIFY(!r.s->navigate(navAction(NavAction::Back)));
+    }
+    void goingFromOneRuleToAnotherKeepsTheFirstHome()
+    {
+        Rig r(fourPagesWithRules());
+        QVERIFY(r.s->navigate(navAction(NavAction::Folder, "b")));
+        r.focus("org.kde.kdenlive"); // c
+        r.focus("firefox", "Jira board"); // d: another rule, the home is still the page before the first
+        QCOMPARE(r.s->currentPage(), QString("d"));
+        r.focus("org.kde.kate");
+        QCOMPARE(r.s->currentPage(), QString("b"));
+        QVERIFY(r.s->navigate(navAction(NavAction::Back)));
+        QCOMPARE(r.s->currentPage(), QString("a"));
+    }
+    void aRuleWhosePageIsTheOneAlreadyShownStillGivesBackItsFolders()
+    {
+        Rig r(fourPagesWithRules());
+        QVERIFY(r.s->navigate(navAction(NavAction::Folder, "b")));
+        r.focus("org.kde.dolphin"); // its rule shows page b, which is already there
+        QCOMPARE(r.s->currentPage(), QString("b"));
+        r.focus("org.kde.kate");
+        QCOMPARE(r.s->currentPage(), QString("b"));
+        QVERIFY(r.s->navigate(navAction(NavAction::Back)));
+        QCOMPARE(r.s->currentPage(), QString("a"));
+    }
+    void aHomePageThatWasDeletedMeanwhileGoesToTheStartPage()
+    {
+        Rig r(fourPagesWithRules());
+        QVERIFY(r.s->navigate(navAction(NavAction::Folder, "b")));
+        r.focus("org.kde.kdenlive");
+        DeckProfile p = fourPagesWithRules();
+        p.pages.removeAt(1); // page b goes
+        p.apps.removeLast(); // and so does the dolphin rule, which pointed at it
+        QVERIFY(r.s->updateProfile(p));
+        r.focus("org.kde.kate");
+        QCOMPARE(r.s->currentPage(), QString("a"));
+        QVERIFY(!r.s->navigate(navAction(NavAction::Back)));
+    }
+    void foldersThatWereDeletedMeanwhileAreSkippedOnTheWayBack()
+    {
+        Rig r(fourPagesWithRules());
+        QVERIFY(r.s->navigate(navAction(NavAction::Folder, "b")));
+        QVERIFY(r.s->navigate(navAction(NavAction::Folder, "d"))); // a -> b -> d
+        r.focus("org.kde.kdenlive");
+        DeckProfile p = fourPagesWithRules();
+        p.pages.removeAt(1); // page b goes while the rule is in force
+        p.apps.removeLast(); // with the dolphin rule that pointed at it
+        QVERIFY(r.s->updateProfile(p));
+        r.focus("org.kde.kate");
+        QCOMPARE(r.s->currentPage(), QString("d"));
+        QVERIFY(r.s->navigate(navAction(NavAction::Back)));
+        QCOMPARE(r.s->currentPage(), QString("a")); // b is not there to go back to
+        QVERIFY(!r.s->navigate(navAction(NavAction::Back)));
+    }
+    void leavingARuleIsStillOnePageChangeAndTheFoldersAreRememberedOnlyOnce()
+    {
+        Rig r(fourPagesWithRules());
+        QVERIFY(r.s->navigate(navAction(NavAction::Folder, "b")));
+        r.focus("org.kde.kdenlive");
+        QSignalSpy page(r.s.get(), &DeckService::currentPageChanged);
+        r.focus("org.kde.kate");
+        QCOMPARE(page.count(), 1);
+        // a second round: the folder the person is in now is remembered afresh
+        QVERIFY(r.s->navigate(navAction(NavAction::Back))); // a
+        r.focus("org.kde.kdenlive");
+        r.focus("org.kde.kate");
+        QCOMPARE(r.s->currentPage(), QString("a"));
+        QVERIFY(!r.s->navigate(navAction(NavAction::Back)));
     }
 
     // --- start -------------------------------------------------------------------

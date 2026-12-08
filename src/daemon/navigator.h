@@ -34,6 +34,11 @@ public:
     // Returns true when the current page changed.
     bool handle(const NavAction &action);
 
+    // Puts the deck back on `page` with the folders it was opened from (outermost first), as stack() returned them earlier.
+    // Pages that no longer exist are dropped; when `page` itself is gone the start page is shown with no folders, since they
+    // led to it. Returns true when the current page changed.
+    bool restore(const QString &page, const QStringList &stack);
+
 Q_SIGNALS:
     void pageChanged(const QString &pageId);
 

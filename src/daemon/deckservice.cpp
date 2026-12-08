@@ -216,16 +216,31 @@ void DeckService::evaluateWindow()
     if (hit) {
         if (m_activeRule && *m_activeRule == *hit)
             return; // still the same rule: whatever page the person moved to inside the application stays
-        if (!m_activeRule)
-            m_home = m_nav.current();
+        if (!m_activeRule) {
+            m_home = m_nav.current(); // remembered once: a rule that follows another one does not replace it
+            m_homeFolders = m_nav.stack();
+        }
         m_activeRule = *hit;
         go.page = hit->page;
         navigate(go);
     } else if (m_activeRule) {
         m_activeRule.reset();
-        go.page = m_profile.page(m_home) ? m_home : m_profile.start;
-        navigate(go);
+        returnHome();
     }
+}
+
+// Going to a page forgets the folders, so the way back is put back with the page: otherwise Back would do nothing in a folder
+// that was open when an application took over, and the deck could not get out of it.
+void DeckService::returnHome()
+{
+    const bool moved = m_nav.restore(m_home, m_homeFolders);
+    m_home.clear();
+    m_homeFolders.clear();
+    if (!moved)
+        return; // the page is the one showing: nothing to draw
+    showCurrent(DeckManager::Change::Navigation);
+    Q_EMIT currentPageChanged();
+    Q_EMIT settingsChanged();
 }
 
 bool DeckService::setBrightness(int percent)

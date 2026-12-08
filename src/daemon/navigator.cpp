@@ -45,6 +45,24 @@ void Navigator::reset()
     moveTo(m_profile.start);
 }
 
+bool Navigator::restore(const QString &page, const QStringList &stack)
+{
+    const QString before = m_current;
+    QStringList kept;
+    QString target = m_profile.start;
+    if (indexOf(page) >= 0) {
+        target = page;
+        for (const QString &id : stack)
+            if (indexOf(id) >= 0)
+                kept.append(id);
+        if (kept.size() > MaxDepth)
+            kept = kept.mid(kept.size() - MaxDepth); // keep the folders nearest to the page
+    }
+    m_stack = kept;
+    moveTo(target);
+    return m_current != before;
+}
+
 bool Navigator::handle(const NavAction &action)
 {
     const QString before = m_current;
