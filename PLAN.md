@@ -84,7 +84,7 @@ PNG blank replaces a picture. Not tested: whether an entry with empty Text and n
 
 Studio features and USB commands that KDeck does not use. Ranked for this D200, not for a full Studio clone. Anything outbound that is not already verified stays off the device until it is tried on purpose. Digital clock modes 200–203 are already sent; they are unverified on firmware 5.3.1, not missing.
 
-1. **Partial page update `0x000D`.** Same zip as `0x0001`, meant to touch only the keys in the packet. `D200Client::uploadPage(..., partial=true)` already builds it; the daemon always passes false and resends every key. Page changes would get faster if the device honours it. Try one key on the hardware before using it.
+1. **Partial page update `0x000D`: verified (2026-12-07), now use the idea.** One key, two keys and a restore all worked, instantly, without disturbing the other keys; the verified `0x0001` does the same when it carries only some keys. So the work is not the command but **sending only the keys that changed**: after the first full upload of a session, upload just the difference (needed for single-key state changes such as an OBS recording indicator, and it shortens page switches that share keys). Keep a full upload on connect/replug and whenever the deck's state is not known.
 2. **Per-application profiles.** Switch the deck when the focused window changes (the KWin tracker from kspacemouse). Host-side. The highest daily payoff after faster uploads.
 3. **Import a `.ulanziDeckProfile`.** Zip of pages, images and action ids (format under Page model, above). One shot to bring a Studio layout across. Export can wait.
 4. **OBS, as a native KDeck section, talking to OBS's own WebSocket.** OBS Studio 28+ serves obs-websocket v5 on `ws://localhost:4455` (Tools → WebSocket Server Settings), including on Linux. The daemon keeps one connection (host, port, password) and keys call it: switch scene, start/stop recording, start/stop streaming, virtual camera, Studio Mode. Events from OBS repaint the key (recording on/off, which scene is live). This is the Ulanzi store plugin "OBSWeb" (1.1.2, Windows and Mac, D200/D200H/D200X) without that plugin. Do not import OBSWeb: it speaks the Ulanzi plugin protocol to Ulanzi Studio, which we do not host, and the package is not a Linux app. A later plugin host would still not be a reason to run it.
@@ -102,7 +102,7 @@ Studio features and USB commands that KDeck does not use. Ranked for this D200, 
 
 ## Open questions
 - Keep-alive timeout between 10 s and about 40 s (measure by watching the screens revert).
-- Does a label style alone restyle an already uploaded page? Does 0x000D update only the given keys?
+- Does a label style alone restyle an already uploaded page? (0x000D updates only the given keys: verified 2026-12-07.)
 - What triggers the one-shot 0x0303 device-info reply (seen once; not reproduced after a 90 s idle or after time and mode changes; a longer idle was never tested)?
 - How to draw on the large cell (manifest key unknown; clock mode overlays a stored logo).
 - Plugin WebSocket details beyond the SDK's client side (what the host sends on `add`, `run`, params); check against

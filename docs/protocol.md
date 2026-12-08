@@ -127,6 +127,13 @@ UlanziTechnology/UlanziDeckPlugin-SDK (Apache-2.0). Our implementation is writte
   picture it cannot use), so a picture wider than the cell is rejected: always send exactly 458x196. Narrower ones are accepted and stretched.
 - **Digital clock layouts [R]:** the same `0x0006` packet with mode 203, 201, 202 or 200, plus a `|12H|` or `|24H|` field and an optional
   date/weekday suffix. Taken from Studio captures. Not yet tried on firmware 5.3.1.
+- **0x000D PARTIAL_UPDATE [V, 2026-12-07, user watching, step by step]:** the same zip as 0x0001 (entries only for the keys to change)
+  sent in a live session on top of a full numbered page. One key, two keys at once, and putting a key back to its earlier picture all worked:
+  the listed keys changed **instantly**, no other key blinked, blanked or changed, no side effects, no reply problems. The **normal 0x0001 with a
+  single key behaved identically** (instant, nothing else redrawn): an upload already only touches the keys it lists. So 0x000D shows no visible
+  advantage over sending only the changed keys with 0x0001; the saving is the data, not the device's behaviour. Sizes with painted labels: a
+  full page is about 11.5 KB (12 reports), one key about 1.1 KB (2 reports). Not tested: a partial upload with no page on the deck yet (use
+  a full 0x0001 after connect), and the differences when many keys change at once.
 - **Keep-alive interval [V, partial]:** a 0x0006 packet every 10 s was enough to keep key events flowing (2 s also worked);
   the real timeout is between 10 s and ~40 s, not measured yet.
 
