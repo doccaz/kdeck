@@ -77,6 +77,26 @@ PNG blank replaces a picture. Not tested: whether an entry with empty Text and n
 (old daemon killed and the new one started in the same command) showed A but never B; it did not reproduce when run step by step, cause unknown
 (possibly a race with the old daemon releasing the device).
 
+## Not built yet, in the order worth doing (2026-12-07)
+
+Studio features and USB commands that KDeck does not use. Ranked for this D200, not for a full Studio clone. Anything outbound that is not already verified stays off the device until it is tried on purpose. Digital clock modes 200–203 are already sent; they are unverified on firmware 5.3.1, not missing.
+
+1. **Partial page update `0x000D`.** Same zip as `0x0001`, meant to touch only the keys in the packet. `D200Client::uploadPage(..., partial=true)` already builds it; the daemon always passes false and resends every key. Page changes would get faster if the device honours it. Try one key on the hardware before using it.
+2. **Per-application profiles.** Switch the deck when the focused window changes (the KWin tracker from kspacemouse). Host-side. The highest daily payoff after faster uploads.
+3. **Import a `.ulanziDeckProfile`.** Zip of pages, images and action ids (format under Page model, above). One shot to bring a Studio layout across. Export can wait.
+4. **OBS, as a native KDeck section, talking to OBS's own WebSocket.** OBS Studio 28+ serves obs-websocket v5 on `ws://localhost:4455` (Tools → WebSocket Server Settings), including on Linux. The daemon keeps one connection (host, port, password) and keys call it: switch scene, start/stop recording, start/stop streaming, virtual camera, Studio Mode. Events from OBS repaint the key (recording on/off, which scene is live). This is the Ulanzi store plugin "OBSWeb" (1.1.2, Windows and Mac, D200/D200H/D200X) without that plugin. Do not import OBSWeb: it speaks the Ulanzi plugin protocol to Ulanzi Studio, which we do not host, and the package is not a Linux app. A later plugin host would still not be a reason to run it.
+5. **Long press, then double press.** Host-side. Studio treats a hold of about 600 ms as a long press. No new USB command. A second action on the same key.
+6. **A few more built-in actions:** open a URL, type a text string, open a file. Multimedia keys are already named. Nested multi-actions (`keylogic.trigger`, `popkey.pop`) can wait: a macro already runs a sequence.
+7. **Several pictures on one key.** Studio's `State` and extra `ViewParam` entries. The host would swap the picture when the key is pressed (mute on/off, and the like). OBS state icons need the same idea.
+8. **Plugin host** on `ws://127.0.0.1:3906` (phase 6). Launch a Node or HTML plugin, property inspector, `keydown`/`keyup`, `setImage`/`setTitle`/`setState`. Largest missing piece of Studio, and the one to build only when a real plugin is wanted. Not a shortcut for OBS. Dial messages (`dialdown`/`dialup`/`dialrotate`) are for other models; this D200 has no dial.
+9. **Sleep timeout.** The disassembly's base-info reply carries a sleep time. Useful once the request and the set command are known. Do not invent the bytes.
+10. **Ask for base info (`0x0003`, reply around `0x?003`).** Brightness and sleep, read back. Only as support for 9. The `0x0303` device-info text already arrives on its own sometimes; what triggers it is still unknown.
+11. **Use the `0x010B` upload reply.** Zeros after a full upload. Nothing is broken without it.
+12. **Lock status (`0x?00B`).** A name in the disassembly. Skip until it means something.
+13. **`0x000E` and `0x000F`.** Loops of 120-byte records, meaning unknown, possibly another Ulanzi device. Do not send.
+14. **Firmware check and flashing.** Out of scope. The version is already known from device info (5.3.1). Never flash.
+15. **Sound, the virtual audio cable, analytics.** Windows-only or unwanted.
+
 ## Open questions
 - Keep-alive timeout between 10 s and about 40 s (measure by watching the screens revert).
 - Does a label style alone restyle an already uploaded page? Does 0x000D update only the given keys?
