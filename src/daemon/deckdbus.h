@@ -51,6 +51,8 @@ public Q_SLOTS:
     // op: next, prev, back, goto, folder (the last two need a page id). True when the page changed.
     Q_SCRIPTABLE bool Navigate(const QString &op, const QString &page);
     Q_SCRIPTABLE void ApplyNow();
+    // Called by the KWin script (data/kdeck-tracker.js) whenever the focused window or its title changes.
+    Q_SCRIPTABLE void ActiveWindowChanged(const QString &desktopFile, const QString &windowClass, const QString &caption);
 
 Q_SIGNALS:
     // A key of the device: 0..12 = row * 5 + column, 13 = the large cell.

@@ -654,6 +654,44 @@ private Q_SLOTS:
         QCOMPARE(l[0].toMap().value("name").toString(), QString("Alpha"));
         QCOMPARE(l[1].toMap().value("description").toString(), QString("second"));
     }
+    // --- per-application pages ----------------------------------------------------------------------
+    void removingAPageDropsTheRulesThatPointedAtItSoTheFileStaysValid()
+    {
+        DeckProfile p = baseProfile();
+        p.apps = {{"org.kde.kdenlive", {}, "b"}, {"firefox", "Jira", "a"}, {{}, "Onshape", "b"}};
+        ProfileEditor e;
+        e.setBase(p);
+        e.removePage("b");
+        QCOMPARE(e.profile().apps.size(), 1);
+        QCOMPARE(e.profile().apps[0].app, QString("firefox"));
+        const auto back = DeckStore::parseProfile(e.toJson().toUtf8());
+        QVERIFY2(back.ok(), qPrintable(back.error));
+        QCOMPARE(back.profile.apps.size(), 1);
+    }
+    void rulesSurviveEditsThatAreNotAboutPages()
+    {
+        DeckProfile p = baseProfile();
+        p.apps = {{"org.kde.kdenlive", {}, "b"}};
+        ProfileEditor e;
+        e.setBase(p);
+        e.setBrightness(33);
+        e.removePage("a");
+        QCOMPARE(e.profile().apps.size(), 1);
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).profile.apps == p.apps);
+    }
+    void loadingAPresetDropsTheRulesBecauseThePagesAreNew()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "p", R"({"version":2,"pages":[{"id":"one"},{"id":"two"}]})");
+        DeckProfile p = baseProfile();
+        p.apps = {{"org.kde.kdenlive", {}, "b"}};
+        ProfileEditor e;
+        e.setBase(p);
+        e.setPresetStore(PresetStore({d.path()}));
+        QVERIFY2(e.loadPreset("p").isEmpty(), "load");
+        QVERIFY(e.profile().apps.isEmpty());
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+    }
     void loadingAPresetReplacesThePagesButKeepsTheUsersLook()
     {
         QTemporaryDir d;

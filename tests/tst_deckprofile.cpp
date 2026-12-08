@@ -61,6 +61,13 @@ QByteArray v2(const QByteArray &pages, const QByteArray &extra = {})
     return "{\"version\":2," + extra + "\"pages\":" + pages + "}";
 }
 
+// The page of the matching rule, or "-" when nothing matches (so a miss is a failed comparison, not a null dereference).
+QString matched(const QList<AppRule> &rules, const QString &desktopFile, const QString &windowClass, const QString &caption)
+{
+    const AppRule *r = DeckStore::matchAppRule(rules, desktopFile, windowClass, caption);
+    return r ? r->page : QStringLiteral("-");
+}
+
 } // namespace
 
 class TstDeckProfile : public QObject
@@ -608,6 +615,90 @@ private Q_SLOTS:
         b = a;
         b.pages.removeLast();
         QVERIFY(!(a == b));
+    }
+
+    // --- per-application pages ----------------------------------------------------------------------
+    void rulesRoundTripAndAreWrittenOnlyWhenThereAreAny()
+    {
+        DeckProfile p = twoPages();
+        QVERIFY(!QString::fromUtf8(DeckStore::serializeProfile(p)).contains("apps"));
+        p.apps = {{"org.kde.kdenlive", {}, "docs"}, {{}, "Onshape", "main"}, {"firefox", "Jira", "docs"}};
+        const auto back = DeckStore::parseProfile(DeckStore::serializeProfile(p));
+        QVERIFY2(back.ok(), qPrintable(back.error));
+        QCOMPARE(back.profile.apps.size(), 3);
+        QVERIFY(back.profile.apps == p.apps);
+        QVERIFY(back.profile == p);
+        // an app-only rule has no title key and the other way round
+        const QJsonObject r0 = QJsonDocument::fromJson(DeckStore::serializeProfile(p)).object()["apps"].toArray()[0].toObject();
+        QVERIFY(!r0.contains("title"));
+        QCOMPARE(r0["app"].toString(), QString("org.kde.kdenlive"));
+        const QJsonObject r1 = QJsonDocument::fromJson(DeckStore::serializeProfile(p)).object()["apps"].toArray()[1].toObject();
+        QVERIFY(!r1.contains("app"));
+    }
+    void aFileWithoutRulesHasNone()
+    {
+        const auto r = DeckStore::parseProfile(v2("[{\"id\":\"a\"}]"));
+        QVERIFY(r.ok());
+        QVERIFY(r.profile.apps.isEmpty());
+    }
+    void rulesAreChecked()
+    {
+        const QByteArray pages = "[{\"id\":\"a\"},{\"id\":\"b\"}]";
+        auto bad = [&](const QByteArray &apps, const QString &fragment) {
+            const auto r = DeckStore::parseProfile(v2(pages, "\"apps\":" + apps + ","));
+            QVERIFY2(!r.ok(), qPrintable(fragment));
+            QVERIFY2(r.error.contains(fragment), qPrintable(r.error));
+        };
+        bad("{}", "apps must be an array");
+        bad("[1]", "rule 1 must be an object");
+        bad("[{\"app\":\"x\",\"page\":\"zzz\"}]", "page must be the id of a page");
+        bad("[{\"app\":\"x\"}]", "page must be the id of a page");
+        bad("[{\"page\":\"a\"}]", "needs an app or a title");
+        bad("[{\"app\":\"  \",\"title\":\"\",\"page\":\"a\"}]", "needs an app or a title");
+        bad("[{\"app\":5,\"page\":\"a\"}]", "app must be a string");
+        bad("[{\"app\":\"x\",\"page\":7}]", "page must be a string");
+        bad("[{\"app\":\"x\",\"page\":\"a\"},{\"app\":\"" + QByteArray(201, 'y') + "\",\"page\":\"a\"}]", "rule 2: app is longer than 200");
+        QByteArray many = "[";
+        for (int i = 0; i < 65; ++i)
+            many += QByteArray(i ? "," : "") + "{\"app\":\"x\",\"page\":\"a\"}";
+        bad(many + "]", "more than 64 rules");
+        // the limits themselves are fine
+        QByteArray ok = "[";
+        for (int i = 0; i < 64; ++i)
+            ok += QByteArray(i ? "," : "") + "{\"app\":\"" + QByteArray(200, 'y') + "\",\"page\":\"a\"}";
+        QVERIFY(DeckStore::parseProfile(v2(pages, "\"apps\":" + ok + "],")).ok());
+    }
+    void matchingUsesTheDesktopFileOrTheWindowClassInAnyCase()
+    {
+        const QList<AppRule> rules = {{"org.kde.Kdenlive", {}, "a"}};
+        QCOMPARE(matched(rules, "org.kde.kdenlive", "", ""), QString("a"));
+        QCOMPARE(matched(rules, "", "ORG.KDE.KDENLIVE", ""), QString("a"));
+        QCOMPARE(matched(rules, "org.kde.kdenlive.desktop", "", "x"), QString("a"));
+        QCOMPARE(matched(rules, "org.kde.kate", "kate", "Kdenlive"), QString("-"));
+        QCOMPARE(matched(rules, "org.kde.kdenlive2", "", ""), QString("-"));
+        const QList<AppRule> withSuffix = {{"firefox.desktop", {}, "b"}};
+        QCOMPARE(matched(withSuffix, "firefox", "", ""), QString("b"));
+    }
+    void aTitleOnlyHasToContainTheRulesTitle()
+    {
+        const QList<AppRule> rules = {{"firefox", "onshape", "a"}, {{}, "Jira", "b"}};
+        QCOMPARE(matched(rules, "firefox", "firefox", "Docs - Mozilla Firefox"), QString("-"));
+        QCOMPARE(matched(rules, "firefox", "firefox", "My part | Onshape - Mozilla Firefox"), QString("a"));
+        // a rule with only a title fits any application
+        QCOMPARE(matched(rules, "brave", "brave", "PROJ-12 in Jira"), QString("b"));
+        QCOMPARE(matched(rules, "onshape", "onshape", "something else"), QString("-"));
+    }
+    void theFirstRuleThatFitsWins()
+    {
+        const QList<AppRule> rules = {{"firefox", "Jira", "a"}, {"firefox", {}, "b"}};
+        QCOMPARE(matched(rules, "firefox", "", "Jira board"), QString("a"));
+        QCOMPARE(matched(rules, "firefox", "", "News"), QString("b"));
+    }
+    void aWindowThatReportsNothingMatchesNothing()
+    {
+        const QList<AppRule> rules = {{{}, "x", "a"}, {"firefox", {}, "b"}};
+        QCOMPARE(matched(rules, "", "", ""), QString("-"));
+        QCOMPARE(matched({}, "firefox", "firefox", "x"), QString("-"));
     }
 };
 

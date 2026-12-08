@@ -120,6 +120,11 @@ bool DeckDBus::SetProfile(const QString &json)
     return true;
 }
 
+void DeckDBus::ActiveWindowChanged(const QString &desktopFile, const QString &windowClass, const QString &caption)
+{
+    m_service->windowChanged(desktopFile, windowClass, caption);
+}
+
 bool DeckDBus::GoToPage(const QString &id)
 {
     if (!m_service->profile().page(id)) {

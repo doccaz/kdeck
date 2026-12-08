@@ -46,6 +46,17 @@ public:
     bool navigate(const NavAction &action);
     bool setBrightness(int percent);
 
+    // The focused window changed (reported by the KWin script). When a rule of the profile's `apps` fits it, the deck goes to that
+    // rule's page; when none fits and a rule was in force, the deck goes back to the page the person had chosen. Only a change of
+    // the matching rule acts, so title changes inside one application do not undo a page picked by hand. A window that reports
+    // nothing, and the desktop's own surfaces (see ignoresWindow), change nothing. Debounced, so Alt-Tab does not flick pages.
+    void windowChanged(const QString &desktopFile, const QString &windowClass, const QString &caption);
+    void setWindowDelay(int ms); // default 150 ms
+    // Windows that never change the page: the shell, the launcher and our own control panel.
+    static bool ignoresWindow(const QString &desktopFile, const QString &windowClass);
+    bool appRuleActive() const { return m_activeRule.has_value(); }
+    QString homePage() const { return m_home; }
+
 Q_SIGNALS:
     void settingsChanged();       // what the device shows (or what its keys do) changed
     void profileChanged();        // the pages themselves changed (saved or edited on disk)
@@ -57,6 +68,7 @@ Q_SIGNALS:
     void deviceInfoReceived(const QByteArray &text);
 
 private:
+    void evaluateWindow();
     void arm();
     void applyProfile(const DeckProfile &profile);
     void showCurrent();
@@ -72,6 +84,14 @@ private:
     QString m_lastError;
     QFileSystemWatcher m_watcher;
     QTimer m_reload;
+    QTimer m_windowTimer;
+    struct Window {
+        QString desktopFile, windowClass, caption;
+    };
+    std::optional<Window> m_window;        // the last window that counted (not empty, not ignored)
+    std::optional<Window> m_pendingWindow; // reported, not yet looked at
+    std::optional<AppRule> m_activeRule;   // the rule whose page is showing because of a window
+    QString m_home;                        // the page to return to when no rule fits (valid while a rule is active)
     bool m_running = false;
     bool m_fileBroken = false; // the file on disk failed to load and has not been replaced since
 };

@@ -673,6 +673,37 @@ DeckStore::ProfileResult DeckStore::parseProfile(const QByteArray &json)
             }
             r.profile.pages.append(page);
         }
+        if (o.contains(QLatin1String("apps"))) {
+            if (!o[QLatin1String("apps")].isArray())
+                return fail(QStringLiteral("apps must be an array"));
+            const QJsonArray rules = o[QLatin1String("apps")].toArray();
+            if (rules.size() > DeckStore::MaxAppRules)
+                return fail(QStringLiteral("apps has more than %1 rules").arg(DeckStore::MaxAppRules));
+            int n = 0;
+            for (const QJsonValue &v : rules) {
+                ++n;
+                if (!v.isObject())
+                    return fail(QStringLiteral("apps rule %1 must be an object").arg(n));
+                const QJsonObject ro = v.toObject();
+                AppRule rule;
+                for (const char *key : {"app", "title", "page"}) {
+                    const QString k = QLatin1String(key);
+                    if (!ro.contains(k))
+                        continue;
+                    if (!ro[k].isString())
+                        return fail(QStringLiteral("apps rule %1: %2 must be a string").arg(n).arg(k));
+                    const QString text = ro[k].toString();
+                    if (text.size() > DeckStore::MaxAppRuleText)
+                        return fail(QStringLiteral("apps rule %1: %2 is longer than %3 characters").arg(n).arg(k).arg(DeckStore::MaxAppRuleText));
+                    (k == QLatin1String("app") ? rule.app : k == QLatin1String("title") ? rule.title : rule.page) = text;
+                }
+                if (rule.app.trimmed().isEmpty() && rule.title.trimmed().isEmpty())
+                    return fail(QStringLiteral("apps rule %1 needs an app or a title").arg(n));
+                if (!ids.contains(rule.page))
+                    return fail(QStringLiteral("apps rule %1: page must be the id of a page (%2)").arg(n).arg(rule.page));
+                r.profile.apps.append(rule);
+            }
+        }
         if (o.contains(QLatin1String("start"))) {
             if (!o[QLatin1String("start")].isString() || !ids.contains(o[QLatin1String("start")].toString()))
                 return fail(QStringLiteral("start must be the id of a page (%1)").arg(o[QLatin1String("start")].toVariant().toString()));
@@ -719,8 +750,47 @@ QByteArray DeckStore::serializeProfile(const DeckProfile &p)
     root.insert(QStringLiteral("labelInset"), p.labelInset);
     root.insert(QStringLiteral("start"), p.start);
     root.insert(QStringLiteral("wrap"), p.wrap);
+    if (!p.apps.isEmpty()) {
+        QJsonArray rules;
+        for (const AppRule &rule : p.apps) {
+            QJsonObject ro;
+            if (!rule.app.isEmpty())
+                ro.insert(QStringLiteral("app"), rule.app);
+            if (!rule.title.isEmpty())
+                ro.insert(QStringLiteral("title"), rule.title);
+            ro.insert(QStringLiteral("page"), rule.page);
+            rules.append(ro);
+        }
+        root.insert(QStringLiteral("apps"), rules);
+    }
     root.insert(QStringLiteral("pages"), pages);
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
+}
+
+const AppRule *DeckStore::matchAppRule(const QList<AppRule> &rules, const QString &desktopFile, const QString &windowClass, const QString &caption)
+{
+    if (desktopFile.isEmpty() && windowClass.isEmpty() && caption.isEmpty())
+        return nullptr;
+    auto bare = [](QString s) {
+        s = s.trimmed();
+        if (s.endsWith(QLatin1String(".desktop"), Qt::CaseInsensitive))
+            s.chop(8);
+        return s;
+    };
+    const QString df = bare(desktopFile);
+    const QString wc = bare(windowClass);
+    for (const AppRule &rule : rules) {
+        const QString app = bare(rule.app);
+        const QString title = rule.title.trimmed();
+        if (app.isEmpty() && title.isEmpty())
+            continue;
+        if (!app.isEmpty() && app.compare(df, Qt::CaseInsensitive) != 0 && app.compare(wc, Qt::CaseInsensitive) != 0)
+            continue;
+        if (!title.isEmpty() && !caption.contains(title, Qt::CaseInsensitive))
+            continue;
+        return &rule;
+    }
+    return nullptr;
 }
 
 DeckProfile DeckStore::defaultProfile()

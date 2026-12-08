@@ -361,6 +361,22 @@ private Q_SLOTS:
         QVERIFY(!method("Navigate", {QString("back"), QString()}).arguments().value(0).toBool());
         QCOMPARE(m_svc->currentPage(), QString("c"));
     }
+    void theFocusedWindowReportedOverTheBusSwitchesThePage()
+    {
+        DeckProfile p = threePages();
+        p.apps = {{"org.kde.kdenlive", {}, "c"}};
+        QVERIFY(DeckStore::saveProfile(m_dir.filePath("dtheFocusedWindowReportedOverTheBusSwitchesThePage/deck.json"), p));
+        m_svc->setWindowDelay(5);
+        m_svc->start();
+        QCOMPARE(m_svc->currentPage(), QString("a"));
+        // what data/kdeck-tracker.js sends: desktop file, window class, caption
+        const auto r = method("ActiveWindowChanged", {QString("org.kde.kdenlive"), QString("kdenlive"), QString("Project - Kdenlive")});
+        QCOMPARE(r.type(), QDBusMessage::ReplyMessage);
+        QTRY_COMPARE(m_svc->currentPage(), QString("c"));
+        QTRY_VERIFY(m_changes.names.contains("CurrentPage"));
+        method("ActiveWindowChanged", {QString("org.kde.kate"), QString("kate"), QString("x")});
+        QTRY_COMPARE(m_svc->currentPage(), QString("a"));
+    }
     void goToPageRefusesAnUnknownPage()
     {
         m_svc->start();

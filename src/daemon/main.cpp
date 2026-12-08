@@ -3,6 +3,7 @@
 
 #include "deckactions.h"
 #include "deckdbus.h"
+#include "kwintracker.h"
 #include "deckservice.h"
 #include "presetstore.h"
 #include "uinputsender.h"
@@ -17,6 +18,9 @@
 #include <QAction>
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QFileInfo>
+#include <QStandardPaths>
+#include <QDBusConnection>
 #include <QDir>
 #include <QFile>
 #include <QIcon>
@@ -178,13 +182,34 @@ int main(int argc, char **argv)
         notify(QStringLiteral("error"), i18n("Ulanzi D200"), message);
     });
 
+    // Per-application pages need to know which window is focused, which only KWin can say. The script that reports it is loaded
+    // into KWin while the profile has at least one rule, and unloaded when the last rule goes.
+    KWinTracker tracker(QDBusConnection::sessionBus());
+    QObject::connect(&tracker, &KWinTracker::failed, &trayScope, [](const QString &message) { qWarning("kdeck: window tracker: %s", qPrintable(message)); });
+    auto syncTracker = [&] {
+        if (service.profile().apps.isEmpty()) {
+            tracker.stop();
+            return;
+        }
+        QString script = QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("kdeck/kdeck-tracker.js"));
+        if (script.isEmpty() && QFileInfo::exists(QStringLiteral(KDECK_DEV_TRACKER)))
+            script = QStringLiteral(KDECK_DEV_TRACKER); // running from the build tree
+        if (script.isEmpty())
+            qWarning("kdeck: kdeck-tracker.js is not installed, so per-application pages cannot follow the focused window");
+        else
+            tracker.start(script);
+    };
+    QObject::connect(&service, &DeckService::profileChanged, &trayScope, syncTracker);
+
     // Leave the device tidy and the settings file closed when the session ends.
     KSignalHandler::self()->watchSignal(SIGTERM);
     KSignalHandler::self()->watchSignal(SIGINT);
     QObject::connect(KSignalHandler::self(), &KSignalHandler::signalReceived, &app, [&](int) { app.quit(); });
     QObject::connect(&app, &QApplication::aboutToQuit, &service, &DeckService::stop);
+    QObject::connect(&app, &QApplication::aboutToQuit, &tracker, &KWinTracker::stop);
 
     service.start();
+    syncTracker(); // the file was loaded by start()
     updateTray(&tray, statusAction, service);
     return app.exec();
 }

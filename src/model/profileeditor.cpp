@@ -351,6 +351,8 @@ int ProfileEditor::removePage(const QString &id)
                 k.nav.reset();
                 ++cleared;
             }
+    // A rule for a page that no longer exists would make the whole file invalid.
+    m_p.apps.removeIf([&id](const AppRule &rule) { return rule.page == id; });
     if (m_p.start == id)
         m_p.start = m_p.pages.first().id;
     if (m_selected == id) {

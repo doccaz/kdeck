@@ -8,6 +8,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <memory>
 
 namespace {
 
@@ -72,6 +73,13 @@ DeckProfile threePages()
     p.start = QStringLiteral("a");
     return p;
 }
+// Three pages with two rules: kdenlive shows page c, a Jira tab in firefox shows page b.
+DeckProfile withRules()
+{
+    DeckProfile p = threePages();
+    p.apps = {{"org.kde.kdenlive", {}, "c"}, {"firefox", "Jira", "b"}};
+    return p;
+}
 int uploads(const QList<QByteArray> &written)
 {
     int n = 0;
@@ -80,6 +88,25 @@ int uploads(const QList<QByteArray> &written)
             ++n;
     return n;
 }
+
+// A service on a saved profile with rules and a short debounce.
+struct Rig {
+    QTemporaryDir dir;
+    World w;
+    std::unique_ptr<DeckService> s;
+    explicit Rig(const DeckProfile &p = withRules())
+    {
+        DeckStore::saveProfile(dir.filePath("deck.json"), p);
+        s = std::make_unique<DeckService>(w.hooks(), dir.filePath("deck.json"));
+        s->setWindowDelay(5);
+        s->start();
+    }
+    void focus(const QString &desktopFile, const QString &caption = {}, const QString &cls = {})
+    {
+        s->windowChanged(desktopFile, cls.isEmpty() ? desktopFile : cls, caption);
+        QTest::qWait(40);
+    }
+};
 
 } // namespace
 
@@ -315,6 +342,187 @@ private Q_SLOTS:
         QTest::qWait(400); // and the file watcher has nothing to react to
         QCOMPARE(readFile(d.filePath("deck.json")), before);
         QCOMPARE(uploads(w.last()->written), 1);
+    }
+    // --- per-application pages ----------------------------------------------------------------------
+    // --- per-application pages (Rig is defined above) ---
+    void aWindowWithARuleShowsItsPageAndLeavingGoesBack()
+    {
+        Rig r;
+        QCOMPARE(r.s->currentPage(), QString("a"));
+        r.focus("org.kde.kdenlive", "Project");
+        QCOMPARE(r.s->currentPage(), QString("c"));
+        QVERIFY(r.s->appRuleActive());
+        r.focus("org.kde.kate", "x");
+        QCOMPARE(r.s->currentPage(), QString("a"));
+        QVERIFY(!r.s->appRuleActive());
+    }
+    void leavingGoesBackToThePageThePersonChose()
+    {
+        Rig r;
+        QVERIFY(r.s->navigate(navAction(NavAction::Next))); // by hand, to b
+        r.focus("org.kde.kdenlive");
+        QCOMPARE(r.s->currentPage(), QString("c"));
+        r.focus("org.kde.kate");
+        QCOMPARE(r.s->currentPage(), QString("b"));
+    }
+    void aWindowWithoutARuleLeavesThePageAloneWhenNoRuleWasInForce()
+    {
+        Rig r;
+        QVERIFY(r.s->navigate(navAction(NavAction::Next)));
+        r.focus("org.kde.kate");
+        r.focus("org.kde.dolphin");
+        QCOMPARE(r.s->currentPage(), QString("b"));
+        QVERIFY(!r.s->appRuleActive());
+    }
+    void titleChangesInsideTheSameRuleDoNotUndoAPageChosenByHand()
+    {
+        Rig r;
+        r.focus("firefox", "Jira board", "firefox");
+        QCOMPARE(r.s->currentPage(), QString("b"));
+        QVERIFY(r.s->navigate(navAction(NavAction::Next))); // inside the application's pages, to c
+        r.focus("firefox", "Jira ticket PROJ-12", "firefox"); // the title changed, the rule is the same
+        QCOMPARE(r.s->currentPage(), QString("c"));
+        r.focus("firefox", "News", "firefox"); // no longer Jira: no rule, so back
+        QCOMPARE(r.s->currentPage(), QString("a"));
+    }
+    void movingFromOneRuleToAnotherKeepsTheOriginalHome()
+    {
+        Rig r;
+        r.focus("org.kde.kdenlive");
+        QCOMPARE(r.s->currentPage(), QString("c"));
+        r.focus("firefox", "Jira");
+        QCOMPARE(r.s->currentPage(), QString("b"));
+        QCOMPARE(r.s->homePage(), QString("a"));
+        r.focus("org.kde.kate");
+        QCOMPARE(r.s->currentPage(), QString("a"));
+    }
+    void windowsThatReportNothingOrBelongToTheDesktopChangeNothing()
+    {
+        Rig r;
+        r.focus("org.kde.kdenlive");
+        r.s->windowChanged({}, {}, {}); // lock screen, task switcher
+        QTest::qWait(40);
+        QCOMPARE(r.s->currentPage(), QString("c"));
+        for (const char *shell : {"org.kde.plasmashell", "org.kde.krunner", "org.kde.kcmshell6", "org.kde.systemsettings"}) {
+            r.focus(shell, "x");
+            QCOMPARE(r.s->currentPage(), QString("c"));
+        }
+        QVERIFY(DeckService::ignoresWindow("", "kcmshell6")); // by class too
+        QVERIFY(!DeckService::ignoresWindow("org.kde.kate", "kate"));
+        QVERIFY(!DeckService::ignoresWindow({}, {}));
+    }
+    void windowsReportedInQuickSuccessionAreDebounced()
+    {
+        Rig r;
+        r.s->setWindowDelay(80);
+        QSignalSpy pages(r.s.get(), &DeckService::currentPageChanged);
+        r.s->windowChanged("org.kde.kdenlive", "org.kde.kdenlive", ""); // Alt-Tab passes through these
+        QTest::qWait(20);
+        r.s->windowChanged("org.kde.kate", "kate", "");
+        QTest::qWait(20);
+        QCOMPARE(pages.count(), 0); // still waiting
+        QTest::qWait(150);
+        QCOMPARE(pages.count(), 0); // and where it settled has no rule and none was in force
+        QCOMPARE(r.s->currentPage(), QString("a"));
+        r.s->windowChanged("org.kde.kate", "kate", "");
+        r.s->windowChanged("org.kde.kdenlive", "org.kde.kdenlive", "");
+        QTest::qWait(200);
+        QCOMPARE(pages.count(), 1);
+        QCOMPARE(r.s->currentPage(), QString("c"));
+    }
+    void removingTheRuleOfTheFocusedWindowGoesHome()
+    {
+        Rig r;
+        r.focus("org.kde.kdenlive");
+        QCOMPARE(r.s->currentPage(), QString("c"));
+        DeckProfile p = withRules();
+        p.apps = {{"firefox", "Jira", "b"}};
+        QVERIFY(r.s->updateProfile(p));
+        QCOMPARE(r.s->currentPage(), QString("a"));
+        QVERIFY(!r.s->appRuleActive());
+    }
+    void changingThePageOfTheRuleOfTheFocusedWindowMovesThere()
+    {
+        Rig r;
+        r.focus("org.kde.kdenlive");
+        DeckProfile p = withRules();
+        p.apps[0].page = "b";
+        QVERIFY(r.s->updateProfile(p));
+        QCOMPARE(r.s->currentPage(), QString("b"));
+        QCOMPARE(r.s->homePage(), QString("a"));
+    }
+    void addingARuleForTheFocusedWindowAppliesAtOnce()
+    {
+        DeckProfile none = threePages();
+        Rig r(none);
+        r.focus("org.kde.kdenlive");
+        QCOMPARE(r.s->currentPage(), QString("a"));
+        QVERIFY(r.s->updateProfile(withRules()));
+        QCOMPARE(r.s->currentPage(), QString("c"));
+    }
+    void ifTheHomePageIsDeletedTheStartPageIsUsed()
+    {
+        Rig r;
+        QVERIFY(r.s->navigate(navAction(NavAction::Next))); // home = b
+        r.focus("org.kde.kdenlive");
+        QCOMPARE(r.s->currentPage(), QString("c"));
+        DeckProfile p = withRules();
+        p.pages.removeAt(1); // b
+        p.apps = {{"org.kde.kdenlive", {}, "c"}};
+        QVERIFY(r.s->updateProfile(p));
+        r.focus("org.kde.kate");
+        QCOMPARE(r.s->currentPage(), QString("a"));
+    }
+    void switchingBecauseOfAWindowForgetsFoldersAndNeverWritesTheFile()
+    {
+        DeckProfile p = withRules();
+        p.pages[0].keys.append(navKey(1, NavAction::Folder, "b", "Open b"));
+        Rig r(p);
+        const QByteArray before = readFile(r.dir.filePath("deck.json"));
+        QVERIFY(r.s->navigate(navAction(NavAction::Folder, "b"))); // a folder
+        r.focus("org.kde.kdenlive");
+        QCOMPARE(r.s->currentPage(), QString("c"));
+        QVERIFY(r.s->navigate(navAction(NavAction::Back)) == false); // no folder to go back from: a goto left none
+        r.focus("org.kde.kate");
+        QTest::qWait(400);
+        QCOMPARE(readFile(r.dir.filePath("deck.json")), before);
+    }
+    void windowReportsBeforeTheServiceRunsAreIgnored()
+    {
+        QTemporaryDir d;
+        QVERIFY(DeckStore::saveProfile(d.filePath("deck.json"), withRules()));
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        s.setWindowDelay(5);
+        QVERIFY(s.updateProfile(withRules())); // the rules are known, the service has not been started
+        QCOMPARE(s.profile().apps.size(), 2);
+        s.windowChanged("org.kde.kdenlive", "org.kde.kdenlive", "");
+        QTest::qWait(40);
+        QVERIFY(!s.appRuleActive());
+        QCOMPARE(s.currentPage(), QString("a"));
+    }
+    void stoppingTheServiceDropsAWindowReportThatIsStillWaiting()
+    {
+        Rig r;
+        r.s->setWindowDelay(60);
+        r.s->windowChanged("org.kde.kdenlive", "org.kde.kdenlive", "");
+        r.s->stop();
+        QTest::qWait(150);
+        QVERIFY(!r.s->appRuleActive());
+        QCOMPARE(r.s->currentPage(), QString("a"));
+    }
+    void aPageSwitchBecauseOfAWindowReachesTheDevice()
+    {
+        Rig r;
+        r.w.paths = {"/dev/hidraw15"};
+        r.s->manager()->scanNow();
+        auto *f = r.w.last();
+        f->written.clear();
+        r.focus("org.kde.kdenlive");
+        QCOMPARE(uploads(f->written), 1);
+        r.s->windowChanged("org.kde.kate", "kate", "");
+        QTest::qWait(40);
+        QCOMPARE(uploads(f->written), 2);
     }
     void navigationThatGoesNowhereDoesNothing()
     {

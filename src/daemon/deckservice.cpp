@@ -17,6 +17,9 @@ DeckService::DeckService(DeckManager::Hooks hooks, const QString &path, QObject 
     m_reload.setSingleShot(true);
     m_reload.setInterval(150);
     connect(&m_reload, &QTimer::timeout, this, &DeckService::reload);
+    m_windowTimer.setSingleShot(true);
+    m_windowTimer.setInterval(150);
+    connect(&m_windowTimer, &QTimer::timeout, this, &DeckService::evaluateWindow);
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, &DeckService::arm);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, &DeckService::arm);
 
@@ -78,6 +81,7 @@ void DeckService::stop()
         return;
     m_running = false;
     m_reload.stop();
+    m_windowTimer.stop();
     const QStringList watched = m_watcher.files() + m_watcher.directories();
     if (!watched.isEmpty())
         m_watcher.removePaths(watched);
@@ -153,6 +157,8 @@ void DeckService::applyProfile(const DeckProfile &profile)
     if (m_nav.current() != pageBefore)
         Q_EMIT currentPageChanged();
     Q_EMIT profileChanged();
+    if (m_window && m_running)
+        evaluateWindow(); // the rules may have changed under the window that is focused
     if (!(m_manager.settings() == viewBefore))
         Q_EMIT settingsChanged();
 }
@@ -160,6 +166,65 @@ void DeckService::applyProfile(const DeckProfile &profile)
 void DeckService::showCurrent()
 {
     m_manager.setSettings(m_profile.settingsFor(m_nav.current()));
+}
+
+void DeckService::setWindowDelay(int ms)
+{
+    if (ms > 0)
+        m_windowTimer.setInterval(ms);
+}
+
+bool DeckService::ignoresWindow(const QString &desktopFile, const QString &windowClass)
+{
+    static const QStringList ignored = {
+        QStringLiteral("org.kde.plasmashell"), QStringLiteral("plasmashell"), // panels, the desktop, popups
+        QStringLiteral("org.kde.krunner"), QStringLiteral("krunner"),         // the launcher
+        QStringLiteral("org.kde.kcmshell6"), QStringLiteral("kcmshell6"),     // our control panel is one of these
+        QStringLiteral("org.kde.systemsettings"), QStringLiteral("systemsettings"),
+        QStringLiteral("org.kde.kdeck"), QStringLiteral("kdeck-daemon"),
+    };
+    for (const QString &id : {desktopFile, windowClass})
+        if (!id.isEmpty() && ignored.contains(id, Qt::CaseInsensitive))
+            return true;
+    return false;
+}
+
+void DeckService::windowChanged(const QString &desktopFile, const QString &windowClass, const QString &caption)
+{
+    if (desktopFile.isEmpty() && windowClass.isEmpty() && caption.isEmpty())
+        return; // nothing is focused (lock screen, task switcher)
+    if (ignoresWindow(desktopFile, windowClass))
+        return;
+    m_pendingWindow = Window{desktopFile, windowClass, caption};
+    if (m_running)
+        m_windowTimer.start();
+}
+
+// Looks at the last window that was reported (or at the last one that counted, after the profile changed).
+void DeckService::evaluateWindow()
+{
+    if (m_pendingWindow) {
+        m_window = m_pendingWindow;
+        m_pendingWindow.reset();
+    }
+    if (!m_window)
+        return;
+    const AppRule *hit = DeckStore::matchAppRule(m_profile.apps, m_window->desktopFile, m_window->windowClass, m_window->caption);
+    NavAction go;
+    go.op = NavAction::Goto;
+    if (hit) {
+        if (m_activeRule && *m_activeRule == *hit)
+            return; // still the same rule: whatever page the person moved to inside the application stays
+        if (!m_activeRule)
+            m_home = m_nav.current();
+        m_activeRule = *hit;
+        go.page = hit->page;
+        navigate(go);
+    } else if (m_activeRule) {
+        m_activeRule.reset();
+        go.page = m_profile.page(m_home) ? m_home : m_profile.start;
+        navigate(go);
+    }
 }
 
 bool DeckService::setBrightness(int percent)

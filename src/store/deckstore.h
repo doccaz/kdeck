@@ -68,6 +68,16 @@ struct DeckPage {
     bool operator==(const DeckPage &o) const { return id == o.id && name == o.name && keys == o.keys; }
 };
 
+// "When this window is focused, show this page." Matched in order, the first rule that fits wins.
+// app: the window's desktop file name or its window class (case-insensitive, either); title: a part of the window's title
+// (case-insensitive), for web apps that are all one browser. Both set means both must fit. At least one must be set.
+struct AppRule {
+    QString app;
+    QString title;
+    QString page; // a page id of the profile
+    bool operator==(const AppRule &o) const { return app == o.app && title == o.title && page == o.page; }
+};
+
 struct DeckProfile {
     int brightness = 86;
     D200::LabelStyle labelStyle;
@@ -82,12 +92,13 @@ struct DeckProfile {
     QString name;          // optional: what a preset is called
     QString description;   // optional: what a preset is for
     bool wrap = false;     // do next/prev go round the ends? (otherwise they stop there)
+    QList<AppRule> apps;   // per-application pages, see AppRule; written only when there are any
     bool operator==(const DeckProfile &o) const
     {
         return brightness == o.brightness && labelStyle.toJson() == o.labelStyle.toJson() && largeCell == o.largeCell && largeCellPicture == o.largeCellPicture
             && largeCellText == o.largeCellText && largeCellTwelveHour == o.largeCellTwelveHour && largeCellLabelSize == o.largeCellLabelSize
             && labelInset == o.labelInset && pages == o.pages && start == o.start
-            && wrap == o.wrap && name == o.name && description == o.description;
+            && wrap == o.wrap && apps == o.apps && name == o.name && description == o.description;
     }
     const DeckPage *page(const QString &id) const;
     // The shared values plus one page's keys: what the manager and the action engine work with. An unknown id gives no keys.
@@ -97,6 +108,8 @@ struct DeckProfile {
 namespace DeckStore {
 
 constexpr int MaxKeyIndex = 13; // the large cell
+constexpr int MaxAppRules = 64;
+constexpr int MaxAppRuleText = 200; // app and title
 
 struct LoadResult {
     DeckSettings settings;
@@ -116,6 +129,10 @@ ProfileResult parseProfile(const QByteArray &json);
 QByteArray serializeProfile(const DeckProfile &profile);
 // One empty page with the id "main".
 DeckProfile defaultProfile();
+// The first rule that fits a focused window, or nullptr. `desktopFile` and `windowClass` are what KWin reports (either may be
+// empty); both are compared case-insensitively against the rule's app, with a trailing ".desktop" ignored. The title only has
+// to contain the rule's title (case-insensitive). A window that reports nothing at all matches nothing.
+const AppRule *matchAppRule(const QList<AppRule> &rules, const QString &desktopFile, const QString &windowClass, const QString &caption);
 // A missing file is not an error (the default profile is returned); an error names the file.
 ProfileResult loadProfile(const QString &path);
 // Atomic, creates the directory.
