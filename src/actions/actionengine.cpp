@@ -410,6 +410,8 @@ void ActionEngine::abortMacro()
 
 void ActionEngine::setError(const QString &message)
 {
+    if (!message.isEmpty())
+        Q_EMIT errorReported(message); // every time: a key pressed again deserves another answer
     if (m_error == message)
         return;
     m_error = message;

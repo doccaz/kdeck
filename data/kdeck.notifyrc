@@ -12,8 +12,3 @@ Action=Popup
 Name=Device disconnected
 Comment=The Ulanzi device was removed or lost connection
 Action=Popup
-
-[Event/error]
-Name=Problem
-Comment=Something went wrong while talking to the device or reading its settings
-Action=Popup

@@ -23,6 +23,7 @@ DeckActions::DeckActions(DeckService *service, InputSender *sender, QObject *par
             m_engine.releaseAll(); // the device went away: nothing may stay held
     });
     connect(&m_engine, &ActionEngine::errorChanged, this, &DeckActions::errorChanged);
+    connect(&m_engine, &ActionEngine::errorReported, this, &DeckActions::errorReported);
     refreshBindings();
 }
 

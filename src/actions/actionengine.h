@@ -82,6 +82,9 @@ public Q_SLOTS:
 
 Q_SIGNALS:
     void errorChanged();
+    /// Something went wrong just now, with the reason. Unlike errorChanged this comes every time, also when the reason is the
+    /// same as the last one (a key pressed again that fails again), and never for the error being cleared.
+    void errorReported(const QString &message);
 
 private:
     void perform(const Action &action, int key);

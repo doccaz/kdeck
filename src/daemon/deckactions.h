@@ -21,6 +21,7 @@ public:
 
 Q_SIGNALS:
     void errorChanged();
+    void errorReported(const QString &message); // see ActionEngine::errorReported
 
 private:
     void refreshBindings();

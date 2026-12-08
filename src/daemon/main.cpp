@@ -5,6 +5,7 @@
 #include "deckdbus.h"
 #include "kwintracker.h"
 #include "deckservice.h"
+#include "errornotifier.h"
 #include "presetstore.h"
 #include "uinputsender.h"
 
@@ -171,16 +172,8 @@ int main(int argc, char **argv)
     });
     QObject::connect(&service, &DeckService::currentPageChanged, &trayScope, [&] { updateTray(&tray, statusAction, service); });
     QObject::connect(&service, &DeckService::profileChanged, &trayScope, [&] { updateTray(&tray, statusAction, service); });
-    QObject::connect(&actions, &DeckActions::errorChanged, &trayScope, [&actions] {
-        if (!actions.error().isEmpty()) {
-            qWarning("kdeck: %s", qPrintable(actions.error()));
-            notify(QStringLiteral("error"), i18n("Ulanzi D200"), actions.error());
-        }
-    });
-    QObject::connect(&service, &DeckService::errorOccurred, &trayScope, [](const QString &message) {
-        qWarning("kdeck: %s", qPrintable(message));
-        notify(QStringLiteral("error"), i18n("Ulanzi D200"), message);
-    });
+    // Problems are shown as notifications from the desktop's own service: they must be seen even without a notification file installed.
+    ErrorNotifier errors(&service, &actions, i18n("Ulanzi D200"));
 
     // Per-application pages need to know which window is focused, which only KWin can say. The script that reports it is loaded
     // into KWin while the profile has at least one rule, and unloaded when the last rule goes.

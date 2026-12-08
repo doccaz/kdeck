@@ -5,6 +5,7 @@
 #include "deckactions.h"
 #include "deckworld.h"
 #include "desktopnotifier.h"
+#include "errornotifier.h"
 
 #include <QDBusConnection>
 #include <QSignalSpy>
@@ -120,6 +121,98 @@ private Q_SLOTS:
         service.stop();
         QDBusConnection::sessionBus().unregisterService(Service);
         QDBusConnection::sessionBus().unregisterObject(QStringLiteral("/org/freedesktop/Notifications"));
+    }
+    // --- problems are shown as notifications -------------------------------------------------------------
+    // A service on a fake deck with one key that starts an application that does not exist.
+    void aKeyThatCannotRunShowsItsReasonAsANotification()
+    {
+        FakeNotificationService svc;
+        QVERIFY(QDBusConnection::sessionBus().registerObject(QStringLiteral("/org/freedesktop/Notifications"), &svc, QDBusConnection::ExportAllSlots));
+        QVERIFY(QDBusConnection::sessionBus().registerService(Service));
+        qRegisterMetaType<DeckManager::State>();
+        qRegisterMetaType<D200::ButtonEvent>();
+        QTemporaryDir dir;
+        DeckProfile p = DeckStore::defaultProfile();
+        DeckKeySpec k;
+        k.index = 3;
+        k.action = *Action::fromLaunchId(QStringLiteral("org.example.nope"));
+        p.pages[0].keys = {k};
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), p));
+        World world;
+        world.paths = {"/dev/hidraw15"};
+        QuietSender sender;
+        DeckService service(world.hooks(), dir.filePath("deck.json"));
+        DeckActions actions(&service, &sender);
+        actions.engine()->setAppLocator([](const QString &) { return QString(); }); // nothing is installed
+        ErrorNotifier errors(&service, &actions, QStringLiteral("Ulanzi D200")); // the default notifier: the desktop's service
+        service.start();
+        QSignalSpy spy(&svc, &FakeNotificationService::received);
+        world.last()->inject(keyReport(3, true));
+        world.last()->inject(keyReport(3, false));
+        QTRY_COMPARE(spy.count(), 1);
+        QCOMPARE(svc.got.first().summary, QStringLiteral("Ulanzi D200"));
+        QCOMPARE(svc.got.first().body, QStringLiteral("org.example.nope is not installed"));
+        service.stop();
+        QDBusConnection::sessionBus().unregisterService(Service);
+        QDBusConnection::sessionBus().unregisterObject(QStringLiteral("/org/freedesktop/Notifications"));
+    }
+    void aProblemOfTheDeviceOrTheFileIsAnnouncedToo()
+    {
+        QTemporaryDir dir;
+        World world;
+        DeckService service(world.hooks(), dir.filePath("deck.json"));
+        QList<QPair<QString, QString>> got;
+        ErrorNotifier errors(&service, nullptr, QStringLiteral("Title"), [&got](const QString &t, const QString &b) {
+            got.append({t, b});
+            return true;
+        });
+        Q_EMIT service.errorOccurred(QStringLiteral("could not read the settings file"));
+        QCOMPARE(got.size(), 1);
+        QCOMPARE(got[0].first, QStringLiteral("Title"));
+        QCOMPARE(got[0].second, QStringLiteral("could not read the settings file"));
+        Q_EMIT service.errorOccurred(QString()); // nothing to say
+        QCOMPARE(got.size(), 1);
+    }
+    void aKeyThatFailsAgainIsAnnouncedAgainAndAClearedErrorSaysNothing()
+    {
+        QTemporaryDir dir;
+        World world;
+        DeckService service(world.hooks(), dir.filePath("deck.json"));
+        QuietSender sender;
+        DeckActions actions(&service, &sender);
+        actions.engine()->setLauncher([](const QString &, const QStringList &) { return false; });
+        QStringList bodies;
+        ErrorNotifier errors(&service, &actions, QStringLiteral("T"), [&bodies](const QString &, const QString &b) {
+            bodies << b;
+            return false; // a notification service that is not there must not break anything
+        });
+        ActionBindings b;
+        b.set(0, *Action::fromOpenTarget(QStringLiteral("https://example.com/")));
+        b.set(1, *Action::fromOpenTarget(QStringLiteral("/tmp")));
+        actions.engine()->setBindings(b);
+        actions.engine()->onKey(0, true);
+        actions.engine()->onKey(0, false);
+        QCOMPARE(bodies, (QStringList{QStringLiteral("Could not open https://example.com/")}));
+        actions.engine()->onKey(0, true); // the same key, the same reason, a second time: the person pressed it again
+        actions.engine()->onKey(0, false);
+        QCOMPARE(bodies.size(), 2);
+        QCOMPARE(bodies[1], bodies[0]);
+        actions.engine()->setLauncher([](const QString &, const QStringList &) { return true; });
+        actions.engine()->onKey(1, true); // works: the error is cleared, which is not announced
+        QCOMPARE(bodies.size(), 2);
+        actions.engine()->setLauncher([](const QString &, const QStringList &) { return false; });
+        actions.engine()->onKey(1, true);
+        QCOMPARE(bodies.size(), 3);
+        QCOMPARE(bodies[2], QStringLiteral("Could not open /tmp"));
+    }
+    void withNoNotificationServiceAProblemIsStillSurvived()
+    {
+        QTemporaryDir dir;
+        World world;
+        DeckService service(world.hooks(), dir.filePath("deck.json"));
+        ErrorNotifier errors(&service, nullptr, QStringLiteral("T")); // the default notifier, and nobody on the bus
+        Q_EMIT service.errorOccurred(QStringLiteral("something"));
+        QVERIFY(true); // no crash, no hang
     }
     void withNoServiceTheKeyReportsWhyInsteadOfFailingSilently()
     {

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 KDeck contributors
 # SPDX-License-Identifier: BSD-3-Clause
 
-add_library(kdeck_daemoncore STATIC deckmanager.h deckmanager.cpp deckservice.h deckservice.cpp deckdbus.h deckdbus.cpp deckactions.h deckactions.cpp navigator.h navigator.cpp desktopnotifier.h desktopnotifier.cpp systemstats.h systemstats.cpp kwintracker.h kwintracker.cpp klipperclipboard.h klipperclipboard.cpp)
+add_library(kdeck_daemoncore STATIC deckmanager.h deckmanager.cpp deckservice.h deckservice.cpp deckdbus.h deckdbus.cpp deckactions.h deckactions.cpp navigator.h navigator.cpp desktopnotifier.h desktopnotifier.cpp systemstats.h systemstats.cpp kwintracker.h kwintracker.cpp klipperclipboard.h klipperclipboard.cpp errornotifier.h errornotifier.cpp)
 target_include_directories(kdeck_daemoncore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(kdeck_daemoncore PUBLIC kdeck_store kdeck_core kdeck_actions Qt6::DBus Qt6::Gui)
 set_target_properties(kdeck_daemoncore PROPERTIES POSITION_INDEPENDENT_CODE ON)

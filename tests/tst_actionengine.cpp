@@ -735,6 +735,27 @@ private Q_SLOTS:
         QCOMPARE(changed.count(), 2);
     }
 
+    void aFailureIsReportedEveryTimeAndAClearedErrorNever()
+    {
+        bind({{0, *Action::fromOpenTarget(QStringLiteral("https://example.com/"))}});
+        launchSucceeds = false;
+        QSignalSpy changed(engine, &ActionEngine::errorChanged);
+        QSignalSpy reported(engine, &ActionEngine::errorReported);
+        press(0);
+        release(0);
+        press(0); // the same key fails for the same reason again
+        release(0);
+        QCOMPARE(changed.count(), 1);  // the error itself did not change
+        QCOMPARE(reported.count(), 2); // but the person pressed twice and must be told twice
+        QCOMPARE(reported[0][0].toString(), reported[1][0].toString());
+        QVERIFY(reported[0][0].toString().contains("example.com"));
+        launchSucceeds = true;
+        press(0); // recovers: the error is cleared, nothing is reported
+        QVERIFY(engine->error().isEmpty());
+        QCOMPARE(reported.count(), 2);
+        QCOMPARE(changed.count(), 2);
+    }
+
     // ---- macros -------------------------------------------------------------------------------------
     void aMacroPlaysItsStepsInOrderWithItsPauses()
     {
