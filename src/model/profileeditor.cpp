@@ -590,6 +590,16 @@ QString ProfileEditor::setLargeCellPictureFromFile(const QUrl &source)
     return {};
 }
 
+namespace {
+// A name in the icon theme. Capitals are real (org.gnome.Calculator, KeePassXC, the 1CD8_rundll32.0 that Wine leaves behind), so the
+// chooser offers them; what is kept out is anything that could be taken for a path, a list or another kind of picture.
+bool isIconName(const QString &name)
+{
+    static const QRegularExpression valid(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._+-]*$"));
+    return valid.match(name).hasMatch();
+}
+} // namespace
+
 QString ProfileEditor::setLargeCellThemeIcon(const QString &spec)
 {
     QStringList names;
@@ -598,9 +608,8 @@ QString ProfileEditor::setLargeCellThemeIcon(const QString &spec)
             names << n.trimmed();
     if (names.isEmpty())
         return QStringLiteral("Choose an icon");
-    static const QRegularExpression valid(QStringLiteral("^[a-z0-9][a-z0-9._-]*$"));
     for (const QString &n : std::as_const(names))
-        if (!valid.match(n).hasMatch())
+        if (!isIconName(n))
             return QStringLiteral("\"%1\" is not an icon name").arg(n);
     setLargeCellPicture(QStringLiteral("theme:") + names.join(QLatin1Char('|')));
     return {};
@@ -679,9 +688,8 @@ QString ProfileEditor::setKeyThemeIcon(int index, const QString &spec)
             names << n.trimmed();
     if (names.isEmpty())
         return QStringLiteral("Choose an icon");
-    static const QRegularExpression valid(QStringLiteral("^[a-z0-9][a-z0-9._-]*$"));
     for (const QString &n : std::as_const(names))
-        if (!valid.match(n).hasMatch())
+        if (!isIconName(n))
             return QStringLiteral("\"%1\" is not an icon name").arg(n);
     return setKeyIcon(index, QStringLiteral("theme:") + names.join(QLatin1Char('|')));
 }

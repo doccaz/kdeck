@@ -1268,10 +1268,28 @@ private Q_SLOTS:
     {
         ProfileEditor e;
         e.setBase(baseProfile());
-        for (const char *bad : {"", "   ", "|", " | ", "has space", "Upper", "a/b", "../x", "theme:x"})
+        for (const char *bad : {"", "   ", "|", " | ", "has space", "a/b", "../x", "theme:x", ".hidden", "-x", "a\\b", "a:b", "x y|z"})
             QVERIFY2(!e.setKeyThemeIcon(2, bad).isEmpty(), bad);
         QVERIFY(keyOf(e.profile(), "a", 2) == nullptr);
         QVERIFY(!e.dirty());
+    }
+    void iconNamesWithCapitalsAndOtherRealCharactersAreAccepted()
+    {
+        // names the icon chooser really lists: reverse-DNS ids, Wine's leftovers, programs with a plus in their name
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        int key = 0;
+        for (const char *name : {"org.gnome.Calculator", "1CD8_rundll32.0", "KeePassXC", "notepad++", "Upper"}) {
+            QVERIFY2(e.setKeyThemeIcon(key, name).isEmpty(), name);
+            QCOMPARE(keyOf(e.profile(), "a", key)->iconPath, QString("theme:") + name);
+            QVERIFY2(e.setLargeCellThemeIcon(name).isEmpty(), name);
+            QCOMPARE(e.profile().largeCellPicture, QString("theme:") + name);
+            ++key;
+        }
+        QVERIFY(e.setKeyThemeIcon(7, "Chromium|org.gnome.Epiphany").isEmpty()); // in a chain too
+        QCOMPARE(keyOf(e.profile(), "a", 7)->iconPath, QString("theme:Chromium|org.gnome.Epiphany"));
+        QVERIFY(!e.setLargeCellThemeIcon("a/b").isEmpty());
+        QVERIFY(!e.setLargeCellThemeIcon("has space").isEmpty());
     }
     void theLargeCellAndBadIndexesTakeNoThemeIcon()
     {
