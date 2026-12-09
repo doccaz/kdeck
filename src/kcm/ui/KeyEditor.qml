@@ -18,6 +18,14 @@ ColumnLayout {
     property string draftKind: "none"
     property string error: ""
     property string iconProblem: ""
+    // Which way of pressing the key the form edits: 0 pressed, 1 held for a while, 2 pressed twice. Read the slot's values through
+    // these functions and not through bound properties: sync() runs from the cell's change signals and must see the new values.
+    readonly property int slot: slotBar.currentIndex
+    readonly property string kindLabel: slot === 1 ? i18n("When held:") : (slot === 2 ? i18n("When pressed twice:") : i18n("When pressed:"))
+    function kindOfSlot(c) { return !c ? "none" : (slot === 1 ? c.longKind : (slot === 2 ? c.doubleKind : c.kind)) }
+    function textOfSlot(c) { return !c ? "" : (slot === 1 ? c.longText : (slot === 2 ? c.doubleText : c.actionText)) }
+    function amountOfSlot(c) { return !c ? 1 : (slot === 1 ? c.longAmount : (slot === 2 ? c.doubleAmount : c.amount)) }
+    function targetOfSlot(c) { return !c ? "" : (slot === 1 ? c.longTarget : (slot === 2 ? c.doubleTarget : c.target)) }
 
     visible: cell !== null
     spacing: Kirigami.Units.smallSpacing
@@ -68,31 +76,34 @@ ColumnLayout {
 
     function sync() {
         const c = ed.cell
-        draftKind = c ? c.kind : "none"
+        const k = kindOfSlot(c)
+        const text = textOfSlot(c)
+        draftKind = k
         kindBox.currentIndex = kindBox.indexOfValue(draftKind)
         labelField.text = c ? c.label : ""
-        keysField.text = c && c.kind === "keys" ? c.actionText : ""
-        runField.text = c && c.kind === "run" ? c.actionText : ""
-        macroField.text = c && c.kind === "macro" ? c.actionText : ""
-        notifyField.text = c && c.kind === "notify" ? c.actionText : ""
-        openField.text = c && c.kind === "open" ? c.actionText : ""
-        if (c && c.kind === "launch")
-            refreshLaunchChoices(c.actionText)
+        keysField.text = k === "keys" ? text : ""
+        runField.text = k === "run" ? text : ""
+        macroField.text = k === "macro" ? text : ""
+        notifyField.text = k === "notify" ? text : ""
+        openField.text = k === "open" ? text : ""
+        if (k === "launch")
+            refreshLaunchChoices(text)
         else if (installedApps !== null)
             refreshLaunchChoices("") // an application that is not installed belonged to another key
-        typeField.text = c && c.kind === "text" ? c.actionText : ""
-        typeEnterBox.checked = c && c.kind === "text" ? editor.keyTypeEnter(c.cellIndex) : false
-        const paste = c && c.kind === "text" ? editor.keyTypePaste(c.cellIndex) : "ctrl+v" // c.cellIndex: keyIndex may not have caught up yet
+        typeField.text = k === "text" ? text : ""
+        typeEnterBox.checked = k === "text" ? editor.keyTypeEnter(c.cellIndex, slot) : false
+        const paste = k === "text" ? editor.keyTypePaste(c.cellIndex, slot) : "ctrl+v" // c.cellIndex: keyIndex may not have caught up yet
         let known = false
         for (const s of standardPastes)
             known = known || s.value === paste
         pasteChoices = known ? standardPastes : standardPastes.concat([{ value: paste, text: paste }])
         pasteBox.currentIndex = pasteBox.indexOfValue(paste)
-        buttonBox.currentIndex = buttonBox.indexOfValue(c && c.kind === "click" ? c.actionText : "left")
-        directionBox.currentIndex = directionBox.indexOfValue(c && c.kind === "scroll" ? c.actionText : "up")
-        notchesBox.value = c && c.kind === "scroll" ? c.amount : 1
-        holdBox.checked = c ? c.hold : false
-        pageBox.currentIndex = c && c.target !== "" ? pageBox.indexOfValue(c.target) : 0
+        buttonBox.currentIndex = buttonBox.indexOfValue(k === "click" ? text : "left")
+        directionBox.currentIndex = directionBox.indexOfValue(k === "scroll" ? text : "up")
+        notchesBox.value = k === "scroll" ? amountOfSlot(c) : 1
+        holdBox.checked = c && slot === 0 ? c.hold : false
+        const target = targetOfSlot(c)
+        pageBox.currentIndex = target !== "" ? pageBox.indexOfValue(target) : 0
         error = ""
         iconProblem = ""
     }
@@ -101,7 +112,7 @@ ColumnLayout {
         if (keyIndex < 0)
             return
         if (draftKind === "text") { // typed text has more to it than one string
-            error = editor.setKeyTypeAction(keyIndex, typeField.text, typeEnterBox.checked, pasteBox.currentValue)
+            error = editor.setKeyTypeAction(keyIndex, typeField.text, typeEnterBox.checked, pasteBox.currentValue, slot)
             return
         }
         let text = ""
@@ -116,7 +127,7 @@ ColumnLayout {
         case "launch": text = launchBox.currentValue ? launchBox.currentValue : ""; break
         case "goto": case "folder": text = pageBox.currentValue; break
         }
-        error = editor.setKeyAction(keyIndex, draftKind, text, holdBox.checked, notchesBox.value)
+        error = editor.setKeyAction(keyIndex, draftKind, text, slot === 0 && holdBox.checked, notchesBox.value, slot)
     }
 
     function useThemeIcon(name) {
@@ -127,7 +138,12 @@ ColumnLayout {
         iconProblem = ed.cell && ed.cell.isLarge ? editor.setLargeCellPictureFromFile(url) : editor.setKeyIconFromFile(keyIndex, url)
     }
 
-    onCellChanged: sync()
+    onCellChanged: {
+        if (cell && cell.isLarge)
+            slotBar.currentIndex = 0 // the large cell has only the normal press
+        sync()
+    }
+    onSlotChanged: sync()
     Connections {
         target: ed.cell
         ignoreUnknownSignals: true
@@ -137,6 +153,14 @@ ColumnLayout {
         function onHoldChanged() { ed.sync() }
         function onTargetChanged() { ed.sync() }
         function onAmountChanged() { ed.sync() }
+        function onLongKindChanged() { ed.sync() }
+        function onLongTextChanged() { ed.sync() }
+        function onLongAmountChanged() { ed.sync() }
+        function onLongTargetChanged() { ed.sync() }
+        function onDoubleKindChanged() { ed.sync() }
+        function onDoubleTextChanged() { ed.sync() }
+        function onDoubleAmountChanged() { ed.sync() }
+        function onDoubleTargetChanged() { ed.sync() }
     }
 
     KIconThemes.IconDialog {
@@ -183,11 +207,52 @@ ColumnLayout {
         color: Kirigami.Theme.disabledTextColor
     }
     QQC2.Label {
+        objectName: "keyGestureSummary"
+        Layout.fillWidth: true
+        visible: ed.cell !== null && ed.cell.gestureSummary !== ""
+        wrapMode: Text.Wrap
+        text: ed.cell ? ed.cell.gestureSummary : ""
+        color: Kirigami.Theme.disabledTextColor
+    }
+    QQC2.Label {
         objectName: "largeCellNote"
         Layout.fillWidth: true
         visible: ed.cell !== null && ed.cell.isLarge
         wrapMode: Text.Wrap
         text: i18n("The label is drawn at the bottom right. The clock or the load is drawn over the picture by the deck. The picture is the background of this cell on every page.")
+        color: Kirigami.Theme.disabledTextColor
+    }
+
+    // The same form edits whichever way of pressing is chosen here. A dot says the way has something.
+    QQC2.TabBar {
+        id: slotBar
+        objectName: "slotBar"
+        Layout.fillWidth: true
+        QQC2.TabButton {
+            objectName: "slotTab0"
+            text: i18n("Pressed")
+        }
+        QQC2.TabButton {
+            objectName: "slotTab1"
+            enabled: !(ed.cell && ed.cell.isLarge)
+            text: ed.cell && ed.cell.longKind !== "none" ? i18n("Held") + " •" : i18n("Held")
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.text: i18n("What the key does when it is held for about a second")
+        }
+        QQC2.TabButton {
+            objectName: "slotTab2"
+            enabled: !(ed.cell && ed.cell.isLarge)
+            text: ed.cell && ed.cell.doubleKind !== "none" ? i18n("Pressed twice") + " •" : i18n("Pressed twice")
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.text: i18n("What the key does when it is pressed twice in a row")
+        }
+    }
+    QQC2.Label {
+        objectName: "gestureWaitNote"
+        Layout.fillWidth: true
+        visible: ed.cell !== null && ed.cell.hasGestures
+        wrapMode: Text.Wrap
+        text: i18n("A key with a held or a twice-pressed action acts when it comes up, and waits a moment for a second press if it has a twice-pressed one.")
         color: Kirigami.Theme.disabledTextColor
     }
 
@@ -309,7 +374,7 @@ ColumnLayout {
         QQC2.ComboBox {
             id: kindBox
             objectName: "kindBox"
-            Kirigami.FormData.label: i18n("When pressed:")
+            Kirigami.FormData.label: ed.kindLabel
             Layout.fillWidth: true
             model: ed.kinds
             textRole: "text"
@@ -481,9 +546,19 @@ ColumnLayout {
         QQC2.CheckBox {
             id: holdBox
             objectName: "holdBox"
-            visible: ed.draftKind === "keys" || ed.draftKind === "click" || ed.draftKind === "scroll"
+            // Only the normal press can be held, and not on a key that has a held or a twice-pressed action (it acts when it comes up)
+            visible: ed.slot === 0 && (ed.draftKind === "keys" || ed.draftKind === "click" || ed.draftKind === "scroll")
+            enabled: !(ed.cell && ed.cell.hasGestures)
             text: i18n("Keep it held while the key is held")
             onClicked: ed.apply()
+        }
+        QQC2.Label {
+            objectName: "holdNote"
+            Layout.fillWidth: true
+            visible: holdBox.visible && !holdBox.enabled
+            wrapMode: Text.Wrap
+            text: i18n("A key with a long or double press acts when it comes up, so it cannot be held. Take those away first.")
+            color: Kirigami.Theme.disabledTextColor
         }
         QQC2.Label {
             objectName: "actionError"

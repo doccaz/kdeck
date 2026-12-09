@@ -98,6 +98,25 @@ bool parseNav(const QJsonObject &o, NavAction *nav, QString *err, int index)
 }
 
 // The keys of one page (the file's "page" in version 1, a page's "keys" in version 2).
+// An action or a page navigation, as the file writes both: the same object for the normal press and for the long and double ones.
+bool parseBinding(const QJsonValue &v, KeyBinding *out, QString *err, int index, const QString &what)
+{
+    if (v.isObject() && v.toObject()[QLatin1String("type")].toString() == QLatin1String("page")) {
+        NavAction nav;
+        if (!parseNav(v.toObject(), &nav, err, index))
+            return false;
+        out->nav = nav;
+        return true;
+    }
+    const auto action = v.isObject() ? Action::fromJson(v.toObject()) : std::nullopt;
+    if (!action) {
+        *err = QStringLiteral("key %1: unusable %2").arg(index).arg(what);
+        return false;
+    }
+    out->action = action;
+    return true;
+}
+
 bool parseKeys(const QJsonArray &array, QList<DeckKeySpec> *out, QString *err)
 {
     QSet<int> seen;
@@ -136,19 +155,29 @@ bool parseKeys(const QJsonArray &array, QList<DeckKeySpec> *out, QString *err)
             return false;
         }
         if (k.contains(QLatin1String("action"))) {
-            const QJsonValue av = k[QLatin1String("action")];
-            if (av.isObject() && av.toObject()[QLatin1String("type")].toString() == QLatin1String("page")) {
-                NavAction nav;
-                if (!parseNav(av.toObject(), &nav, err, spec.index))
-                    return false;
-                spec.nav = nav;
-            } else {
-                const auto action = av.isObject() ? Action::fromJson(av.toObject()) : std::nullopt;
-                if (!action) {
-                    *err = QStringLiteral("key %1: unusable action").arg(spec.index);
-                    return false;
-                }
-                spec.action = action;
+            KeyBinding normal;
+            if (!parseBinding(k[QLatin1String("action")], &normal, err, spec.index, QStringLiteral("action")))
+                return false;
+            spec.action = normal.action;
+            spec.nav = normal.nav;
+        }
+        if (k.contains(QLatin1String("long")) && !parseBinding(k[QLatin1String("long")], &spec.longPress, err, spec.index, QStringLiteral("long press action")))
+            return false;
+        if (k.contains(QLatin1String("double")) && !parseBinding(k[QLatin1String("double")], &spec.doublePress, err, spec.index, QStringLiteral("double press action")))
+            return false;
+        if (!spec.longPress.isEmpty() || !spec.doublePress.isEmpty()) {
+            // A key that waits to find out how it was pressed acts when it comes up, so there is nothing left to hold
+            if (spec.index == D200::LargeCellIndex) {
+                *err = QStringLiteral("key %1 is the large cell: it takes no long or double press").arg(spec.index);
+                return false;
+            }
+            if (spec.action && spec.action->hold) {
+                *err = QStringLiteral("key %1: a key with a long or double press cannot hold its action").arg(spec.index);
+                return false;
+            }
+            if ((spec.longPress.action && spec.longPress.action->hold) || (spec.doublePress.action && spec.doublePress.action->hold)) {
+                *err = QStringLiteral("key %1: a long or double press action cannot be held").arg(spec.index);
+                return false;
             }
         }
         out->append(spec);
@@ -323,6 +352,19 @@ QJsonObject styleToJson(const D200::LabelStyle &s)
     return st;
 }
 
+QJsonObject bindingToJson(const KeyBinding &b)
+{
+    if (b.action)
+        return b.action->toJson();
+    static const char *const names[] = {"next", "prev", "back", "goto", "folder"};
+    QJsonObject n;
+    n.insert(QStringLiteral("type"), QStringLiteral("page"));
+    n.insert(QStringLiteral("op"), QLatin1String(names[b.nav->op]));
+    if (!b.nav->page.isEmpty())
+        n.insert(QStringLiteral("page"), b.nav->page);
+    return n;
+}
+
 QJsonArray keysToJson(const QList<DeckKeySpec> &keys)
 {
     QJsonArray page;
@@ -333,17 +375,15 @@ QJsonArray keysToJson(const QList<DeckKeySpec> &keys)
             o.insert(QStringLiteral("text"), k.text);
         if (!k.iconPath.isEmpty())
             o.insert(QStringLiteral("icon"), k.iconPath);
-        if (k.action)
-            o.insert(QStringLiteral("action"), k.action->toJson());
-        else if (k.nav) {
-            static const char *const names[] = {"next", "prev", "back", "goto", "folder"};
-            QJsonObject n;
-            n.insert(QStringLiteral("type"), QStringLiteral("page"));
-            n.insert(QStringLiteral("op"), QLatin1String(names[k.nav->op]));
-            if (!k.nav->page.isEmpty())
-                n.insert(QStringLiteral("page"), k.nav->page);
-            o.insert(QStringLiteral("action"), n);
-        }
+        KeyBinding normal;
+        normal.action = k.action;
+        normal.nav = k.nav;
+        if (!normal.isEmpty())
+            o.insert(QStringLiteral("action"), bindingToJson(normal));
+        if (!k.longPress.isEmpty())
+            o.insert(QStringLiteral("long"), bindingToJson(k.longPress));
+        if (!k.doublePress.isEmpty())
+            o.insert(QStringLiteral("double"), bindingToJson(k.doublePress));
         page.append(o);
     }
     return page;
@@ -454,6 +494,22 @@ ActionBindings DeckStore::bindingsFrom(const DeckSettings &s)
         if (k.action)
             b.set(k.index, *k.action);
     return b;
+}
+
+DeckStore::GestureLayout DeckStore::gestureLayoutFrom(const DeckSettings &s)
+{
+    GestureLayout layout;
+    for (const DeckKeySpec &k : s.page) {
+        if (k.longPress.isEmpty() && k.doublePress.isEmpty())
+            continue;
+        GestureSlots slots;
+        slots.normal.action = k.action;
+        slots.normal.nav = k.nav;
+        slots.longPress = k.longPress;
+        slots.doublePress = k.doublePress;
+        layout.insert(k.index, slots);
+    }
+    return layout;
 }
 
 namespace {
@@ -650,8 +706,9 @@ QString checkTargets(const DeckProfile &p)
 {
     for (const DeckPage &page : p.pages)
         for (const DeckKeySpec &k : page.keys)
-            if (k.nav && !k.nav->page.isEmpty() && !p.page(k.nav->page))
-                return QStringLiteral("page \"%1\", key %2: there is no page \"%3\"").arg(page.id).arg(k.index).arg(k.nav->page);
+            for (const std::optional<NavAction> &nav : {k.nav, k.longPress.nav, k.doublePress.nav})
+                if (nav && !nav->page.isEmpty() && !p.page(nav->page))
+                    return QStringLiteral("page \"%1\", key %2: there is no page \"%3\"").arg(page.id).arg(k.index).arg(nav->page);
     return {};
 }
 } // namespace

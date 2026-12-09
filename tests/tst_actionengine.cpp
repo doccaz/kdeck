@@ -174,6 +174,92 @@ private Q_SLOTS:
         engine = nullptr;
     }
 
+    // ---- trigger: an action run as a tap, for a long or a double press ------------------------------------------
+    void aTriggeredKeysActionIsATapAndNothingStaysDown()
+    {
+        engine->trigger(keys({KEY_LEFTCTRL, KEY_C}));
+        QCOMPARE(sender.events, (Events{{KEY_LEFTCTRL, true}, {KEY_C, true}, {KEY_C, false}, {KEY_LEFTCTRL, false}}));
+        QVERIFY(sender.down().isEmpty());
+    }
+    void aTriggeredClickAndScrollLeaveNothingDownAndNothingRepeating()
+    {
+        engine->trigger(click(BTN_LEFT));
+        QCOMPARE(sender.events, (Events{{BTN_LEFT, true}, {BTN_LEFT, false}}));
+        engine->trigger(scrollAction(Action::ScrollDown, 2));
+        QCOMPARE(sender.scrolls, (QList<std::pair<int, int>>{{0, -2}})); // one scroll of two notches
+        QTest::qWait(300);
+        QCOMPARE(int(sender.scrolls.size()), 1); // it does not repeat, whatever a hold would have done
+        QVERIFY(sender.down().isEmpty());
+    }
+    // The file never lets a gesture hold, but the engine must not rely on that: a hold run under an index that no key will ever
+    // release would leave its keys down for good.
+    void aHoldHandedToTriggerIsRunAsATapAndCannotGetStuck()
+    {
+        engine->trigger(keys({KEY_LEFTSHIFT}, true));
+        QCOMPARE(sender.events, (Events{{KEY_LEFTSHIFT, true}, {KEY_LEFTSHIFT, false}}));
+        QVERIFY(sender.down().isEmpty());
+        engine->trigger(click(BTN_RIGHT, true));
+        QVERIFY(sender.down().isEmpty());
+        sender.events.clear();
+        engine->trigger(scrollAction(Action::ScrollUp, 1, true));
+        QCOMPARE(int(sender.scrolls.size()), 1);
+        QTest::qWait(300);
+        QCOMPARE(int(sender.scrolls.size()), 1); // a held scroll would keep going
+        engine->releaseAll();
+        QVERIFY(sender.down().isEmpty());
+        QVERIFY(sender.events.isEmpty()); // and nothing was left to release
+    }
+    void triggerRunsTheOtherKindsOfActionToo()
+    {
+        engine->trigger(*Action::fromCommandText(QStringLiteral("true")));
+        QCOMPARE(int(launched.size()), 1);
+        engine->trigger(*Action::fromOpenTarget(QStringLiteral("https://example.com/")));
+        QCOMPARE(int(launched.size()), 2);
+        QCOMPARE(launched[1].first, QStringLiteral("xdg-open"));
+        engine->trigger(*Action::fromNotifyText(QStringLiteral("Title | body")));
+        QCOMPARE(int(notified.size()), 1);
+        engine->trigger(*Action::fromMacroText(QStringLiteral("f5; f6")));
+        QCOMPARE(sender.events, (Events{{KEY_F5, true}, {KEY_F5, false}, {KEY_F6, true}, {KEY_F6, false}}));
+        engine->trigger(textAction(QStringLiteral("hello")));
+        QTRY_COMPARE(sender.events.size(), qsizetype(4 + 4));
+        QVERIFY(sender.down().isEmpty());
+    }
+    void anInvalidActionIsNotRunByTrigger()
+    {
+        Action nothing;
+        nothing.type = Action::Keys; // no keys at all
+        engine->trigger(nothing);
+        QVERIFY(sender.events.isEmpty());
+        Action odd;
+        odd.type = Action::Open;
+        odd.target = QStringLiteral("ftp://example.com/x"); // not an address the editor would have accepted
+        engine->trigger(odd);
+        Action emptyRun;
+        emptyRun.type = Action::Run; // no program
+        engine->trigger(emptyRun);
+        QVERIFY(launched.isEmpty()); // neither was started
+    }
+    void triggerReportsAProblemLikeAKeyPressDoes()
+    {
+        launchSucceeds = false;
+        QSignalSpy reported(engine, &ActionEngine::errorReported);
+        engine->trigger(*Action::fromOpenTarget(QStringLiteral("https://example.com/")));
+        QCOMPARE(reported.count(), 1);
+        QVERIFY(engine->error().contains("example.com"));
+        sender.up = false;
+        engine->trigger(keys({KEY_A}));
+        QVERIFY(!engine->error().isEmpty()); // no input device
+    }
+    void triggerDoesNotDisturbAKeyThatIsBeingHeld()
+    {
+        bind({{0, keys({KEY_LEFTSHIFT}, true)}});
+        press(0);
+        engine->trigger(keys({KEY_F5}));
+        QCOMPARE(sender.down(), (QSet<int>{KEY_LEFTSHIFT}));
+        release(0);
+        QVERIFY(sender.down().isEmpty());
+    }
+
     // ---- sending text --------------------------------------------------------------------------
     // Paste shortcut: ctrl+v is KEY_LEFTCTRL then KEY_V, released backwards.
     static Events pasteEvents() { return Events{{KEY_LEFTCTRL, true}, {KEY_V, true}, {KEY_V, false}, {KEY_LEFTCTRL, false}}; }

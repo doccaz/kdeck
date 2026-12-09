@@ -76,6 +76,10 @@ public:
 
     void releaseAll();
 
+    /// Runs an action once, as a tap, for a long or a double press (see KeyGestures): it is not tied to any key, so nothing can be
+    /// held by it. A hold is run as a tap; a scroll does not repeat. An action that is not valid is ignored.
+    void trigger(const Action &action);
+
 public Q_SLOTS:
     /// A key of the deck went down or up (0..12, 13 = the large cell).
     void onKey(int index, bool pressed);
@@ -87,6 +91,7 @@ Q_SIGNALS:
     void errorReported(const QString &message);
 
 private:
+    static constexpr int NoKey = -1; // for an action that no key will let go of: it must never be a hold
     void perform(const Action &action, int key);
     void scrollOnce(const Action &action);
     void startText(const Action &action);

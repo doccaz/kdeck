@@ -8,6 +8,7 @@
 
 #include <QList>
 #include <QString>
+#include <QMap>
 #include <optional>
 
 // What the daemon puts on the device: brightness, label style and the current page.
@@ -21,15 +22,28 @@ struct NavAction {
     bool operator==(const NavAction &o) const { return op == o.op && page == o.page; }
 };
 
+// What one way of pressing a key does: run an action or move the deck, never both. Empty = nothing.
+struct KeyBinding {
+    std::optional<Action> action;
+    std::optional<NavAction> nav;
+    bool isEmpty() const { return !action && !nav; }
+    bool operator==(const KeyBinding &o) const { return action == o.action && nav == o.nav; }
+};
+
 struct DeckKeySpec {
     int index = 0;      // 0..12 = the keys, 13 = the large cell (its text is drawn into the picture; it still takes no icon)
     QString text;
     QString iconPath;   // PNG file, empty = no icon
     std::optional<Action> action; // what pressing the key does on the desktop
     std::optional<NavAction> nav; // or: where it takes the deck (never both; both are the "action" in the file)
+    // The other ways to press it: held for a while, or twice in a row. Same kinds of thing as the normal press, but never a hold.
+    // A key that has either acts on a normal press when it comes UP (and, with a double press, after a short wait), see KeyGestures.
+    KeyBinding longPress;
+    KeyBinding doublePress;
     bool operator==(const DeckKeySpec &o) const
     {
-        return index == o.index && text == o.text && iconPath == o.iconPath && action == o.action && nav == o.nav;
+        return index == o.index && text == o.text && iconPath == o.iconPath && action == o.action && nav == o.nav
+            && longPress == o.longPress && doublePress == o.doublePress;
     }
 };
 
@@ -172,6 +186,15 @@ struct PageResult {
 
 // The action of every key that has one.
 ActionBindings bindingsFrom(const DeckSettings &settings);
+
+// The keys that react to a long or a double press, each with all three of its bindings. A value, so that whoever holds it can tell
+// by comparing that nothing it needs has changed (a brightness change, an edit of an ordinary key) and must not reset anything.
+struct GestureSlots {
+    KeyBinding normal, longPress, doublePress;
+    bool operator==(const GestureSlots &o) const { return normal == o.normal && longPress == o.longPress && doublePress == o.doublePress; }
+};
+using GestureLayout = QMap<int, GestureSlots>;
+GestureLayout gestureLayoutFrom(const DeckSettings &settings);
 // Do the two settings put the same thing on the keys' displays? Actions do not count, and neither do keys that
 // show nothing. A page upload is only needed when this is false.
 bool samePageContent(const DeckSettings &a, const DeckSettings &b);

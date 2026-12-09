@@ -104,6 +104,17 @@ void ActionEngine::onKey(int index, bool pressed)
         perform(*action, index);
 }
 
+void ActionEngine::trigger(const Action &action)
+{
+    // `key` of perform() is only used to remember what a hold must let go of when its key comes up; there is no such key here
+    // (checked against every path of perform: macros, text, the launch kinds and scroll's first notch do not use it).
+    Action tap = action;
+    tap.hold = false;
+    if (!tap.isValid())
+        return;
+    perform(tap, NoKey);
+}
+
 void ActionEngine::perform(const Action &action, int key)
 {
     if (action.type == Action::Run) { // needs no input device

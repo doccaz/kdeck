@@ -16,15 +16,34 @@ enum PageRole { PageIdRole = Qt::UserRole + 1, NameRole, IsStartRole, KeyCountRo
 enum RuleRole { RuleAppRole = Qt::UserRole + 1, RuleTitleRole, RulePageRole, RulePageNameRole, RuleAppNameRole, RuleAppIconRole };
 enum KeyRole {
     IndexRole = Qt::UserRole + 1, TextRole, IconPathRole, KindRole, ActionTextRole, SummaryRole, HoldRole, AmountRole,
-    TargetRole, IsLargeRole, HasContentRole
+    TargetRole, IsLargeRole, HasContentRole,
+    // the long press and the double press, each described like the normal one
+    LongKindRole, LongTextRole, LongAmountRole, LongTargetRole, DoubleKindRole, DoubleTextRole, DoubleAmountRole, DoubleTargetRole,
+    HasGesturesRole, GestureSummaryRole
 };
+// The ways of pressing a key, as the editor numbers them.
+constexpr int NormalPress = 0, LongPress = 1, DoublePress = 2;
 
-QString kindOf(const DeckKeySpec *k)
+KeyBinding normalBinding(const DeckKeySpec *k)
+{
+    KeyBinding b;
+    if (k) {
+        b.action = k->action;
+        b.nav = k->nav;
+    }
+    return b;
+}
+KeyBinding bindingOfSlot(const DeckKeySpec *k, int slot)
 {
     if (!k)
-        return QStringLiteral("none");
-    if (k->nav) {
-        switch (k->nav->op) {
+        return {};
+    return slot == LongPress ? k->longPress : slot == DoublePress ? k->doublePress : normalBinding(k);
+}
+
+QString kindOfBinding(const KeyBinding &b)
+{
+    if (b.nav) {
+        switch (b.nav->op) {
         case NavAction::Next: return QStringLiteral("next");
         case NavAction::Prev: return QStringLiteral("prev");
         case NavAction::Back: return QStringLiteral("back");
@@ -32,8 +51,8 @@ QString kindOf(const DeckKeySpec *k)
         case NavAction::Folder: return QStringLiteral("folder");
         }
     }
-    if (k->action) {
-        switch (k->action->type) {
+    if (b.action) {
+        switch (b.action->type) {
         case Action::Keys: return QStringLiteral("keys");
         case Action::Click: return QStringLiteral("click");
         case Action::Scroll: return QStringLiteral("scroll");
@@ -47,12 +66,13 @@ QString kindOf(const DeckKeySpec *k)
     }
     return QStringLiteral("none");
 }
+QString kindOf(const DeckKeySpec *k) { return kindOfBinding(normalBinding(k)); }
 
-QString actionTextOf(const DeckKeySpec *k)
+QString actionTextOfBinding(const KeyBinding &b)
 {
-    if (!k || !k->action)
+    if (!b.action)
         return {};
-    const Action &a = *k->action;
+    const Action &a = *b.action;
     switch (a.type) {
     case Action::Keys: return a.keyText();
     case Action::Click:
@@ -72,6 +92,16 @@ QString actionTextOf(const DeckKeySpec *k)
     case Action::Launch: return a.target;
     }
     return {};
+}
+QString actionTextOf(const DeckKeySpec *k) { return actionTextOfBinding(normalBinding(k)); }
+
+int amountOf(const KeyBinding &b) { return b.action && b.action->type == Action::Scroll ? b.action->notches : 1; }
+QString targetOf(const KeyBinding &b) { return b.nav ? b.nav->page : QString(); }
+
+// A key shows or does something: words, a picture, an action or a page move for any way of pressing it.
+bool isBlankKey(const DeckKeySpec &k)
+{
+    return k.text.isEmpty() && k.iconPath.isEmpty() && !k.action && !k.nav && k.longPress.isEmpty() && k.doublePress.isEmpty();
 }
 
 } // namespace
@@ -166,7 +196,10 @@ QHash<int, QByteArray> KeysModel::roleNames() const
 {
     return {{IndexRole, "keyIndex"}, {TextRole, "text"}, {IconPathRole, "iconPath"}, {KindRole, "kind"}, {ActionTextRole, "actionText"},
             {SummaryRole, "summary"}, {HoldRole, "hold"}, {AmountRole, "amount"}, {TargetRole, "target"}, {IsLargeRole, "isLarge"},
-            {HasContentRole, "hasContent"}};
+            {HasContentRole, "hasContent"}, {LongKindRole, "longKind"}, {LongTextRole, "longText"}, {LongAmountRole, "longAmount"},
+            {LongTargetRole, "longTarget"}, {DoubleKindRole, "doubleKind"}, {DoubleTextRole, "doubleText"},
+            {DoubleAmountRole, "doubleAmount"}, {DoubleTargetRole, "doubleTarget"}, {HasGesturesRole, "hasGestures"},
+            {GestureSummaryRole, "gestureSummary"}};
 }
 QVariant KeysModel::data(const QModelIndex &index, int role) const
 {
@@ -181,31 +214,49 @@ QVariant KeysModel::data(const QModelIndex &index, int role) const
     case KindRole: return kindOf(k);
     case ActionTextRole: return actionTextOf(k);
     case HoldRole: return k && k->action && k->action->hold;
-    case AmountRole: return k && k->action && k->action->type == Action::Scroll ? k->action->notches : 1;
-    case TargetRole: return k && k->nav ? k->nav->page : QString();
+    case AmountRole: return amountOf(normalBinding(k));
+    case TargetRole: return targetOf(normalBinding(k));
     case IsLargeRole: return i == DeckStore::MaxKeyIndex;
     case HasContentRole: return k != nullptr;
-    case SummaryRole: {
-        if (!k)
-            return QString();
-        if (k->action)
-            return k->action->summary();
-        if (k->nav) {
-            const DeckPage *target = k->nav->page.isEmpty() ? nullptr : m_editor->profile().page(k->nav->page);
-            const QString name = target ? (target->name.isEmpty() ? target->id : target->name) : k->nav->page;
-            switch (k->nav->op) {
-            case NavAction::Next: return QStringLiteral("Next page");
-            case NavAction::Prev: return QStringLiteral("Previous page");
-            case NavAction::Back: return QStringLiteral("Back");
-            case NavAction::Goto: return QStringLiteral("Go to %1").arg(name);
-            case NavAction::Folder: return QStringLiteral("Open %1").arg(name);
-            }
-        }
-        return QString();
+    case SummaryRole: return k ? bindingSummary(normalBinding(k)) : QString();
+    case LongKindRole: return kindOfBinding(bindingOfSlot(k, LongPress));
+    case LongTextRole: return actionTextOfBinding(bindingOfSlot(k, LongPress));
+    case LongAmountRole: return amountOf(bindingOfSlot(k, LongPress));
+    case LongTargetRole: return targetOf(bindingOfSlot(k, LongPress));
+    case DoubleKindRole: return kindOfBinding(bindingOfSlot(k, DoublePress));
+    case DoubleTextRole: return actionTextOfBinding(bindingOfSlot(k, DoublePress));
+    case DoubleAmountRole: return amountOf(bindingOfSlot(k, DoublePress));
+    case DoubleTargetRole: return targetOf(bindingOfSlot(k, DoublePress));
+    case HasGesturesRole: return k && (!k->longPress.isEmpty() || !k->doublePress.isEmpty());
+    case GestureSummaryRole: {
+        QStringList parts;
+        if (k && !k->longPress.isEmpty())
+            parts << QStringLiteral("Held: %1").arg(bindingSummary(k->longPress));
+        if (k && !k->doublePress.isEmpty())
+            parts << QStringLiteral("Twice: %1").arg(bindingSummary(k->doublePress));
+        return parts.join(QStringLiteral(" · "));
     }
     }
     return {};
 }
+QString KeysModel::bindingSummary(const KeyBinding &b) const
+{
+    if (b.action)
+        return b.action->summary();
+    if (b.nav) {
+        const DeckPage *target = b.nav->page.isEmpty() ? nullptr : m_editor->profile().page(b.nav->page);
+        const QString name = target ? (target->name.isEmpty() ? target->id : target->name) : b.nav->page;
+        switch (b.nav->op) {
+        case NavAction::Next: return QStringLiteral("Next page");
+        case NavAction::Prev: return QStringLiteral("Previous page");
+        case NavAction::Back: return QStringLiteral("Back");
+        case NavAction::Goto: return QStringLiteral("Go to %1").arg(name);
+        case NavAction::Folder: return QStringLiteral("Open %1").arg(name);
+        }
+    }
+    return QString();
+}
+
 void KeysModel::refresh()
 {
     beginResetModel();
@@ -276,7 +327,7 @@ DeckKeySpec *ProfileEditor::keyForEdit(int index)
 void ProfileEditor::tidy()
 {
     for (DeckPage &p : m_p.pages)
-        p.keys.removeIf([](const DeckKeySpec &k) { return k.text.isEmpty() && k.iconPath.isEmpty() && !k.action && !k.nav; });
+        p.keys.removeIf([](const DeckKeySpec &k) { return isBlankKey(k); });
 }
 
 void ProfileEditor::setExternal(bool on)
@@ -400,10 +451,11 @@ int ProfileEditor::removePage(const QString &id)
     int cleared = 0;
     for (DeckPage &p : m_p.pages)
         for (DeckKeySpec &k : p.keys)
-            if (k.nav && k.nav->page == id) {
-                k.nav.reset();
-                ++cleared;
-            }
+            for (std::optional<NavAction> *nav : {&k.nav, &k.longPress.nav, &k.doublePress.nav})
+                if (*nav && (*nav)->page == id) { // a normal press, a long press or a double press that went there
+                    nav->reset();
+                    ++cleared;
+                }
     // A rule for a page that no longer exists would make the whole file invalid.
     m_p.apps.removeIf([&id](const AppRule &rule) { return rule.page == id; });
     if (m_p.start == id)
@@ -701,8 +753,9 @@ int ProfileEditor::pageReferences(const QString &id) const
     int n = 0;
     for (const DeckPage &p : m_p.pages)
         for (const DeckKeySpec &k : p.keys)
-            if (k.nav && !k.nav->page.isEmpty() && k.nav->page == id)
-                ++n;
+            for (const std::optional<NavAction> &nav : {k.nav, k.longPress.nav, k.doublePress.nav})
+                if (nav && !nav->page.isEmpty() && nav->page == id)
+                    ++n;
     return n;
 }
 
@@ -775,7 +828,7 @@ void ProfileEditor::moveKey(int from, int to)
     };
     DeckKeySpec src = take(from);
     DeckKeySpec dst = take(to);
-    const auto blank = [](const DeckKeySpec &k) { return k.text.isEmpty() && k.iconPath.isEmpty() && !k.action && !k.nav; };
+    const auto blank = [](const DeckKeySpec &k) { return isBlankKey(k); };
     if (blank(src) && blank(dst))
         return;
     src.index = to;
@@ -789,7 +842,7 @@ void ProfileEditor::moveKey(int from, int to)
     edited(-1);
 }
 
-QString ProfileEditor::setKeyAction(int index, const QString &kind, const QString &text, bool hold, int amount)
+QString ProfileEditor::setKeyAction(int index, const QString &kind, const QString &text, bool hold, int amount, int slot)
 {
     if (index < 0 || index > DeckStore::MaxKeyIndex)
         return QStringLiteral("There is no key %1").arg(index);
@@ -868,16 +921,46 @@ QString ProfileEditor::setKeyAction(int index, const QString &kind, const QStrin
         return QStringLiteral("Unknown kind of action \"%1\"").arg(kind);
     }
 
+    KeyBinding binding;
+    binding.action = action;
+    binding.nav = nav;
+    return storeBinding(index, slot, binding);
+}
+
+// The rules of the ways of pressing a key: the second and third are never a hold, a key that has either acts when it comes up and
+// so cannot hold its own action, and the large cell has no long or double press. Refused edits change nothing.
+QString ProfileEditor::storeBinding(int index, int slot, const KeyBinding &binding)
+{
+    if (slot < NormalPress || slot > DoublePress)
+        return QStringLiteral("There is no such way of pressing a key");
+    const DeckKeySpec *now = keySpec(index);
+    if (slot == NormalPress) {
+        if (binding.action && binding.action->hold && now && (!now->longPress.isEmpty() || !now->doublePress.isEmpty()))
+            return QStringLiteral("A key with a long or double press acts when it comes up, so it cannot be held. Take those away first.");
+    } else if (!binding.isEmpty()) {
+        if (index == DeckStore::MaxKeyIndex)
+            return QStringLiteral("The large cell takes no long or double press");
+        if (binding.action && binding.action->hold)
+            return QStringLiteral("A long or double press cannot be held");
+        if (now && now->action && now->action->hold)
+            return QStringLiteral("Turn Hold off on the normal press first: a key with a long or double press acts when it comes up");
+    }
     DeckKeySpec *k = keyForEdit(index);
     if (!k)
         return QStringLiteral("There is no page to edit");
-    k->action = action;
-    k->nav = nav;
+    if (slot == LongPress) {
+        k->longPress = binding;
+    } else if (slot == DoublePress) {
+        k->doublePress = binding;
+    } else {
+        k->action = binding.action;
+        k->nav = binding.nav;
+    }
     edited(index);
     return {};
 }
 
-QString ProfileEditor::setKeyTypeAction(int index, const QString &text, bool enter, const QString &paste)
+QString ProfileEditor::setKeyTypeAction(int index, const QString &text, bool enter, const QString &paste, int slot)
 {
     if (index < 0 || index > DeckStore::MaxKeyIndex)
         return QStringLiteral("There is no key %1").arg(index);
@@ -887,26 +970,22 @@ QString ProfileEditor::setKeyTypeAction(int index, const QString &text, bool ent
             return Action::keyTextProblem(paste);
         return Action::typedTextProblem(QString(text).replace(QStringLiteral("\r\n"), QStringLiteral("\n")).replace(QLatin1Char('\r'), QLatin1Char('\n')));
     }
-    DeckKeySpec *k = keyForEdit(index);
-    if (!k)
-        return QStringLiteral("There is no page to edit");
-    k->action = action;
-    k->nav.reset();
-    edited(index);
-    return {};
+    KeyBinding binding;
+    binding.action = action;
+    return storeBinding(index, slot, binding);
 }
 
-bool ProfileEditor::keyTypeEnter(int index) const
+bool ProfileEditor::keyTypeEnter(int index, int slot) const
 {
-    const DeckKeySpec *k = keySpec(index);
-    return k && k->action && k->action->type == Action::Text && k->action->pressEnter;
+    const KeyBinding b = bindingOfSlot(keySpec(index), slot);
+    return b.action && b.action->type == Action::Text && b.action->pressEnter;
 }
 
-QString ProfileEditor::keyTypePaste(int index) const
+QString ProfileEditor::keyTypePaste(int index, int slot) const
 {
-    const DeckKeySpec *k = keySpec(index);
-    if (k && k->action && k->action->type == Action::Text)
-        return k->action->pasteKeyText();
+    const KeyBinding b = bindingOfSlot(keySpec(index), slot);
+    if (b.action && b.action->type == Action::Text)
+        return b.action->pasteKeyText();
     return Action::fromTypedText(QStringLiteral("x"), false)->pasteKeyText(); // the default
 }
 

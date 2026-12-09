@@ -17,11 +17,25 @@ DeckActions::DeckActions(DeckService *service, InputSender *sender, QObject *par
     connect(service, &DeckService::buttonEvent, this, &DeckActions::onKey);
     connect(service, &DeckService::settingsChanged, this, &DeckActions::refreshBindings);
     connect(service, &DeckService::stateChanged, this, [this](DeckManager::State s) {
-        if (s == DeckManager::Connected)
+        if (s == DeckManager::Connected) {
             refreshBindings(); // the file was loaded before the device was looked for
-        else
+        } else {
             m_engine.releaseAll(); // the device went away: nothing may stay held
+            m_gestures.reset();    // and no press may be half way to something
+        }
     });
+    connect(&m_gestures, &KeyGestures::gesture, this, &DeckActions::onGesture);
+    // The times of a long and of a double press. Studio's 600 ms and a 300 ms wait are the defaults; KDECK_LONG_PRESS_MS and
+    // KDECK_DOUBLE_PRESS_MS change them (for trying them out on a real deck). A value that is not a sensible number is ignored.
+    KeyGestures::Timings times = m_gestures.timings();
+    bool ok = false;
+    const int longMs = qEnvironmentVariableIntValue("KDECK_LONG_PRESS_MS", &ok);
+    if (ok && longMs >= 100 && longMs <= 5000)
+        times.longMs = longMs;
+    const int doubleMs = qEnvironmentVariableIntValue("KDECK_DOUBLE_PRESS_MS", &ok);
+    if (ok && doubleMs >= 50 && doubleMs <= 2000)
+        times.doubleMs = doubleMs;
+    m_gestures.setTimings(times);
     connect(&m_engine, &ActionEngine::errorChanged, this, &DeckActions::errorChanged);
     connect(&m_engine, &ActionEngine::errorReported, this, &DeckActions::errorReported);
     refreshBindings();
@@ -29,6 +43,12 @@ DeckActions::DeckActions(DeckService *service, InputSender *sender, QObject *par
 
 void DeckActions::onKey(const D200::ButtonEvent &e)
 {
+    // A key with a long or a double press waits to find out how it was pressed. The release of a page key that moved the deck
+    // lands here too, on the new page: the detector ignores a release it has no press for.
+    if (m_gestures.handles(e.index)) {
+        m_gestures.onKey(e.index, e.pressed);
+        return;
+    }
     // Only a press moves the deck. The release of a page key needs no care: by then the page may have changed,
     // but the engine ignores a release for a key it never saw pressed.
     if (e.pressed) {
@@ -42,9 +62,30 @@ void DeckActions::onKey(const D200::ButtonEvent &e)
     m_engine.onKey(e.index, e.pressed);
 }
 
+void DeckActions::onGesture(int key, KeyGestures::Gesture what)
+{
+    const auto it = m_layout.constFind(key);
+    if (it == m_layout.constEnd())
+        return;
+    // A copy: running it may move the deck, which replaces the layout under the iterator.
+    const KeyBinding binding = what == KeyGestures::Tap ? it->normal : what == KeyGestures::Long ? it->longPress : it->doublePress;
+    if (binding.nav)
+        m_service->navigate(*binding.nav);
+    else if (binding.action)
+        m_engine.trigger(*binding.action);
+}
+
 void DeckActions::refreshBindings()
 {
     const ActionBindings wanted = DeckStore::bindingsFrom(m_service->settings());
     if (!(wanted == m_engine.bindings())) // a brightness change must not let go of a held key
         m_engine.setBindings(wanted);
+    const DeckStore::GestureLayout layout = DeckStore::gestureLayoutFrom(m_service->settings());
+    if (!(layout == m_layout)) { // ... nor drop a press that is half way to being a long or a double one
+        m_layout = layout;
+        QMap<int, KeyGestures::KeyConfig> keys;
+        for (auto it = layout.cbegin(); it != layout.cend(); ++it)
+            keys.insert(it.key(), {!it->longPress.isEmpty(), !it->doublePress.isEmpty()});
+        m_gestures.setKeys(keys);
+    }
 }

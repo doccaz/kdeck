@@ -217,3 +217,9 @@ Single-key updates (0x000D, one 196x196 PNG, 2 reports) on key 8 of a numbered p
 - The large cell's clock kept running through every step. Other keys were never disturbed by a partial update.
 - A press-and-release flash is therefore cheap (two updates), and a 20 per second animation of one or two keys has room to spare.
 
+
+## Key timing measured on the deck (2026-12-09, user pressing naturally, 214 events recorded over D-Bus with the daemon's KeyEvent signal)
+- **Press length (down to up), as the daemon saw it:** a quick tap 25-60 ms (median 33 ms, a few as short as 8-14 ms); a deliberate press 100-260 ms; deliberate holds 1.0-2.1 s.
+- **Gap between the two taps of a quick double press:** 90-180 ms, median 158 ms. Slower repeated taps were 250-1000 ms apart.
+- **The deck can send a spurious press:** once, DOWN, UP 1 ms later, DOWN 16 ms after that (the real press). Seen once in about 60 presses.
+- **Timestamps are the daemon's, not the key's:** presses of a page key made every ~250 ms showed DOWN and UP in the same millisecond, i.e. the event loop was busy for about that long after each page switch and both reports were read together. Page rendering alone is cheap (5-25 ms per page, measured), so the stall comes from elsewhere (the wipe's uploads or the press highlight are the suspects). Until reports are timestamped when they are read, no timing rule shorter than the stall can tell a real quick tap from a bounce.

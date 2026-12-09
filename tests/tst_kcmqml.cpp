@@ -649,6 +649,171 @@ private Q_SLOTS:
         pick(item("kindBox"), "run");
         QVERIFY(!item("holdBox")->isVisible());
     }
+    // --- three ways of pressing one key ----------------------------------------------------------------------------
+    int slotOf() { return item("slotBar")->property("currentIndex").toInt(); }
+    void aKeyIsEditedForEachWayOfPressingIt()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        QCOMPARE(slotOf(), 0); // the normal press first, as before
+        QVERIFY(item("slotTab0")->isVisible() && item("slotTab1")->isVisible() && item("slotTab2")->isVisible());
+        pick(item("kindBox"), "keys");
+        edit(item("keysField"), "f5");
+        click(item("slotTab1")); // held
+        QCOMPARE(slotOf(), 1);
+        QCOMPARE(item("kindBox")->property("currentValue").toString(), QString("none")); // nothing set for it yet
+        pick(item("kindBox"), "run");
+        edit(item("runField"), "echo held");
+        QVERIFY(keyOn("a", 3)->longPress.action && keyOn("a", 3)->longPress.action->type == Action::Run);
+        QCOMPARE(keyOn("a", 3)->action->keyText(), QString("f5")); // the normal press is still what it was
+        click(item("slotTab2")); // twice
+        QCOMPARE(slotOf(), 2);
+        QCOMPARE(item("kindBox")->property("currentValue").toString(), QString("none")); // its own, not the long press's
+        pick(item("kindBox"), "scroll");
+        pick(item("directionBox"), "down");
+        QVERIFY(keyOn("a", 3)->doublePress.action && keyOn("a", 3)->doublePress.action->type == Action::Scroll);
+        QCOMPARE(keyOn("a", 3)->doublePress.action->scrollDirection, int(Action::ScrollDown));
+        QCOMPARE(keyOn("a", 3)->longPress.action->type, Action::Run); // and the long press was not touched
+        // back to each, which shows its own values
+        click(item("slotTab0"));
+        QCOMPARE(item("kindBox")->property("currentValue").toString(), QString("keys"));
+        QCOMPARE(item("keysField")->property("text").toString(), QString("f5"));
+        click(item("slotTab1"));
+        QCOMPARE(item("kindBox")->property("currentValue").toString(), QString("run"));
+        QCOMPARE(item("runField")->property("text").toString(), QString("echo held"));
+        QVERIFY(!item("keysField")->isVisible());
+    }
+    void theLabelNamesTheWayOfPressing()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        auto labelOf = [&] { return item("keyEditor")->property("kindLabel").toString(); };
+        QCOMPARE(labelOf(), QString("When pressed:"));
+        click(item("slotTab1"));
+        QCOMPARE(labelOf(), QString("When held:"));
+        click(item("slotTab2"));
+        QCOMPARE(labelOf(), QString("When pressed twice:"));
+    }
+    void theTabsShowWhichWaysAKeyHas()
+    {
+        QVERIFY(m_editor->setKeyAction(3, "keys", "f1", false, 1).isEmpty());
+        QVERIFY(m_editor->setKeyAction(3, "keys", "f2", false, 1, 2).isEmpty());
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        QVERIFY(!item("slotTab1")->property("text").toString().contains(QString::fromUtf8("•"))); // no long press
+        QVERIFY(item("slotTab2")->property("text").toString().contains(QString::fromUtf8("•")));  // a double press
+        QVERIFY(item("keyGestureSummary")->isVisible());
+        QVERIFY(item("keyGestureSummary")->property("text").toString().contains("Twice"));
+        selectKey(4); // another key has none
+        QVERIFY(!item("keyGestureSummary")->isVisible());
+        QVERIFY(!item("slotTab2")->property("text").toString().contains(QString::fromUtf8("•")));
+        // and each tab has its own dot: a key with only a long press marks the held tab and not the other
+        QVERIFY(m_editor->setKeyAction(5, "keys", "f3", false, 1, 1).isEmpty());
+        selectKey(5);
+        QVERIFY(item("slotTab1")->property("text").toString().contains(QString::fromUtf8("•")));
+        QVERIFY(!item("slotTab2")->property("text").toString().contains(QString::fromUtf8("•")));
+        QVERIFY(item("keyGestureSummary")->property("text").toString().contains("Held"));
+    }
+    void aPageMoveCanBeTheLongPress()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        click(item("slotTab1"));
+        pick(item("kindBox"), "goto");
+        QVERIFY(item("pageBox")->isVisible());
+        pick(item("pageBox"), "b");
+        QVERIFY(keyOn("a", 3)->longPress.nav && keyOn("a", 3)->longPress.nav->op == NavAction::Goto);
+        QCOMPARE(keyOn("a", 3)->longPress.nav->page, QString("b"));
+        QVERIFY(!keyOn("a", 3)->action && !keyOn("a", 3)->nav); // the normal press is untouched
+    }
+    void typedTextWorksForTheDoublePressToo()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        click(item("slotTab2"));
+        pick(item("kindBox"), "text");
+        typeInto("hello"); // applied when the box loses the focus, which tests do by hand
+        QVERIFY(keyOn("a", 3));
+        QVERIFY(keyOn("a", 3)->doublePress.action && keyOn("a", 3)->doublePress.action->type == Action::Text);
+        click(item("typeEnterBox"));
+        QVERIFY(keyOn("a", 3)->doublePress.action->pressEnter);
+        QVERIFY(!keyOn("a", 3)->action);
+        selectKey(4);
+        selectKey(3); // coming back shows the same
+        QCOMPARE(item("typeField")->property("text").toString(), QString("hello"));
+        QVERIFY(item("typeEnterBox")->property("checked").toBool());
+    }
+    void holdIsOnlyForTheNormalPressAndNotForAKeyThatHasTheOthers()
+    {
+        QVERIFY(m_editor->setKeyAction(6, "keys", "f9", false, 1).isEmpty());
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(6);
+        QVERIFY(item("holdBox")->isVisible());
+        QVERIFY(item("holdBox")->isEnabled());
+        QVERIFY(!item("holdNote")->isVisible());
+        click(item("slotTab1")); // a long press is never held
+        pick(item("kindBox"), "keys");
+        QVERIFY(!item("holdBox")->isVisible());
+        edit(item("keysField"), "f10");
+        QVERIFY(keyOn("a", 6)->longPress.action);
+        click(item("slotTab0")); // and now that the key has one, its normal press cannot be held either
+        QVERIFY(item("holdBox")->isVisible());
+        QVERIFY(!item("holdBox")->isEnabled());
+        QVERIFY(item("holdNote")->isVisible());
+        QVERIFY(item("holdNote")->property("text").toString().contains("long or double"));
+        // taking the long press away gives the hold back
+        click(item("slotTab1"));
+        pick(item("kindBox"), "none");
+        click(item("slotTab0"));
+        QVERIFY(item("holdBox")->isEnabled());
+        QVERIFY(!item("holdNote")->isVisible());
+    }
+    void aKeyThatIsHeldCannotGetAGestureAndTheReasonIsShown()
+    {
+        QVERIFY(m_editor->setKeyAction(6, "keys", "f9", true, 1).isEmpty());
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(6);
+        click(item("slotTab1"));
+        pick(item("kindBox"), "keys");
+        edit(item("keysField"), "f10");
+        QVERIFY(item("actionError")->property("text").toString().contains("Hold")); // the editor's reason, shown
+        QVERIFY(keyOn("a", 6)->longPress.isEmpty());
+        QVERIFY(keyOn("a", 6)->action->hold); // and nothing changed
+    }
+    void theLargeCellHasOnlyTheNormalPress()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(13);
+        QVERIFY(item("slotTab0")->isEnabled());
+        QVERIFY(!item("slotTab1")->isEnabled());
+        QVERIFY(!item("slotTab2")->isEnabled());
+        selectKey(3);
+        click(item("slotTab2"));
+        selectKey(13); // moving to the large cell while a gesture tab is open puts the editor back on the normal press
+        QCOMPARE(slotOf(), 0);
+    }
+    void aSwitchOfTabForgetsAnErrorAndADraft()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        pick(item("kindBox"), "keys");
+        edit(item("keysField"), "ctrl+nonsense");
+        QVERIFY(!item("actionError")->property("text").toString().isEmpty());
+        click(item("slotTab1"));
+        QVERIFY(item("actionError")->property("text").toString().isEmpty());
+        QCOMPARE(item("kindBox")->property("currentValue").toString(), QString("none")); // the draft of the other tab is gone
+        QVERIFY(!item("keysField")->isVisible());
+    }
+
     void theCaptionFieldIsForTheLargeCellThatShowsNothingElse()
     {
         m_view = makeView();

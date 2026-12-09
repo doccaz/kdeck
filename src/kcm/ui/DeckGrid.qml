@@ -81,6 +81,16 @@ Item {
             hold: model.hold
             amount: model.amount
             target: model.target
+            longKind: model.longKind
+            longText: model.longText
+            longAmount: model.longAmount
+            longTarget: model.longTarget
+            doubleKind: model.doubleKind
+            doubleText: model.doubleText
+            doubleAmount: model.doubleAmount
+            doubleTarget: model.doubleTarget
+            hasGestures: model.hasGestures
+            gestureSummary: model.gestureSummary
             hasContent: model.hasContent
             selected: grid.selectedIndex === model.keyIndex
             dropTarget: grid.dropIndex === model.keyIndex

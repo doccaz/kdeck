@@ -56,6 +56,14 @@ DeckProfile twoPages()
 }
 
 // A version 2 file with the given pages array and nothing else.
+// JSON written with single quotes (moc cannot always read raw strings that hold quotes and brackets).
+QByteArray J(const QByteArray &s)
+{
+    QByteArray out = s;
+    out.replace('\'', '"');
+    return out;
+}
+
 QByteArray v2(const QByteArray &pages, const QByteArray &extra = {})
 {
     return "{\"version\":2," + extra + "\"pages\":" + pages + "}";
@@ -700,6 +708,18 @@ private Q_SLOTS:
         QCOMPARE(matched(rules, "", "", ""), QString("-"));
         QCOMPARE(matched({}, "firefox", "firefox", "x"), QString("-"));
     }
+    // --- gestures point at pages too -------------------------------------------------------------------------
+    void aGestureThatGoesToAPageThatIsNotThereMakesTheFileInvalid()
+    {
+        const QByteArray ok = v2(J("[{'id':'a','keys':[{'index':1,'long':{'type':'page','op':'goto','page':'b'}}]},{'id':'b'}]"));
+        QVERIFY(DeckStore::parseProfile(ok).ok());
+        for (const char *slot : {"long", "double"}) {
+            const auto r = DeckStore::parseProfile(v2(J("[{'id':'a','keys':[{'index':1,'") + slot + J("':{'type':'page','op':'folder','page':'nope'}}]}]")));
+            QVERIFY2(!r.ok(), slot);
+            QVERIFY2(r.error.contains("key 1") && r.error.contains("nope"), qPrintable(r.error));
+        }
+    }
+
     // --- the folder flag of a page ---------------------------------------------------------------------
     void aPageIsNotAFolderUnlessTheFileSaysSo()
     {

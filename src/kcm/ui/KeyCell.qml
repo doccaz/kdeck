@@ -25,6 +25,17 @@ Rectangle {
     property bool hold: false
     property int amount: 1
     property string target: ""
+    // the long press and the double press, described like the normal one
+    property string longKind: "none"
+    property string longText: ""
+    property int longAmount: 1
+    property string longTarget: ""
+    property string doubleKind: "none"
+    property string doubleText: ""
+    property int doubleAmount: 1
+    property string doubleTarget: ""
+    property bool hasGestures: false
+    property string gestureSummary: ""
     property bool hasContent: false
     property bool selected: false
     property bool dropTarget: false
@@ -251,6 +262,18 @@ Rectangle {
         color: Kirigami.Theme.highlightColor
         isMask: true
     }
+    Kirigami.Icon { // a long or a double press as well
+        objectName: "gestureBadge"
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.margins: Kirigami.Units.smallSpacing
+        width: Kirigami.Units.iconSizes.small
+        height: width
+        visible: cell.hasGestures
+        source: "chronometer"
+        color: Kirigami.Theme.highlightColor
+        isMask: true
+    }
     HoverHandler { id: hover }
     TapHandler {
         gesturePolicy: TapHandler.DragThreshold
@@ -276,7 +299,7 @@ Rectangle {
             cell.dropped(centroid.scenePosition.x, centroid.scenePosition.y)
         }
     }
-    QQC2.ToolTip.visible: hover.hovered && cell.summary !== ""
-    QQC2.ToolTip.text: cell.summary
+    QQC2.ToolTip.visible: hover.hovered && (cell.summary !== "" || cell.gestureSummary !== "")
+    QQC2.ToolTip.text: cell.gestureSummary !== "" ? (cell.summary !== "" ? cell.summary + "\n" : "") + cell.gestureSummary : cell.summary
     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
 }

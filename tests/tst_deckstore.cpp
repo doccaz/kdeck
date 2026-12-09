@@ -27,6 +27,22 @@ QByteArray readFile(const QString &path)
     return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
 }
 QByteArray fakePng(const QByteArray &body) { return PngMagic + body; }
+// JSON written with single quotes, which keeps the test strings readable without raw strings (moc cannot always read those).
+QByteArray J(const QByteArray &s)
+{
+    QByteArray out = s;
+    out.replace('\'', '"');
+    return out;
+}
+// A version 1 file with this one key in it.
+DeckStore::LoadResult parseKey(const QByteArray &keyJson)
+{
+    return DeckStore::parse(J("{'version':1,'page':[") + J(keyJson) + "]}");
+}
+const QByteArray KeysF5 = "{'type':'keys','keys':['f5']}";
+const QByteArray KeysF6 = "{'type':'keys','keys':['f6']}";
+const QByteArray RunTrue = "{'type':'run','program':'true'}";
+const QByteArray GotoMain = "{'type':'page','op':'goto','page':'main'}";
 } // namespace
 
 class TstDeckStore : public QObject
@@ -618,6 +634,151 @@ private Q_SLOTS:
         s.page = {{0, {}, d.filePath("empty.png")}};
         QVERIFY(!DeckStore::toPageKeys(s).ok());
     }
+    // --- long press and double press: more actions on one key ---------------------------------------------
+    void aKeyCanHaveALongAndADoublePressAction()
+    {
+        const auto r = parseKey(J("{'index':3,'action':") + KeysF5 + J(",'long':") + RunTrue + J(",'double':") + KeysF6 + "}");
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        const DeckKeySpec &k = r.settings.page[0];
+        QVERIFY(k.action && k.action->type == Action::Keys);
+        QVERIFY(k.longPress.action && k.longPress.action->type == Action::Run);
+        QVERIFY(!k.longPress.nav);
+        QVERIFY(k.doublePress.action && k.doublePress.action->type == Action::Keys);
+        QVERIFY(k.doublePress.action->keys != k.action->keys);
+    }
+    void aGestureMayMoveTheDeckInsteadOfDoingSomething()
+    {
+        const auto r = parseKey(J("{'index':3,'long':") + GotoMain + J(",'double':{'type':'page','op':'next'}}"));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        const DeckKeySpec &k = r.settings.page[0];
+        QVERIFY(!k.action && !k.nav); // no normal action: a tap does nothing
+        QVERIFY(k.longPress.nav && k.longPress.nav->op == NavAction::Goto && k.longPress.nav->page == "main");
+        QVERIFY(!k.longPress.action);
+        QVERIFY(k.doublePress.nav && k.doublePress.nav->op == NavAction::Next);
+    }
+    void gesturesAreWrittenOnlyWhenSetAndReadBack()
+    {
+        DeckSettings s;
+        DeckKeySpec plain;
+        plain.index = 1;
+        plain.action = *Action::fromCommandText("true");
+        DeckKeySpec both;
+        both.index = 2;
+        both.action = *Action::fromCommandText("true");
+        both.longPress.action = *Action::fromCommandText("false");
+        both.doublePress.nav = NavAction{NavAction::Goto, "main"};
+        s.page = {plain, both};
+        const QJsonArray page = QJsonDocument::fromJson(DeckStore::serialize(s)).object()["page"].toArray();
+        QVERIFY(!page[0].toObject().contains("long"));
+        QVERIFY(!page[0].toObject().contains("double"));
+        QVERIFY(page[1].toObject().contains("long"));
+        QCOMPARE(page[1].toObject()["double"].toObject()["page"].toString(), QString("main"));
+        const auto back = DeckStore::parse(DeckStore::serialize(s));
+        QVERIFY2(back.ok(), qPrintable(back.error));
+        QVERIFY(back.settings == s);
+    }
+    void keysDifferByTheirGesturesButShowTheSame()
+    {
+        DeckSettings a, b;
+        DeckKeySpec k;
+        k.index = 4;
+        k.text = "Go";
+        k.action = *Action::fromCommandText("true");
+        a.page = {k};
+        k.longPress.action = *Action::fromCommandText("false");
+        b.page = {k};
+        QVERIFY(!(a == b));
+        QVERIFY(DeckStore::samePageContent(a, b)); // changing a gesture uploads nothing
+    }
+    void aGestureThatIsNotAnActionIsRefusedWithAReason()
+    {
+        const QByteArrayList badOnes{"5", "null", "[]", J("'keys'"), "{}", J("{'type':'nope'}"), J("{'type':'page','op':'goto'}"), J("{'type':'page','op':'sideways'}")};
+        for (const QByteArray &bad : badOnes) {
+            for (const char *slot : {"long", "double"}) {
+                const auto r = parseKey(QByteArray(J("{'index':3,'")) + slot + J("':") + bad + "}");
+                QVERIFY2(!r.ok(), bad.constData());
+                QVERIFY2(r.error.contains("key 3"), qPrintable(r.error));
+            }
+        }
+        const auto r = parseKey(J("{'index':3,'long':{}}"));
+        QVERIFY2(r.error.contains("long press"), qPrintable(r.error)); // it names which one
+        QVERIFY2(parseKey(J("{'index':3,'double':{}}")).error.contains("double press"), "double");
+    }
+    void aGestureCannotBeHeld()
+    {
+        // a hold keeps keys down until the key comes up, which a long or double press has no way of telling
+        for (const char *slot : {"long", "double"}) {
+            const auto r = parseKey(QByteArray(J("{'index':3,'")) + slot + J("':{'type':'keys','keys':['f5'],'hold':true}}"));
+            QVERIFY2(!r.ok(), slot);
+            QVERIFY2(r.error.contains("key 3") && r.error.contains("held"), qPrintable(r.error));
+        }
+        QVERIFY(!parseKey(J("{'index':3,'long':{'type':'click','button':'left','hold':true}}")).ok());
+        QVERIFY(!parseKey(J("{'index':3,'double':{'type':'scroll','direction':'down','hold':true}}")).ok());
+    }
+    void aKeyWithGesturesCannotHoldItsNormalAction()
+    {
+        const QByteArray held = J("{'type':'keys','keys':['f5'],'hold':true}");
+        QVERIFY(parseKey(J("{'index':3,'action':") + held + "}").ok()); // alone it is fine, as before
+        for (const char *slot : {"long", "double"}) {
+            const auto r = parseKey(QByteArray(J("{'index':3,'action':")) + held + J(",'") + slot + J("':") + RunTrue + "}");
+            QVERIFY2(!r.ok(), slot);
+            QVERIFY2(r.error.contains("key 3") && r.error.contains("hold"), qPrintable(r.error));
+        }
+    }
+    void theLargeCellTakesNoGestures()
+    {
+        QVERIFY(parseKey(J("{'index':13,'action':") + KeysF5 + "}").ok());
+        for (const char *slot : {"long", "double"}) {
+            const auto r = parseKey(QByteArray(J("{'index':13,'")) + slot + J("':") + RunTrue + "}");
+            QVERIFY2(!r.ok(), slot);
+            QVERIFY2(r.error.contains("large cell"), qPrintable(r.error));
+        }
+    }
+    void gesturesAreReadInProfilesToo()
+    {
+        const auto r = DeckStore::parseProfile(
+            J("{'version':2,'pages':[{'id':'a','keys':[{'index':2,'long':{'type':'run','program':'true'}}]}]}"));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(r.profile.pages[0].keys[0].longPress.action);
+        const auto bad = DeckStore::parseProfile(J("{'version':2,'pages':[{'id':'a','keys':[{'index':2,'long':5}]}]}"));
+        QVERIFY(!bad.ok());
+        QVERIFY(bad.error.contains("key 2"));
+        const auto again = DeckStore::parseProfile(DeckStore::serializeProfile(r.profile));
+        QVERIFY(again.ok() && again.profile == r.profile);
+    }
+    // What the gesture dispatcher is configured with: only the keys that have a long or a double press, with all three of their
+    // bindings, as a value that is equal exactly when nothing it needs has changed.
+    void theGestureLayoutHoldsOnlyKeysWithGesturesAndAllTheirBindings()
+    {
+        DeckSettings s;
+        DeckKeySpec plain, withLong, withDouble;
+        plain.index = 0;
+        plain.action = *Action::fromCommandText("true");
+        withLong.index = 1;
+        withLong.action = *Action::fromCommandText("true");
+        withLong.longPress.action = *Action::fromCommandText("false");
+        withDouble.index = 2;
+        withDouble.nav = NavAction{NavAction::Next, {}};
+        withDouble.doublePress.nav = NavAction{NavAction::Goto, "main"};
+        s.page = {plain, withLong, withDouble};
+        const DeckStore::GestureLayout layout = DeckStore::gestureLayoutFrom(s);
+        QCOMPARE(layout.keys(), (QList<int>{1, 2}));
+        QVERIFY(layout[1].normal.action && layout[1].longPress.action && layout[1].doublePress.isEmpty());
+        QVERIFY(layout[2].normal.nav && layout[2].doublePress.nav && layout[2].longPress.isEmpty());
+        QVERIFY(layout == DeckStore::gestureLayoutFrom(s));
+        // the normal action is part of it: a tap runs it, so a change of it is a change of what the dispatcher must do
+        DeckSettings t = s;
+        t.page[1].action = *Action::fromCommandText("other");
+        QVERIFY(!(layout == DeckStore::gestureLayoutFrom(t)));
+        // a change of something it does not need leaves it equal
+        DeckSettings u = s;
+        u.brightness = 20;
+        u.page[0].text = "changed";
+        u.page[0].action = *Action::fromCommandText("changed"); // a key without gestures
+        QVERIFY(layout == DeckStore::gestureLayoutFrom(u));
+        QVERIFY(DeckStore::gestureLayoutFrom(DeckSettings()).isEmpty());
+    }
+
     // --- the picture of a held key -------------------------------------------------------------------
     void aKeyWithAPictureHasAHighlightedLookOfTheSameSize()
     {

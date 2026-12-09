@@ -411,6 +411,184 @@ private Q_SLOTS:
         QVERIFY(e.profile().pages[1].folder);
         QVERIFY(!e.profile().pages[0].folder);
     }
+    // --- long press and double press ---------------------------------------------------------------------------
+    // slot 0 = the normal press, 1 = held, 2 = pressed twice
+    void aKeyGetsALongAndADoublePressActionAndTheModelSaysSo()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyAction(3, "keys", "ctrl+c", false, 1).isEmpty());
+        QVERIFY2(e.setKeyAction(3, "run", "firefox", false, 1, 1).isEmpty(), "long");
+        QVERIFY2(e.setKeyAction(3, "scroll", "down", false, 4, 2).isEmpty(), "double");
+        const DeckKeySpec *k = keyOf(e.profile(), "a", 3);
+        QVERIFY(k && k->action && k->action->type == Action::Keys);
+        QVERIFY(k->longPress.action && k->longPress.action->type == Action::Run);
+        QVERIFY(k->doublePress.action && k->doublePress.action->type == Action::Scroll && k->doublePress.action->notches == 4);
+        // the model, per slot
+        QCOMPARE(role(e.keys(), 3, "kind").toString(), QString("keys"));
+        QCOMPARE(role(e.keys(), 3, "longKind").toString(), QString("run"));
+        QCOMPARE(role(e.keys(), 3, "longText").toString(), QString("firefox"));
+        QCOMPARE(role(e.keys(), 3, "doubleKind").toString(), QString("scroll"));
+        QCOMPARE(role(e.keys(), 3, "doubleText").toString(), QString("down"));
+        QCOMPARE(role(e.keys(), 3, "doubleAmount").toInt(), 4);
+        QCOMPARE(role(e.keys(), 3, "hasGestures").toBool(), true);
+        QVERIFY(role(e.keys(), 3, "gestureSummary").toString().contains("firefox"));
+        QCOMPARE(role(e.keys(), 4, "hasGestures").toBool(), false);
+        QCOMPARE(role(e.keys(), 4, "longKind").toString(), QString("none"));
+        // each of the two counts on its own
+        QVERIFY(e.setKeyAction(8, "keys", "f9", false, 1, 2).isEmpty());
+        QCOMPARE(role(e.keys(), 8, "hasGestures").toBool(), true); // only a double press
+        QVERIFY(e.setKeyAction(9, "keys", "f9", false, 1, 1).isEmpty());
+        QCOMPARE(role(e.keys(), 9, "hasGestures").toBool(), true); // only a long press
+        QVERIFY(role(e.keys(), 8, "gestureSummary").toString().startsWith("Twice:"));
+        QVERIFY(role(e.keys(), 9, "gestureSummary").toString().startsWith("Held:"));
+        QVERIFY(e.dirty());
+        QVERIFY(DeckStore::parseProfile(DeckStore::serializeProfile(e.profile())).ok());
+    }
+    void aGestureMayBeAPageNavigation()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyAction(3, "goto", "b", false, 1, 1).isEmpty());
+        QVERIFY(e.setKeyAction(3, "next", {}, false, 1, 2).isEmpty());
+        const DeckKeySpec *k = keyOf(e.profile(), "a", 3);
+        QVERIFY(k && !k->action && !k->nav); // no normal action: a tap does nothing
+        QVERIFY(k->longPress.nav && k->longPress.nav->op == NavAction::Goto && k->longPress.nav->page == "b");
+        QVERIFY(k->doublePress.nav && k->doublePress.nav->op == NavAction::Next);
+        QCOMPARE(role(e.keys(), 3, "longKind").toString(), QString("goto"));
+        QCOMPARE(role(e.keys(), 3, "longTarget").toString(), QString("b"));
+        QCOMPARE(role(e.keys(), 3, "doubleKind").toString(), QString("next"));
+        QVERIFY(!e.setKeyAction(3, "goto", "nowhere", false, 1, 1).isEmpty()); // a page that is not there
+    }
+    void aTextActionCanBeTheLongPress()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyTypeAction(3, "hello", true, "ctrl+shift+v", 1).isEmpty());
+        QVERIFY(e.keyTypeEnter(3, 1));
+        QCOMPARE(e.keyTypePaste(3, 1), QString("ctrl+shift+v"));
+        QVERIFY(!e.keyTypeEnter(3, 0)); // the normal press is not that key
+        QVERIFY(!e.keyTypeEnter(3, 2));
+        QCOMPARE(role(e.keys(), 3, "longKind").toString(), QString("text"));
+        QCOMPARE(role(e.keys(), 3, "longText").toString(), QString("hello"));
+        const DeckKeySpec *k = keyOf(e.profile(), "a", 3);
+        QVERIFY(!k->action); // only the slot was set
+        QVERIFY(!e.setKeyTypeAction(3, QString(), false, QString(), 2).isEmpty()); // an empty text is refused in a slot too
+    }
+    void noneClearsJustThatSlot()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyAction(3, "keys", "f5", false, 1).isEmpty());
+        QVERIFY(e.setKeyAction(3, "keys", "f6", false, 1, 1).isEmpty());
+        QVERIFY(e.setKeyAction(3, "keys", "f7", false, 1, 2).isEmpty());
+        QVERIFY(e.setKeyAction(3, "none", {}, false, 1, 1).isEmpty());
+        const DeckKeySpec *k = keyOf(e.profile(), "a", 3);
+        QVERIFY(k && k->action && k->doublePress.action && k->longPress.isEmpty());
+        QVERIFY(e.setKeyAction(3, "none", {}, false, 1, 0).isEmpty());
+        k = keyOf(e.profile(), "a", 3);
+        QVERIFY(k && !k->action && k->doublePress.action); // the double press is all that is left, and the key stays
+    }
+    void aKeyWithOnlyAGestureIsKeptAndAKeyWithNothingIsNot()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyAction(5, "keys", "f5", false, 1, 1).isEmpty()); // only a long press, no text, no picture, no normal action
+        QVERIFY(keyOf(e.profile(), "a", 5) != nullptr); // tidy() must not throw it away
+        QCOMPARE(role(e.keys(), 5, "hasContent").toBool(), true);
+        QVERIFY(e.setKeyAction(5, "none", {}, false, 1, 1).isEmpty());
+        QVERIFY(keyOf(e.profile(), "a", 5) == nullptr); // now there is nothing left
+        QVERIFY(!e.dirty());
+    }
+    void gesturesAreRefusedWithAReasonWhereTheyCannotWork()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        // a long or double press cannot be held
+        QString why = e.setKeyAction(3, "keys", "shift", true, 1, 1);
+        QVERIFY2(why.contains("held"), qPrintable(why));
+        QVERIFY(e.setKeyAction(3, "click", "left", true, 1, 2).contains("held"));
+        QVERIFY(e.setKeyAction(3, "scroll", "up", true, 2, 1).contains("held"));
+        QVERIFY(keyOf(e.profile(), "a", 3) == nullptr);
+        // the large cell takes none
+        why = e.setKeyAction(13, "keys", "f5", false, 1, 1);
+        QVERIFY2(why.contains("large cell"), qPrintable(why));
+        QVERIFY(e.setKeyAction(13, "keys", "f5", false, 1, 2).contains("large cell"));
+        QVERIFY(e.setKeyAction(13, "keys", "f5", false, 1).isEmpty()); // its normal action is fine
+        // a key that holds its normal action cannot get a gesture ...
+        QVERIFY(e.setKeyAction(4, "keys", "shift", true, 1).isEmpty());
+        why = e.setKeyAction(4, "keys", "f5", false, 1, 1);
+        QVERIFY2(why.contains("Hold"), qPrintable(why));
+        QVERIFY(e.setKeyAction(4, "keys", "f5", false, 1, 2).contains("Hold"));
+        // ... and a key with a gesture cannot hold
+        QVERIFY(e.setKeyAction(5, "keys", "f1", false, 1).isEmpty());
+        QVERIFY(e.setKeyAction(5, "keys", "f5", false, 1, 1).isEmpty());
+        why = e.setKeyAction(5, "keys", "shift", true, 1, 0);
+        QVERIFY2(why.contains("long or double"), qPrintable(why));
+        QVERIFY(e.setKeyAction(5, "click", "left", true, 1, 0).contains("long or double"));
+        // a way of pressing that does not exist
+        QVERIFY(!e.setKeyAction(5, "keys", "f5", false, 1, 3).isEmpty());
+        QVERIFY(!e.setKeyAction(5, "keys", "f5", false, 1, -1).isEmpty());
+        // nothing that was refused changed anything, and what is there is a valid profile
+        const DeckKeySpec *k4 = keyOf(e.profile(), "a", 4);
+        QVERIFY(k4 && k4->action->hold && k4->longPress.isEmpty());
+        const DeckKeySpec *k5 = keyOf(e.profile(), "a", 5);
+        QVERIFY(k5 && !k5->action->hold && k5->longPress.action);
+        QVERIFY(DeckStore::parseProfile(DeckStore::serializeProfile(e.profile())).ok());
+    }
+    void aTapThatNeedsNoHoldCanBeTurnedIntoOneThatDoesOnlyAfterTheGesturesGo()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyAction(5, "keys", "f1", false, 1).isEmpty());
+        QVERIFY(e.setKeyAction(5, "keys", "f5", false, 1, 2).isEmpty());
+        QVERIFY(!e.setKeyAction(5, "keys", "shift", true, 1).isEmpty()); // refused while the double press is there
+        QVERIFY(e.setKeyAction(5, "none", {}, false, 1, 2).isEmpty());
+        QVERIFY(e.setKeyAction(5, "keys", "shift", true, 1).isEmpty()); // and fine once it is gone
+    }
+    void gesturesTravelWithTheKeyWhenKeysAreSwapped()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyAction(2, "keys", "f1", false, 1).isEmpty());
+        QVERIFY(e.setKeyAction(2, "keys", "f2", false, 1, 1).isEmpty());
+        QVERIFY(e.setKeyAction(7, "keys", "f3", false, 1, 2).isEmpty()); // a key with only a gesture
+        e.moveKey(2, 7);
+        const DeckKeySpec *a = keyOf(e.profile(), "a", 7);
+        const DeckKeySpec *b = keyOf(e.profile(), "a", 2);
+        QVERIFY(a && a->action && a->longPress.action); // key 2 is now key 7, gestures and all
+        QVERIFY(b && !b->action && b->doublePress.action); // and the other way round
+        e.moveKey(7, 9); // into an empty place
+        QVERIFY(keyOf(e.profile(), "a", 9) && keyOf(e.profile(), "a", 9)->longPress.action);
+        QVERIFY(keyOf(e.profile(), "a", 7) == nullptr);
+        // two keys that have nothing but a gesture still swap (they are not blank)
+        QVERIFY(e.setKeyAction(10, "keys", "f8", false, 1, 1).isEmpty());
+        e.moveKey(10, 11);
+        QVERIFY(keyOf(e.profile(), "a", 11) && keyOf(e.profile(), "a", 11)->longPress.action);
+    }
+    void deletingAPageClearsTheGesturesThatLeadToItAndTheyAreCounted()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyAction(3, "goto", "c", false, 1, 1).isEmpty());
+        QVERIFY(e.setKeyAction(4, "folder", "c", false, 1, 2).isEmpty());
+        QVERIFY(e.setKeyAction(5, "goto", "c", false, 1).isEmpty()); // an ordinary one, for comparison
+        QCOMPARE(e.pageReferences("c"), 3);
+        QCOMPARE(e.removePage("c"), 3);
+        QVERIFY(keyOf(e.profile(), "a", 3) == nullptr || keyOf(e.profile(), "a", 3)->longPress.isEmpty());
+        QVERIFY(keyOf(e.profile(), "a", 4) == nullptr || keyOf(e.profile(), "a", 4)->doublePress.isEmpty());
+        QVERIFY(DeckStore::parseProfile(DeckStore::serializeProfile(e.profile())).ok()); // nothing points at the page that is gone
+    }
+    void editingASlotTellsThePanelAboutThatKeyOnly()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QSignalSpy rows(e.keys(), &QAbstractItemModel::dataChanged);
+        QVERIFY(e.setKeyAction(6, "keys", "f5", false, 1, 1).isEmpty());
+        QVERIFY(rows.count() >= 1);
+        QCOMPARE(rows.last()[0].toModelIndex().row(), 6);
+    }
+
     // --- the large cell's caption -----------------------------------------------------------------------------------
     void theLargeCellCaptionIsSetReadAndClearedLikeAnyEdit()
     {

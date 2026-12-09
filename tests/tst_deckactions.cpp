@@ -95,6 +95,53 @@ DeckKeySpec actionKey(int index, const Action &a)
     k.action = a;
     return k;
 }
+// A key with a normal action and, when given, a long and a double press one. (A Keys action: its key code shows which one ran.)
+DeckKeySpec gestureKey(int index, int normalCode, int longCode = 0, int doubleCode = 0)
+{
+    DeckKeySpec k;
+    k.index = index;
+    if (normalCode)
+        k.action = keysAction({normalCode});
+    if (longCode)
+        k.longPress.action = keysAction({longCode});
+    if (doubleCode)
+        k.doublePress.action = keysAction({doubleCode});
+    return k;
+}
+// What was typed, as the key codes that went down, in order.
+QList<int> pressedCodes(const QList<std::pair<int, bool>> &events)
+{
+    QList<int> out;
+    for (const auto &e : events)
+        if (e.second)
+            out << e.first;
+    return out;
+}
+// Sets (or removes) the two environment variables for the time of a test.
+struct EnvGuard {
+    EnvGuard(const char *a, const char *b)
+    {
+        set("KDECK_LONG_PRESS_MS", a);
+        set("KDECK_DOUBLE_PRESS_MS", b);
+    }
+    ~EnvGuard()
+    {
+        qunsetenv("KDECK_LONG_PRESS_MS");
+        qunsetenv("KDECK_DOUBLE_PRESS_MS");
+    }
+    static void set(const char *name, const char *value)
+    {
+        if (value)
+            qputenv(name, value);
+        else
+            qunsetenv(name);
+    }
+};
+
+constexpr int LongMs = 120;
+constexpr int DoubleMs = 100;
+constexpr int Slack = 30;
+
 // Page a: key 0 = next, key 3 = hold F9.  Page b: key 0 = F5, key 1 = prev, key 13 = goto a.
 DeckProfile twoPageProfile()
 {
@@ -152,6 +199,251 @@ private Q_SLOTS:
         svc = nullptr;
     }
 
+
+    // --- long press and double press ---------------------------------------------------------------------------
+    // One profile with two pages for most of these. Page a: key 5 has F1 (normal), F2 (long) and F3 (double); key 6 has F4 only; key 7
+    // has only a double press (F6); key 8 has a normal F7 and a long press that goes to page b. Page b: key 5 has F10 and F11.
+    DeckProfile gesturesProfile()
+    {
+        DeckProfile p = DeckStore::defaultProfile();
+        DeckPage a, b;
+        a.id = "a";
+        b.id = "b";
+        DeckKeySpec nav8 = gestureKey(8, KEY_F7);
+        nav8.longPress.nav = NavAction{NavAction::Goto, "b"};
+        a.keys = {gestureKey(5, KEY_F1, KEY_F2, KEY_F3), actionKey(6, keysAction({KEY_F4})), gestureKey(7, 0, 0, KEY_F6), nav8, navKey(0, NavAction::Goto, "b")};
+        b.keys = {gestureKey(5, KEY_F10, KEY_F11), navKey(1, NavAction::Goto, "a")};
+        p.pages = {a, b};
+        p.start = "a";
+        return p;
+    }
+    void startGestures()
+    {
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), gesturesProfile()));
+        connectDevice();
+        actions->gestures()->setTimings({LongMs, DoubleMs});
+    }
+    void tap(int key) { world.last()->inject(keyReport(key, true)); world.last()->inject(keyReport(key, false)); }
+    void down(int key) { world.last()->inject(keyReport(key, true)); }
+    void up(int key) { world.last()->inject(keyReport(key, false)); }
+
+    void aKeyWithAGestureActsOnTheTapWhenItComesUpAndAfterTheWait()
+    {
+        startGestures();
+        down(5);
+        QVERIFY(sender.events.isEmpty()); // not on the press: it could become a long press
+        up(5);
+        QVERIFY(sender.events.isEmpty()); // and it could still become a double press
+        QTRY_COMPARE_WITH_TIMEOUT(pressedCodes(sender.events), (QList<int>{KEY_F1}), DoubleMs + 500);
+        QVERIFY(sender.down().isEmpty());
+    }
+    void aLongPressRunsTheLongActionWhileTheKeyIsStillHeldAndNotTheNormalOne()
+    {
+        startGestures();
+        down(5);
+        QTRY_COMPARE_WITH_TIMEOUT(pressedCodes(sender.events), (QList<int>{KEY_F2}), LongMs + 500);
+        up(5);
+        QTest::qWait(DoubleMs + Slack);
+        QCOMPARE(pressedCodes(sender.events), (QList<int>{KEY_F2})); // nothing else follows the release
+    }
+    void aDoublePressRunsTheDoubleActionOnceAndNotTheNormalOne()
+    {
+        startGestures();
+        tap(5);
+        down(5);
+        QCOMPARE(pressedCodes(sender.events), (QList<int>{KEY_F3})); // at the second press
+        up(5);
+        QTest::qWait(DoubleMs + Slack);
+        QCOMPARE(pressedCodes(sender.events), (QList<int>{KEY_F3}));
+    }
+    void aKeyWithOnlyADoublePressDoesNothingOnATap()
+    {
+        startGestures();
+        tap(7);
+        QTest::qWait(DoubleMs + Slack);
+        QVERIFY(sender.events.isEmpty());
+        tap(7);
+        down(7);
+        QCOMPARE(pressedCodes(sender.events), (QList<int>{KEY_F6}));
+        up(7);
+    }
+    void keysWithoutGesturesStillActOnThePressAtOnce()
+    {
+        startGestures();
+        down(6);
+        QCOMPARE(pressedCodes(sender.events), (QList<int>{KEY_F4})); // no waiting for keys that have nothing to wait for
+        up(6);
+        QVERIFY(sender.down().isEmpty());
+    }
+    void aGestureMayMoveTheDeck()
+    {
+        startGestures();
+        down(8); // a long press goes to page b
+        QTRY_COMPARE_WITH_TIMEOUT(svc->currentPage(), QString("b"), LongMs + 500);
+        QVERIFY(sender.events.isEmpty()); // and it did not type anything
+        up(8);
+        QTest::qWait(DoubleMs + Slack);
+        QCOMPARE(svc->currentPage(), QString("b"));
+        QVERIFY(sender.events.isEmpty()); // the release on the new page does nothing
+    }
+    void aTapOnAKeyWithAGestureStillRunsTheNormalActionOfTheKey()
+    {
+        startGestures();
+        tap(8);
+        QCOMPARE(svc->currentPage(), QString("a")); // tap on a key that has a long press: its F7 runs, at the release
+        QCOMPARE(pressedCodes(sender.events), (QList<int>{KEY_F7}));
+    }
+    // A page key moves the deck when it goes down, so the release arrives on the new page, where the same key has gestures.
+    void theReleaseOfAPageKeyOnAPageWhereThatKeyHasGesturesDoesNothing()
+    {
+        startGestures();
+        down(0); // key 0 of page a goes to page b ... where key 0 is not special; use key 5, which is, on page b
+        QCOMPARE(svc->currentPage(), QString("b"));
+        up(0);
+        QVERIFY(sender.events.isEmpty());
+        // and the same with a key that is a page key on one page and has gestures on the next
+        QVERIFY(svc->navigate(NavAction{NavAction::Goto, "a"}));
+        sender.events.clear();
+        DeckProfile p = gesturesProfile();
+        p.pages[0].keys.append(navKey(9, NavAction::Goto, "b")); // page a: key 9 goes to b
+        p.pages[1].keys.append(gestureKey(9, KEY_F12, KEY_F9));  // page b: key 9 has gestures
+        QVERIFY(svc->updateProfile(p));
+        down(9);
+        QCOMPARE(svc->currentPage(), QString("b"));
+        up(9); // its release must not be taken for a tap of page b's key 9
+        QTest::qWait(DoubleMs + LongMs + Slack);
+        QVERIFY(sender.events.isEmpty());
+    }
+    // The detector is reset when what it was configured with changes, so a press made on one page is never acted on as another's.
+    void aTapThatWasWaitingWhenThePageChangedIsDropped()
+    {
+        startGestures();
+        down(5);
+        up(5); // a tap of page a's key 5 waits for a second press
+        QVERIFY(svc->navigate(NavAction{NavAction::Goto, "b"})); // page b's key 5 does other things
+        QTest::qWait(DoubleMs + LongMs + Slack);
+        QVERIFY(sender.events.isEmpty()); // neither page a's F1 nor page b's F10
+    }
+    void aLongPressInProgressWhenThePageChangesIsDropped()
+    {
+        startGestures();
+        down(5);
+        QTest::qWait(LongMs / 2);
+        QVERIFY(svc->navigate(NavAction{NavAction::Goto, "b"}));
+        QTest::qWait(LongMs + Slack);
+        QVERIFY(sender.events.isEmpty());
+        up(5); // and the release of that press is a stray one on page b
+        QTest::qWait(DoubleMs + Slack);
+        QVERIFY(sender.events.isEmpty());
+    }
+    void aChangeThatDoesNotTouchTheGesturesDoesNotDisturbOneInProgress()
+    {
+        startGestures();
+        down(5);
+        QTest::qWait(LongMs / 3);
+        QVERIFY(svc->setBrightness(33)); // a settings change that tells everyone, but changes nothing a gesture depends on
+        DeckProfile p = svc->profile();
+        p.pages[0].keys[1].action = keysAction({KEY_F5}); // another key of the same page, one without gestures
+        QVERIFY(svc->updateProfile(p));
+        QTRY_COMPARE_WITH_TIMEOUT(pressedCodes(sender.events), (QList<int>{KEY_F2}), LongMs + 500); // the long press still comes
+        up(5);
+    }
+    void editingAGestureActionTakesEffectForTheNextPress()
+    {
+        startGestures();
+        DeckProfile p = svc->profile();
+        p.pages[0].keys[0].longPress.action = keysAction({KEY_F8}); // key 5's long press is now F8
+        QVERIFY(svc->updateProfile(p));
+        down(5);
+        QTRY_COMPARE_WITH_TIMEOUT(pressedCodes(sender.events), (QList<int>{KEY_F8}), LongMs + 500);
+        up(5);
+    }
+    void theDeviceGoingAwayDropsAGestureInProgress()
+    {
+        startGestures();
+        down(5);
+        world.last()->unplug();
+        QTest::qWait(LongMs + Slack);
+        QVERIFY(sender.events.isEmpty()); // the long press that was coming is not delivered for a deck that is gone
+        // and the same for a tap that was waiting for a second press
+        world.paths = {"/dev/hidraw15"};
+        svc->manager()->scanNow();
+        QCOMPARE(svc->manager()->state(), DeckManager::Connected);
+        tap(5);
+        world.last()->unplug();
+        QTest::qWait(DoubleMs + Slack);
+        QVERIFY(sender.events.isEmpty());
+    }
+    void aGestureActionThatFailsIsReportedLikeAKeyPress()
+    {
+        DeckProfile p = gesturesProfile();
+        p.pages[0].keys[0].longPress.action = *Action::fromOpenTarget(QStringLiteral("https://example.com/"));
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), p));
+        connectDevice();
+        actions->gestures()->setTimings({LongMs, DoubleMs});
+        actions->engine()->setLauncher([](const QString &, const QStringList &) { return false; });
+        QSignalSpy reported(actions, &DeckActions::errorReported);
+        down(5);
+        QTRY_COMPARE_WITH_TIMEOUT(reported.count(), 1, LongMs + 500);
+        QVERIFY(reported[0][0].toString().contains("example.com"));
+        up(5);
+    }
+    void severalKeysWithGesturesAreIndependent()
+    {
+        startGestures();
+        down(5);
+        tap(7); // a tap on another key while key 5 is down
+        down(7);
+        QTRY_COMPARE_WITH_TIMEOUT(pressedCodes(sender.events), (QList<int>{KEY_F6, KEY_F2}), LongMs + 500);
+        up(7);
+        up(5);
+    }
+
+    // The two times can be set from the environment (for trying them out on a real deck, and for tests): KDECK_LONG_PRESS_MS and
+    // KDECK_DOUBLE_PRESS_MS. Anything that is not a sensible number is ignored.
+    KeyGestures::Timings timesFor(const char *longMs, const char *doubleMs)
+    {
+        EnvGuard env(longMs, doubleMs);
+        World w2;
+        DeckService s2(w2.hooks(), dir.filePath("other.json"));
+        FakeSender sender2;
+        DeckActions a2(&s2, &sender2);
+        return a2.gestures()->timings();
+    }
+    void theTimesAreTheStudioDefaultsUnlessTheEnvironmentSaysOtherwise()
+    {
+        auto t = timesFor(nullptr, nullptr);
+        QCOMPARE(t.longMs, 600);
+        QCOMPARE(t.doubleMs, 300);
+        t = timesFor("450", "220");
+        QCOMPARE(t.longMs, 450);
+        QCOMPARE(t.doubleMs, 220);
+        t = timesFor("800", nullptr); // each on its own
+        QCOMPARE(t.longMs, 800);
+        QCOMPARE(t.doubleMs, 300);
+        t = timesFor(nullptr, "150");
+        QCOMPARE(t.longMs, 600);
+        QCOMPARE(t.doubleMs, 150);
+    }
+    void nonsenseInTheEnvironmentIsIgnored()
+    {
+        for (const char *bad : {"", "abc", "12x", "-5", "0", "1e3", "999999999999", "0x20"}) {
+            const auto t = timesFor(bad, bad);
+            QVERIFY2(t.longMs == 600 && t.doubleMs == 300, bad);
+        }
+        // just outside each limit (a number that is fine for one of the two can be too small or too big for the other)
+        auto t = timesFor("99", "49");
+        QVERIFY(t.longMs == 600 && t.doubleMs == 300);
+        t = timesFor("5001", "2001");
+        QVERIFY(t.longMs == 600 && t.doubleMs == 300);
+        t = timesFor("99", "99"); // 99 is too short for a long press, but fine for the wait for a second press
+        QVERIFY(t.longMs == 600 && t.doubleMs == 99);
+        // the edges that are allowed
+        QCOMPARE(timesFor("100", "50").longMs, 100);
+        QCOMPARE(timesFor("100", "50").doubleMs, 50);
+        QCOMPARE(timesFor("5000", "2000").longMs, 5000);
+        QCOMPARE(timesFor("5000", "2000").doubleMs, 2000);
+    }
 
     // --- pages -----------------------------------------------------------------------------
     void aNavigationKeyChangesThePageAndDoesNotTypeAnything()

@@ -5,6 +5,7 @@
 
 #include "actionengine.h"
 #include "deckservice.h"
+#include "keygestures.h"
 #include "klipperclipboard.h"
 
 // Makes the keys of the deck do things: key events from the service go to the ActionEngine, the engine's
@@ -17,6 +18,7 @@ public:
     DeckActions(DeckService *service, InputSender *sender, QObject *parent = nullptr);
 
     ActionEngine *engine() { return &m_engine; }
+    KeyGestures *gestures() { return &m_gestures; } // its times can be changed (tests)
     QString error() const { return m_engine.error(); }
 
 Q_SIGNALS:
@@ -26,8 +28,15 @@ Q_SIGNALS:
 private:
     void refreshBindings();
     void onKey(const D200::ButtonEvent &event);
+    void onGesture(int key, KeyGestures::Gesture what);
 
     DeckService *m_service;
     KlipperClipboard m_clipboard; // for Text actions
     ActionEngine m_engine;
+    // Keys with a long or a double press are looked after by m_gestures instead of acting on the press. m_layout is what it was
+    // configured with, compared as a value: it is replaced (and what was in progress dropped) only when a binding a gesture depends
+    // on changes, so a brightness change never resets a press in progress and a press made on one page is never acted on as
+    // another page's.
+    KeyGestures m_gestures;
+    DeckStore::GestureLayout m_layout;
 };

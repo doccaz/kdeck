@@ -62,6 +62,7 @@ public:
     void refreshKey(int index); // one cell changed
 
 private:
+    QString bindingSummary(const KeyBinding &binding) const; // "Next page", "Go to Games", what an action does ...
     ProfileEditor *m_editor;
 };
 
@@ -199,13 +200,16 @@ public:
     //   text for open: a web address or a path; for launch: an application's desktop id.
     //   text: the combination (keys), left/middle/right (click), up/down/left/right (scroll), the command (run),
     //   the steps (macro), "Title | body" (notify) or the page id (goto, folder). hold: keep it down while the key is held. amount: scroll notches.
-    Q_INVOKABLE QString setKeyAction(int index, const QString &kind, const QString &text, bool hold, int amount);
+    // `slot` is the way of pressing the key: 0 the normal press (the default), 1 held for a while, 2 pressed twice. The second and
+    // third take the same kinds of action as the first but never a hold, and a key that has either acts when it comes UP, so it
+    // cannot hold its own action either (the reason is the returned text). The large cell takes none.
+    Q_INVOKABLE QString setKeyAction(int index, const QString &kind, const QString &text, bool hold, int amount, int slot = 0);
     // Typed text, which has more to it than the other kinds: the text (any characters; it is pasted through the clipboard), whether to
     // press Enter afterwards, and the shortcut that pastes in the target program ("ctrl+v", or empty for that; "ctrl+shift+v" in
     // terminals). Returns an explanation when it refuses, and an empty string when it worked.
-    Q_INVOKABLE QString setKeyTypeAction(int index, const QString &text, bool enter, const QString &paste);
-    Q_INVOKABLE bool keyTypeEnter(int index) const;
-    Q_INVOKABLE QString keyTypePaste(int index) const; // "ctrl+v" for a key that is not a text key
+    Q_INVOKABLE QString setKeyTypeAction(int index, const QString &text, bool enter, const QString &paste, int slot = 0);
+    Q_INVOKABLE bool keyTypeEnter(int index, int slot = 0) const;
+    Q_INVOKABLE QString keyTypePaste(int index, int slot = 0) const; // "ctrl+v" for a key that is not a text key
     Q_INVOKABLE void clearKey(int index);
     // Swaps everything on two keys of the page being edited. The large cell is not a key, so an index
     // of 13 does nothing. Two empty slots do nothing either.
@@ -241,6 +245,7 @@ Q_SIGNALS:
 private:
     DeckPage *selectedPageData();
     DeckKeySpec *keyForEdit(int index); // creates an empty entry when there is none
+    QString storeBinding(int index, int slot, const KeyBinding &binding); // checks the rules of the ways of pressing, then stores
     void tidy();
     // After a change: models and signals. keyIndex: >= 0 one cell changed; -1 the cells of the selected page changed;
     // -2 only shared settings changed; -3 only page rows changed (a name, the start page).

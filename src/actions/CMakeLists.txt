@@ -7,6 +7,7 @@ add_library(kdeck_actions STATIC
     actionengine.h actionengine.cpp
     desktopapps.h desktopapps.cpp
     inputsender.h
+    keygestures.h keygestures.cpp
     uinputsender.h uinputsender.cpp)
 target_include_directories(kdeck_actions PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(kdeck_actions PUBLIC Qt6::Core)
