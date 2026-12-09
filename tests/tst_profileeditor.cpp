@@ -854,6 +854,68 @@ private Q_SLOTS:
         QVERIFY(DeckStore::parseProfile(DeckStore::serializeProfile(e.profile())).ok());
     }
     // A key that follows OBS shows OBS's state, so pressing it must not also move its look (the store refuses that combination).
+    // The ops with a second name need a way to give it, and every op has a kind of its own.
+    void everyObsOpIsAKindAndASourceTakesItsSceneToo()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        for (const char *kind : {"obs-replaybuffer", "obs-savereplay", "obs-transition", "obs-screenshot"}) {
+            QVERIFY2(e.setKeyObsAction(2, kind, {}, {}).isEmpty(), kind);
+            QCOMPARE(role(e.keys(), 2, "kind").toString(), QString(kind));
+        }
+        for (const char *kind : {"obs-scenetransition", "obs-previewscene", "obs-scenecollection", "obs-profile"}) {
+            QVERIFY2(e.setKeyObsAction(2, kind, "Name", {}).isEmpty(), kind);
+            QCOMPARE(role(e.keys(), 2, "kind").toString(), QString(kind));
+            QCOMPARE(role(e.keys(), 2, "actionText").toString(), QString("Name"));
+            QVERIFY(e.keyObsScene(2).isEmpty());
+        }
+        QVERIFY(!e.setKeyObsAction(2, "obs-profile", "", {}).isEmpty()); // a name is needed
+        // a source: its name and its scene
+        QVERIFY(e.setKeyObsAction(2, "obs-source", "Webcam", "Game").isEmpty());
+        QCOMPARE(role(e.keys(), 2, "kind").toString(), QString("obs-source"));
+        QCOMPARE(role(e.keys(), 2, "actionText").toString(), QString("Webcam"));
+        QCOMPARE(e.keyObsScene(2), QString("Game"));
+        QCOMPARE(role(e.keys(), 2, "summary").toString(), QString("OBS: show or hide Webcam in Game"));
+        const QString before = QString::fromUtf8(DeckStore::serializeProfile(e.profile()));
+        const QString noScene = e.setKeyObsAction(2, "obs-source", "Webcam", "  ");
+        QVERIFY2(noScene.contains("scene", Qt::CaseInsensitive), qPrintable(noScene));
+        QVERIFY(e.setKeyObsAction(2, "obs-source", "", "Game").contains("source", Qt::CaseInsensitive));
+        QVERIFY(e.setKeyObsAction(2, "obs-nothing", "x", "y").contains("obs-nothing"));
+        QCOMPARE(QString::fromUtf8(DeckStore::serializeProfile(e.profile())), before); // refused: nothing changed
+        // the gesture slots take them too, each with its own scene
+        QVERIFY(e.setKeyObsAction(2, "obs-source", "Mic cam", "Talk", 1).isEmpty());
+        QCOMPARE(e.keyObsScene(2, 1), QString("Talk"));
+        QCOMPARE(e.keyObsScene(2, 0), QString("Game"));
+        QVERIFY(e.keyObsScene(2, 2).isEmpty());
+        QVERIFY(DeckStore::parseProfile(DeckStore::serializeProfile(e.profile())).ok());
+        // setKeyAction still reaches the ops that take one name
+        QVERIFY(e.setKeyAction(3, "obs-scenecollection", "Main", false, 1).isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 3)->action->obsOp, Action::ObsSceneCollection);
+    }
+    // A momentary action has no state to show, so such a key may cycle; the others may not.
+    void aMomentaryObsKeyMayCycleAndOneThatShowsStateMayNot()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyText(3, "x").isEmpty());
+        QCOMPARE(e.addKeyLook(3), 1);
+        for (const char *kind : {"obs-savereplay", "obs-transition", "obs-screenshot"}) {
+            QVERIFY2(e.setKeyObsAction(3, kind, {}, {}).isEmpty(), kind);
+            QVERIFY2(e.setKeyCycle(3, true).isEmpty(), kind);
+            QVERIFY(keyOf(e.profile(), "a", 3)->cycle);
+            QVERIFY(DeckStore::parseProfile(DeckStore::serializeProfile(e.profile())).ok());
+            QVERIFY(e.setKeyCycle(3, false).isEmpty());
+        }
+        QVERIFY(e.setKeyObsAction(3, "obs-savereplay", {}, {}).isEmpty());
+        QVERIFY(e.setKeyCycle(3, true).isEmpty());
+        // a state-showing action cannot be put on a key that cycles, nor can a key with one cycle
+        QVERIFY(e.setKeyObsAction(3, "obs-replaybuffer", {}, {}).contains("OBS"));
+        QVERIFY(e.setKeyObsAction(3, "obs-source", "Cam", "Game").contains("OBS"));
+        QVERIFY(keyOf(e.profile(), "a", 3)->action->obsOp == Action::ObsSaveReplay);
+        QVERIFY(e.setKeyCycle(3, false).isEmpty());
+        QVERIFY(e.setKeyObsAction(3, "obs-replaybuffer", {}, {}).isEmpty());
+        QVERIFY(e.setKeyCycle(3, true).contains("OBS"));
+    }
     void aKeyThatControlsObsAndACyclingKeyAreNotTheSameKey()
     {
         ProfileEditor e;

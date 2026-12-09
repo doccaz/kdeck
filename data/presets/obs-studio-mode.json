@@ -1,0 +1,126 @@
+{
+  "version": 2,
+  "name": "OBS Studio Mode",
+  "description": "Run a show in Studio Mode: turn it on, put a scene in the preview, choose Cut or Fade and send it live with the Transition key, with a screenshot and Record on the side. Rename the scene to match yours. Enable OBS's WebSocket server first (Tools > WebSocket Server Settings) and enter its address and password on the Settings tab. A key shows its second picture while that is on, live or active.",
+  "start": "obs",
+  "pages": [
+    {
+      "id": "obs",
+      "name": "OBS Studio Mode",
+      "keys": [
+        {
+          "index": 0,
+          "text": "Studio mode",
+          "icon": "theme:view-split-left-right",
+          "action": {
+            "type": "obs",
+            "op": "studiomode"
+          },
+          "looks": [
+            {
+              "text": "Studio on",
+              "icon": "theme:view-split-left-right"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "text": "Transition",
+          "icon": "theme:media-skip-forward",
+          "action": {
+            "type": "obs",
+            "op": "transition"
+          }
+        },
+        {
+          "index": 2,
+          "text": "Cut",
+          "icon": "theme:edit-cut",
+          "action": {
+            "type": "obs",
+            "op": "scenetransition",
+            "name": "Cut"
+          },
+          "looks": [
+            {
+              "text": "Cut chosen",
+              "icon": "theme:edit-cut"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "text": "Fade",
+          "icon": "theme:layer-visible-on",
+          "action": {
+            "type": "obs",
+            "op": "scenetransition",
+            "name": "Fade"
+          },
+          "looks": [
+            {
+              "text": "Fade chosen",
+              "icon": "theme:layer-visible-off"
+            }
+          ]
+        },
+        {
+          "index": 5,
+          "text": "Preview",
+          "icon": "theme:view-preview",
+          "action": {
+            "type": "obs",
+            "op": "previewscene",
+            "name": "Scene"
+          },
+          "looks": [
+            {
+              "text": "Previewing",
+              "icon": "theme:view-preview"
+            }
+          ]
+        },
+        {
+          "index": 6,
+          "text": "Live",
+          "icon": "theme:view-presentation",
+          "action": {
+            "type": "obs",
+            "op": "scene",
+            "name": "Scene"
+          },
+          "looks": [
+            {
+              "text": "On air",
+              "icon": "theme:view-presentation"
+            }
+          ]
+        },
+        {
+          "index": 8,
+          "text": "Record",
+          "icon": "theme:media-record",
+          "action": {
+            "type": "obs",
+            "op": "record"
+          },
+          "looks": [
+            {
+              "text": "Recording",
+              "icon": "theme:media-playback-stop"
+            }
+          ]
+        },
+        {
+          "index": 9,
+          "text": "Screenshot",
+          "icon": "theme:camera-photo",
+          "action": {
+            "type": "obs",
+            "op": "screenshot"
+          }
+        }
+      ]
+    }
+  ]
+}

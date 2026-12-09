@@ -83,7 +83,8 @@ private Q_SLOTS:
         QVERIFY2(!id.contains("authentication"), "no password: nothing to prove");
         // the events it wants: general, scenes, inputs, outputs, UI; never the ones that come many times a second
         const int sub = id.value("eventSubscriptions").toInt(-1);
-        QCOMPARE(sub, (1 << 0) | (1 << 2) | (1 << 3) | (1 << 6) | (1 << 10));
+        // general, config (the current collection and profile), scenes, inputs, transitions, outputs, scene items, UI
+        QCOMPARE(sub, (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 6) | (1 << 7) | (1 << 10));
         QCOMPARE(sub & 0xF0000, 0);
         QCOMPARE(obs->subprotocol(), QString("obswebsocket.json"));
         QVERIFY(states.count() >= 2); // Connecting, Connected
@@ -294,6 +295,57 @@ private Q_SLOTS:
         QTRY_VERIFY(lost.count() >= 1); // it leaves Connected for a few ms only, so the signal is what is watched
         QTRY_VERIFY_WITH_TIMEOUT(client->connected(), 3000);
         QVERIFY2(t.elapsed() < 150, qPrintable(QString::number(t.elapsed()))); // the short wait, not the 480 ms it had grown to
+    }
+    // OBS blocks on some requests (a scene collection change) for longer than an answer normally takes: those ask for a longer wait.
+    void aRequestCanAskForALongerWaitThanTheUsualOne()
+    {
+        obs->delay("Slow", 600);
+        connectToFake();
+        QTRY_VERIFY(client->connected());
+        Got usual, longer;
+        client->request("Slow", {}, into(usual));                   // the 400 ms of these tests
+        client->request("Slow", {}, into(longer), 3000);          // asked to wait
+        QTRY_VERIFY_WITH_TIMEOUT(usual.called, 2000);
+        QVERIFY(!usual.ok);
+        QVERIFY2(usual.error.contains("answer", Qt::CaseInsensitive), qPrintable(usual.error));
+        QTRY_VERIFY_WITH_TIMEOUT(longer.called && longer.ok, 3000);
+        QCOMPARE(longer.times, 1);
+    }
+    // 207 "not ready" is what OBS answers while it changes scene collection or exits: say that, and that it passes.
+    void aNotReadyAnswerSaysOBSIsBusyAndToTryAgain()
+    {
+        obs->setScript([](const QString &, const QJsonObject &) {
+            FakeObs::Answer a;
+            a.code = 207;
+            a.comment = "The server is not ready to handle the request.";
+            return a;
+        });
+        connectToFake();
+        QTRY_VERIFY(client->connected());
+        Got g;
+        client->request("GetVersion", {}, into(g));
+        QTRY_VERIFY(g.called);
+        QVERIFY(!g.ok);
+        QVERIFY2(g.error.contains("busy", Qt::CaseInsensitive) && g.error.contains("again", Qt::CaseInsensitive), qPrintable(g.error));
+        QVERIFY(client->connected()); // it is not a lost connection
+    }
+    // A screenshot comes back as one big message: nothing may cut it short.
+    void aVeryLargeAnswerIsReceivedWhole()
+    {
+        const QString big(6 * 1024 * 1024, QLatin1Char('A')); // 6 MB of base64
+        obs->setScript([&big](const QString &, const QJsonObject &) {
+            FakeObs::Answer a;
+            a.data = QJsonObject{{"imageData", big}};
+            return a;
+        });
+        connectToFake();
+        QTRY_VERIFY(client->connected());
+        Got g;
+        client->request("GetSourceScreenshot", {}, into(g), 20000);
+        QTRY_VERIFY_WITH_TIMEOUT(g.called, 20000);
+        QVERIFY2(g.ok, qPrintable(g.error));
+        QCOMPARE(g.data.value("imageData").toString().size(), big.size());
+        QVERIFY(client->connected());
     }
     // "Try now": a person who has just enabled the server in OBS should not wait out a long retry period.
     void retryNowConnectsAtOnceWhileWaitingForARetry()

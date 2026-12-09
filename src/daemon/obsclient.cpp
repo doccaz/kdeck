@@ -14,12 +14,15 @@
 namespace {
 // obs-websocket v5 opcodes
 enum Op { Hello = 0, Identify = 1, Identified = 2, Event = 5, RequestOp = 6, RequestResponse = 7 };
-// The events KDeck listens to: General, Scenes, Inputs, Outputs and Ui. Never the high-volume ones (volume meters and the like,
-// many times a second), and none of the rest (filters, transitions, scene items, media), which no key shows.
-constexpr int Subscriptions = (1 << 0) | (1 << 2) | (1 << 3) | (1 << 6) | (1 << 10);
+// The events KDeck listens to: General, Config (the current scene collection and profile), Scenes, Inputs, Transitions, Outputs, SceneItems
+// (a source shown or hidden) and Ui. Never the high-volume ones (volume meters, a scene item's transform: many times a second), and none of
+// the rest (filters, media), which no key shows.
+constexpr int Subscriptions = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 6) | (1 << 7) | (1 << 10);
 constexpr int RpcVersion = 1;
+constexpr quint64 MaxMessageBytes = 64ull * 1024 * 1024;
 constexpr int AuthenticationFailed = 4009; // the WebSocket close code of a failed Identify
 constexpr int Success = 100;               // RequestStatus::Success
+constexpr int NotReady = 207;              // RequestStatus::NotReady: OBS is changing scene collection or exiting
 
 QString frame(int op, const QJsonObject &d)
 {
@@ -134,6 +137,7 @@ void ObsClient::connectNow()
     m_gotHello = false;
     setState(Connecting);
     auto *s = new QWebSocket(QStringLiteral("KDeck"), QWebSocketProtocol::VersionLatest, this);
+    s->setMaxAllowedIncomingMessageSize(MaxMessageBytes); // a screenshot of a large canvas is one message
     m_socket = s;
     connect(s, &QWebSocket::textMessageReceived, this, &ObsClient::onText);
     connect(s, &QWebSocket::errorOccurred, this, [this, s] {
@@ -215,7 +219,10 @@ void ObsClient::onText(const QString &text)
             p.reply(true, d.value(QStringLiteral("responseData")).toObject(), QString());
         } else {
             const QString comment = status.value(QStringLiteral("comment")).toString();
-            p.reply(false, QJsonObject(), comment.isEmpty() ? i18n("OBS refused the request (code %1)", code) : comment);
+            if (code == NotReady)
+                p.reply(false, QJsonObject(), i18n("OBS is busy (it may be changing scene collection): try again in a moment"));
+            else
+                p.reply(false, QJsonObject(), comment.isEmpty() ? i18n("OBS refused the request (code %1)", code) : comment);
         }
         break;
     }
@@ -250,7 +257,7 @@ void ObsClient::failPending(const QString &why)
     }
 }
 
-void ObsClient::request(const QString &type, const QJsonObject &data, Reply reply)
+void ObsClient::request(const QString &type, const QJsonObject &data, Reply reply, int timeoutMs)
 {
     if (m_state != Connected || !m_socket) {
         const QString why = i18n("OBS is not connected");
@@ -269,7 +276,7 @@ void ObsClient::request(const QString &type, const QJsonObject &data, Reply repl
         p.timer->deleteLater();
         p.reply(false, QJsonObject(), i18n("OBS did not answer"));
     });
-    timer->start(m_requestMs);
+    timer->start(timeoutMs > 0 ? timeoutMs : m_requestMs);
     m_pending.insert(id, {std::move(reply), timer});
     QJsonObject d{{QStringLiteral("requestType"), type}, {QStringLiteral("requestId"), id}};
     if (!data.isEmpty())

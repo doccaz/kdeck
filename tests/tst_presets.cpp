@@ -47,7 +47,7 @@ private Q_SLOTS:
         for (const PresetInfo &i : store.list())
             ids << i.id;
         ids.sort();
-        QCOMPARE(ids, (QStringList{"default", "notifications", "obs"}));
+        QCOMPARE(ids, (QStringList{"default", "notifications", "obs", "obs-clips", "obs-setups", "obs-studio-mode"}));
         for (const PresetInfo &i : store.list()) {
             QVERIFY2(!i.name.isEmpty() && i.name != i.id, qPrintable(i.id)); // a real name
             QVERIFY2(i.description.size() > 20, qPrintable(i.id));
@@ -274,42 +274,97 @@ private Q_SLOTS:
         for (const char *want : {"record:", "stream:", "virtualcam:", "studiomode:", "scene:Scene", "mute:Mic/Aux", "mute:Desktop Audio"})
             QVERIFY2(ops.contains(QString::fromLatin1(want)), want);
     }
-    void theObsPresetShowsWhatObsIsDoingOnEveryKey()
+    // Every OBS preset (the name begins with "obs"): a key that does something OBS has a state for shows it with a second look; a momentary one
+    // (save the replay, a screenshot, the Studio Mode transition) has none. Each is a page of keys that all control OBS.
+    static QStringList obsPresets()
     {
-        const DeckProfile p = load("obs");
-        for (const DeckKeySpec &k : p.pages[0].keys) {
-            const QString where = QString("key %1 (%2)").arg(k.index).arg(k.text);
-            QVERIFY2(k.lookCount() == 2, qPrintable(where)); // off and on
-            QVERIFY2(!k.cycle, qPrintable(where + ": it follows OBS, it does not cycle"));
-            QVERIFY2(!k.looks[0].text.isEmpty() && k.looks[0].text != k.text, qPrintable(where + ": the second look must read differently"));
-            QVERIFY2(k.looks[0].text.size() <= 12, qPrintable(where));
-            QVERIFY2(isThemeIcon(k.looks[0].iconPath), qPrintable(where + ": " + k.looks[0].iconPath));
+        QStringList ids;
+        for (const PresetInfo &i : PresetStore{{QStringLiteral(KDECK_SOURCE_PRESETS)}}.list())
+            if (i.id.startsWith(QLatin1String("obs")))
+                ids << i.id;
+        return ids;
+    }
+    void thereAreSeveralObsPresetsForThePersonToChooseFrom()
+    {
+        QVERIFY2(obsPresets().size() >= 4, qPrintable(obsPresets().join(',')));
+        QSet<QString> names;
+        for (const QString &id : obsPresets()) {
+            const DeckProfile p = load(id);
+            QVERIFY2(!p.name.isEmpty() && !names.contains(p.name), qPrintable(id)); // a name of its own, to tell it apart in the chooser
+            names.insert(p.name);
         }
     }
-    void theObsPresetHoldsNoConnectionAndNoSecret()
+    void everyKeyOfEveryObsPresetControlsObsAndEachDoesSomethingOfItsOwn()
     {
-        QFile f(QStringLiteral(KDECK_SOURCE_PRESETS "/obs.json"));
-        QVERIFY(f.open(QIODevice::ReadOnly));
-        // no FIELD anywhere is a host, a port or a password (the description may say the word: it tells the person to enter them)
-        std::function<void(const QJsonValue &)> walk = [&](const QJsonValue &v) {
-            if (v.isArray())
-                for (const QJsonValue &x : v.toArray())
-                    walk(x);
-            else if (v.isObject()) {
-                const QJsonObject o = v.toObject(); // kept: iterating a temporary's begin() and end() dangles
-                for (auto it = o.begin(); it != o.end(); ++it) {
-                    for (const char *field : {"password", "host", "port", "secret", "token", "url"})
-                        QVERIFY2(it.key().toLower() != QLatin1String(field), qPrintable(it.key()));
-                    walk(it.value());
-                }
+        for (const QString &id : obsPresets()) {
+            const DeckProfile p = load(id);
+            QCOMPARE(p.pages.size(), 1);
+            QSet<QString> ops;
+            for (const DeckKeySpec &k : p.pages[0].keys) {
+                QVERIFY2(k.action && k.action->type == Action::Obs && k.action->isValid(), qPrintable(QString("%1 key %2").arg(id).arg(k.index)));
+                ops.insert(Action::obsOpName(k.action->obsOp) + QStringLiteral(":") + k.action->target + QStringLiteral("@") + k.action->obsScene);
             }
-        };
-        walk(QJsonDocument::fromJson(f.readAll()).object());
-        QFile g(QStringLiteral(KDECK_SOURCE_PRESETS "/obs.json"));
-        QVERIFY(g.open(QIODevice::ReadOnly));
-        const QString text = QString::fromUtf8(g.readAll());
-        QVERIFY(!text.contains("4455"));
-        QVERIFY(!text.contains("127.0.0.1"));
+            QVERIFY2(ops.size() == int(p.pages[0].keys.size()), qPrintable(id));
+        }
+    }
+    void theObsPresetsTogetherUseEveryKindOfObsAction()
+    {
+        QSet<int> ops;
+        for (const QString &id : obsPresets()) {
+            const DeckProfile p = load(id);
+            for (const DeckKeySpec &k : p.pages[0].keys)
+                ops.insert(int(k.action->obsOp));
+        }
+        for (int op : {Action::ObsRecord, Action::ObsStream, Action::ObsVirtualCam, Action::ObsStudioMode, Action::ObsScene, Action::ObsMute,
+                       Action::ObsReplayBuffer, Action::ObsSaveReplay, Action::ObsTransition, Action::ObsSceneTransition, Action::ObsPreviewScene,
+                       Action::ObsScreenshot, Action::ObsSceneCollection, Action::ObsProfile, Action::ObsSource})
+            QVERIFY2(ops.contains(op), qPrintable(Action::obsOpName(Action::ObsOp(op)))); // each has a key in some preset
+    }
+    void theObsPresetsShowWhatObsIsDoingOnTheKeysThatHaveAState()
+    {
+        for (const QString &id : obsPresets()) {
+            const DeckProfile p = load(id);
+            for (const DeckKeySpec &k : p.pages[0].keys) {
+                const QString where = QString("%1 key %2 (%3)").arg(id).arg(k.index).arg(k.text);
+                QVERIFY2(!k.cycle, qPrintable(where));
+                if (!Action::obsShowsState(k.action->obsOp)) {
+                    QVERIFY2(k.lookCount() == 1, qPrintable(where + ": a momentary action has no state to show"));
+                    continue;
+                }
+                QVERIFY2(k.lookCount() == 2, qPrintable(where)); // off and on
+                QVERIFY2(!k.looks[0].text.isEmpty() && k.looks[0].text != k.text, qPrintable(where + ": the second look must read differently"));
+                QVERIFY2(k.looks[0].text.size() <= 12, qPrintable(where));
+                QVERIFY2(isThemeIcon(k.looks[0].iconPath), qPrintable(where + ": " + k.looks[0].iconPath));
+            }
+        }
+    }
+    void theObsPresetsHoldNoConnectionAndNoSecret()
+    {
+        for (const QString &id : obsPresets()) {
+            QFile f(QStringLiteral(KDECK_SOURCE_PRESETS "/") + id + QStringLiteral(".json"));
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            // no FIELD anywhere is a host, a port or a password (the description may say the word: it tells the person to enter them)
+            std::function<void(const QJsonValue &)> walk = [&](const QJsonValue &v) {
+                if (v.isArray())
+                    for (const QJsonValue &x : v.toArray())
+                        walk(x);
+                else if (v.isObject()) {
+                    const QJsonObject o = v.toObject(); // kept: iterating a temporary's begin() and end() dangles
+                    for (auto it = o.begin(); it != o.end(); ++it) {
+                        for (const char *field : {"password", "host", "port", "secret", "token", "url"})
+                            QVERIFY2(it.key().toLower() != QLatin1String(field), qPrintable(it.key()));
+                        walk(it.value());
+                    }
+                }
+            };
+            walk(QJsonDocument::fromJson(f.readAll()).object());
+            QFile g(QStringLiteral(KDECK_SOURCE_PRESETS "/") + id + QStringLiteral(".json"));
+            QVERIFY(g.open(QIODevice::ReadOnly));
+            const QString text = QString::fromUtf8(g.readAll());
+            QVERIFY(!text.contains("4455"));
+            QVERIFY(!text.contains("127.0.0.1"));
+    
+        }
     }
 };
 

@@ -25,21 +25,50 @@ key pressed meanwhile says why nothing happened. A wrong password is shown as th
 | turn Studio Mode on or off | reads the state and sets the opposite |
 | switch to a scene | makes that scene the **program** (live) scene |
 | mute or unmute an input | toggles one audio input |
+| start or stop the replay buffer | toggles the replay buffer (it must be enabled in OBS: Settings ▸ Output ▸ Replay Buffer) |
+| save the replay | saves the replay buffer to a file in OBS's own recording folder |
+| make the Studio Mode transition | sends the preview scene live, with the transition chosen in OBS (needs Studio Mode) |
+| choose the transition | makes one transition (`Cut`, `Fade`, ...) the current one |
+| put a scene in the Studio Mode preview | sets the **preview** scene (needs Studio Mode; the scene is not shown live) |
+| take a screenshot of the live scene | saves a PNG of the live scene on **this** computer, in `Pictures/KDeck` (see below) |
+| switch scene collection | makes another scene collection current |
+| switch profile | makes another OBS profile current |
+| show or hide a source | toggles one source in one scene (a source is matched by its name **and** the scene it is in) |
 
 These work on the normal press and also on the held and pressed-twice ways of pressing a key.
 
-A scene and an input are matched **by name**, exactly as OBS shows it (a fresh OBS has the scene `Scene` and the inputs
-`Mic/Aux` and `Desktop Audio`). **Renaming a scene or an input in OBS breaks its key**: the key then reports OBS's own message
-("No scene was found by the name of …").
+A scene, an input, a source, a transition, a scene collection and a profile are matched **by name**, exactly as OBS shows it (a fresh
+OBS has the scene `Scene` and the inputs `Mic/Aux` and `Desktop Audio`). **Renaming one in OBS breaks its key**: the key then reports
+OBS's own message ("No scene was found by the name of …").
+
+**Choosing instead of typing.** While KDeck is connected to OBS, the key editor lists what OBS has under the name field (*Choose from
+OBS…*), in OBS's own order: its scenes, audio inputs, transitions, scene collections and profiles, and, for a source, the sources of the
+scene named above it (choose or type the scene first). The ↻ button asks OBS again. A name can still be typed, and a key can be set up
+while OBS is off: the list simply is not there until OBS is reachable.
+
+**The screenshot** is taken of the live scene (the *program* scene) and saved by KDeck on the computer it runs on, as
+`KDeck-OBS-<date>-<time>.png` in `Pictures/KDeck` (made if needed; it never overwrites a file) and a desktop notification says where. OBS
+is asked for the picture and sends it over the connection, so this also works when OBS runs on another computer. A picture that is too
+large (more than 16384 pixels a side) or not a picture is refused.
+
+**Switching scene collection or profile** takes OBS a moment. While it does, KDeck sends OBS nothing (asking OBS things during a switch
+can crash it), a key pressed meanwhile says OBS is switching, and when OBS has finished KDeck reads its state again, so the keys of the
+new collection are right. A key may name a scene or input that only one collection has.
 
 ## Showing what OBS is doing on the keys
 
 Give a key that controls OBS a **second look** (Look tabs in the key editor: *Look 2*). The key shows look 2 while that is on and look 1
 otherwise:
 
-- record, stream, virtual camera, Studio Mode: while it is on;
-- scene: while that scene is the live one;
+- record, stream, virtual camera, Studio Mode, replay buffer: while it is on;
+- scene: while that scene is the live one; preview scene: while it is the preview scene (and Studio Mode is on);
+- choose the transition: while that transition is the current one;
+- scene collection, profile: while it is the current one;
+- source: while the source is shown in that scene;
 - mute: while that input is muted.
+
+The keys that only *do* something (save the replay, the Studio Mode transition, the screenshot) have no state and show no second look.
+KDeck asks OBS only about what some key of the profile uses (a profile without a replay buffer key never asks about the replay buffer).
 
 KDeck reads OBS's state when it connects and follows OBS's events, so a key stays right when you change things in OBS itself.
 While OBS is not connected, every such key shows its first look. It works on every page, not only the one on the deck. Only the
@@ -61,12 +90,22 @@ With `--config <file>` the daemon keeps `obs.json` beside that file instead.
 Properties of `org.kde.kdeck.Daemon`: `ObsStatus` (`stopped`, `connecting`, `connected`, `authfailed`, `waiting`), `ObsError`, `ObsHost`,
 `ObsPort`, `ObsHasPassword`. Method `SetObsConnection(host, port, password, keepPassword)`: saves and uses the connection;
 `keepPassword` keeps the saved password and ignores `password`; a host or port that cannot be used is an `InvalidArgs` error with the
-reason.
+reason. Method `ObsList(kind, scene) → as`: the names OBS has, for choosers: `kind` is `scenes`, `inputs`, `transitions`, `collections`,
+`profiles` or `sources` (of `scene`, which only `sources` takes). The reply comes when OBS has answered (the bus is not held up
+meanwhile); a kind that does not exist or `sources` without a scene is `InvalidArgs`, and OBS not being connected, or OBS refusing, is
+`Failed` with the reason. Names that could never be used by a key (blank, with a control character, over the length limit) and repeats
+are left out, and at most 1000 are returned.
+
+## Ready-made profiles
+
+The preset chooser on the Deck tab has four for OBS (the ones named *OBS …*): **OBS Studio** (record, stream, virtual camera, Studio Mode,
+a scene, the microphone and the desktop sound), **OBS Studio Mode**, **OBS Replay and clips** and **OBS Collections and sources**. They use the
+names of a fresh OBS (`Scene`, `Mic/Aux`, `Desktop Audio`, `Untitled`, `Video Capture Device`, the `Cut` and `Fade` transitions): change
+a key to yours with the editor's lists. They hold no address and no password.
 
 ## Not built yet
 
-Replay buffer, screenshot, source visibility, transitions, scene collection and profile switching; OBS actions as macro steps; pickers
-filled from OBS (the scene and input names are typed); a scene key that sets the *preview* scene in Studio Mode.
+OBS actions as macro steps; a *target* (program or preview) for the scene key; keys generated from OBS's scene list.
 
 ## How it was checked
 

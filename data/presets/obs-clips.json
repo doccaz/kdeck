@@ -1,0 +1,109 @@
+{
+  "version": 2,
+  "name": "OBS Replay and clips",
+  "description": "Catch the moment: run the replay buffer, save the last seconds with one key, record, take a screenshot of the live scene (saved in your Pictures folder, in KDeck), switch the virtual camera and mute your microphone and the desktop sound. The replay buffer must be enabled in OBS (Settings > Output > Replay Buffer). Enable OBS's WebSocket server first (Tools > WebSocket Server Settings) and enter its address and password on the Settings tab. A key shows its second picture while that is on, live or active.",
+  "start": "obs",
+  "pages": [
+    {
+      "id": "obs",
+      "name": "OBS Replay and clips",
+      "keys": [
+        {
+          "index": 0,
+          "text": "Replay",
+          "icon": "theme:media-seek-backward",
+          "action": {
+            "type": "obs",
+            "op": "replaybuffer"
+          },
+          "looks": [
+            {
+              "text": "Replay on",
+              "icon": "theme:media-playback-stop"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "text": "Save replay",
+          "icon": "theme:document-save",
+          "action": {
+            "type": "obs",
+            "op": "savereplay"
+          }
+        },
+        {
+          "index": 2,
+          "text": "Record",
+          "icon": "theme:media-record",
+          "action": {
+            "type": "obs",
+            "op": "record"
+          },
+          "looks": [
+            {
+              "text": "Recording",
+              "icon": "theme:media-playback-start"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "text": "Screenshot",
+          "icon": "theme:camera-photo",
+          "action": {
+            "type": "obs",
+            "op": "screenshot"
+          }
+        },
+        {
+          "index": 4,
+          "text": "Virtual cam",
+          "icon": "theme:camera-web",
+          "action": {
+            "type": "obs",
+            "op": "virtualcam"
+          },
+          "looks": [
+            {
+              "text": "Cam on",
+              "icon": "theme:camera-video"
+            }
+          ]
+        },
+        {
+          "index": 5,
+          "text": "Mic",
+          "icon": "theme:microphone-sensitivity-high|audio-input-microphone",
+          "action": {
+            "type": "obs",
+            "op": "mute",
+            "name": "Mic/Aux"
+          },
+          "looks": [
+            {
+              "text": "Mic muted",
+              "icon": "theme:microphone-sensitivity-muted|audio-input-microphone-muted"
+            }
+          ]
+        },
+        {
+          "index": 6,
+          "text": "Desktop",
+          "icon": "theme:audio-volume-high",
+          "action": {
+            "type": "obs",
+            "op": "mute",
+            "name": "Desktop Audio"
+          },
+          "looks": [
+            {
+              "text": "Desktop off",
+              "icon": "theme:audio-volume-muted"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

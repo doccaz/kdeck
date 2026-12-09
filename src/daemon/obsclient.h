@@ -51,7 +51,8 @@ public:
     // Called once with the outcome: ok, OBS's responseData, and (when not ok) why. The callback never runs inside this call, and
     // never after the client is gone.
     using Reply = std::function<void(bool ok, const QJsonObject &data, const QString &error)>;
-    void request(const QString &type, const QJsonObject &data, Reply reply);
+    // `timeoutMs` is how long this one may take (the usual one when 0): OBS blocks on a scene collection change, and a screenshot is big.
+    void request(const QString &type, const QJsonObject &data, Reply reply, int timeoutMs = 0);
 
     // retryInitialMs doubles after every failed try up to retryMaxMs; handshakeMs is how long OBS has to say hello and accept the
     // identification; requestMs how long an answer may take. For tests.

@@ -71,6 +71,7 @@ ColumnLayout {
         id: editorPanel
         Layout.fillWidth: true
         editor: dp.editor
+        daemon: dp.daemon
         cell: dp.selectedKey >= 0 ? deck.cellAt(dp.selectedKey) : null
     }
 }

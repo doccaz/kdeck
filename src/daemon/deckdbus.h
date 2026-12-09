@@ -70,6 +70,10 @@ public Q_SLOTS:
     // (the control panel cannot show it); otherwise an empty `password` means the server has none. InvalidArgs with the reason for
     // a host or port that cannot be used.
     Q_SCRIPTABLE bool SetObsConnection(const QString &host, int port, const QString &password, bool keepPassword);
+    // What OBS has, for choosers: kind is scenes, inputs, transitions, collections, profiles or sources (of `scene`, which only sources
+    // takes). The reply is delayed until OBS has answered (the bus is not held up): the names in OBS's order, or an error with the reason
+    // (Failed when OBS cannot be asked, InvalidArgs for a kind that does not exist or sources without a scene).
+    Q_SCRIPTABLE QStringList ObsList(const QString &kind, const QString &scene);
     // Which look of a key shows (0 = its own; the file's "looks" are 1, 2, ...). Runtime only, nothing is saved. A key whose look
     // follows something outside (OBS, a script) is told here. InvalidArgs for a page, key or look that does not exist and for a key
     // without looks. KeyLook is 0 for anything that is not there.

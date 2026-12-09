@@ -338,6 +338,37 @@ class TstKcmQml : public QObject
         QVERIFY(m_view->grabWindow().save(QStringLiteral("%1/kcm_%2.png").arg(dir, name)));
     }
 
+    void listScript(Daemon &d)
+    {
+        d.fake->setScript([](const QString &type, const QJsonObject &data) {
+            FakeObs::Answer a;
+            if (type == "GetSceneList")
+                a.data = {{"scenes", QJsonArray{QJsonObject{{"sceneName", "Talk"}, {"sceneIndex", 1}}, QJsonObject{{"sceneName", "Game"}, {"sceneIndex", 0}}}}};
+            else if (type == "GetInputList")
+                a.data = {{"inputs", QJsonArray{QJsonObject{{"inputName", "Mic/Aux"}}, QJsonObject{{"inputName", "Desktop Audio"}}}}};
+            else if (type == "GetSceneItemList")
+                a.data = {{"sceneItems", QJsonArray{QJsonObject{{"sourceName", QString(data.value("sceneName").toString() + QStringLiteral(" cam"))}}}}};
+            return a;
+        });
+    }
+    void startObsWithLists(Daemon &d)
+    {
+        listScript(d);
+        ObsConnection c;
+        c.port = d.fake->port();
+        QVERIFY(d.obs->setConnection(c).isEmpty());
+        m_link->start();
+        QTRY_VERIFY(m_link->running());
+        QTRY_COMPARE(m_link->obsStatus(), QString("connected"));
+    }
+    QStringList choicesOf(const char *box)
+    {
+        QStringList out;
+        QVariant model = item(box)->property("model");
+        for (const QVariant &v : model.toList())
+            out << v.toMap().value("value").toString();
+        return out;
+    }
     static std::unique_ptr<Daemon> startDaemon()
     {
         auto d = std::make_unique<Daemon>();
@@ -1131,6 +1162,257 @@ private Q_SLOTS:
         QVERIFY(!item("obsHint")->property("text").toString().contains("second look")); // the held press does not
         QVERIFY(item("obsHint")->property("text").toString().contains("WebSocket"));
     }
+    void theNewObsKindsAreInTheEditorAndTheOnesThatNeedNothingApplyAtOnce()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "Go");
+        const QList<QPair<const char *, Action::ObsOp>> alone{{"obs-replaybuffer", Action::ObsReplayBuffer}, {"obs-savereplay", Action::ObsSaveReplay},
+                                                               {"obs-transition", Action::ObsTransition}, {"obs-screenshot", Action::ObsScreenshot}};
+        for (const auto &k : alone) {
+            pick(item("kindBox"), k.first);
+            QVERIFY2(keyOn("a", 3)->action && keyOn("a", 3)->action->type == Action::Obs, k.first);
+            QCOMPARE(keyOn("a", 3)->action->obsOp, k.second);
+            QVERIFY(!item("obsNameField")->isVisible());
+            QVERIFY(!item("obsSceneField")->isVisible());
+        }
+        struct Named {
+            const char *kind, *word;
+            Action::ObsOp op;
+        };
+        for (const Named &n : {Named{"obs-previewscene", "scene", Action::ObsPreviewScene}, Named{"obs-scenetransition", "transition", Action::ObsSceneTransition},
+                               Named{"obs-scenecollection", "collection", Action::ObsSceneCollection}, Named{"obs-profile", "profile", Action::ObsProfile}}) {
+            pick(item("kindBox"), n.kind);
+            QVERIFY2(item("obsNameField")->isVisible(), n.kind);
+            QVERIFY2(!item("obsSceneField")->isVisible(), n.kind); // only a source is in a scene
+            QVERIFY2(item("obsNameField")->property("placeholderText").toString().contains(n.word, Qt::CaseInsensitive), n.kind);
+            QVERIFY2(item("obsNameLabel")->property("text").toString().contains(n.word, Qt::CaseInsensitive), n.kind);
+            edit(item("obsNameField"), QString("Name of ") + n.word);
+            QVERIFY2(keyOn("a", 3)->action && keyOn("a", 3)->action->obsOp == n.op, n.kind);
+            QCOMPARE(keyOn("a", 3)->action->target, QString("Name of ") + n.word);
+            QVERIFY(!item("actionError")->isVisible());
+        }
+    }
+    void aSourceNeedsASceneAndAShownAgainWithBoth()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "Cam");
+        pick(item("kindBox"), "obs-source");
+        QVERIFY(item("obsNameField")->isVisible());
+        QVERIFY(item("obsSceneField")->isVisible());
+        QVERIFY(item("obsNameField")->property("placeholderText").toString().contains("source", Qt::CaseInsensitive));
+        edit(item("obsNameField"), "Webcam"); // no scene yet: refused, with the reason, and nothing stored
+        QVERIFY(item("actionError")->isVisible());
+        QVERIFY2(item("actionError")->property("text").toString().contains("scene", Qt::CaseInsensitive), qPrintable(item("actionError")->property("text").toString()));
+        QVERIFY(!keyOn("a", 3)->action || keyOn("a", 3)->action->type != Action::Obs);
+        edit(item("obsSceneField"), "Talk");
+        QVERIFY(!item("actionError")->isVisible());
+        QCOMPARE(keyOn("a", 3)->action->obsOp, Action::ObsSource);
+        QCOMPARE(keyOn("a", 3)->action->target, QString("Webcam"));
+        QCOMPARE(keyOn("a", 3)->action->obsScene, QString("Talk"));
+        // typing the scene while the source is still empty is not an error: the person is not done
+        selectKey(5);
+        edit(item("labelField"), "Other");
+        pick(item("kindBox"), "obs-source");
+        edit(item("obsSceneField"), "Game");
+        QVERIFY(!item("actionError")->isVisible());
+        QVERIFY(!keyOn("a", 5)->action || keyOn("a", 5)->action->type != Action::Obs);
+        // each key shows its own scene and source
+        selectKey(3);
+        QTRY_COMPARE(item("obsNameField")->property("text").toString(), QString("Webcam"));
+        QCOMPARE(item("obsSceneField")->property("text").toString(), QString("Talk"));
+        selectKey(0);
+        QVERIFY(!item("obsSceneField")->isVisible());
+        QCOMPARE(item("obsSceneField")->property("text").toString(), QString());
+        // and the held press has a scene of its own: it is not the normal press's
+        selectKey(3);
+        click(item("slotTab1"));
+        pick(item("kindBox"), "obs-source");
+        edit(item("obsSceneField"), "Game");
+        edit(item("obsNameField"), "Overlay");
+        QCOMPARE(keyOn("a", 3)->longPress.action->obsScene, QString("Game"));
+        QCOMPARE(keyOn("a", 3)->action->obsScene, QString("Talk"));
+        click(item("slotTab0"));
+        QTRY_COMPARE(item("obsSceneField")->property("text").toString(), QString("Talk"));
+    }
+    void theHintOfAKeyThatShowsNoStateDoesNotPromiseOne()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "Clip");
+        pick(item("kindBox"), "obs-replaybuffer");
+        QVERIFY(item("obsHint")->property("text").toString().contains("second look"));
+        for (const char *kind : {"obs-savereplay", "obs-transition", "obs-screenshot"}) {
+            pick(item("kindBox"), kind);
+            QVERIFY2(!item("obsHint")->property("text").toString().contains("second look"), kind);
+            QVERIFY2(item("obsHint")->property("text").toString().contains("WebSocket"), kind);
+        }
+        QVERIFY(item("obsHint")->property("text").toString().contains("Pictures")); // where the screenshot goes (the last one picked)
+    }
+
+    // --- choosing from what OBS has -----------------------------------------------------------------------------------------------
+    void whatOBSHasCanBeChosenInsteadOfTyped()
+    {
+        auto d = startDaemon();
+        QVERIFY(d);
+        startObsWithLists(*d);
+        m_view = makeView(673, 1100); // tall, so the picture of it shows the whole form
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "Go");
+        pick(item("kindBox"), "obs-scene");
+        QTRY_VERIFY(item("obsChoiceBox")->isVisible());
+        QCOMPARE(choicesOf("obsChoiceBox"), (QStringList{"", "Game", "Talk"})); // in OBS's order, after the first entry that says "choose"
+        pick(item("obsChoiceBox"), "Talk");
+        QCOMPARE(item("obsNameField")->property("text").toString(), QString("Talk"));
+        QCOMPARE(keyOn("a", 3)->action->obsOp, Action::ObsScene);
+        QCOMPARE(keyOn("a", 3)->action->target, QString("Talk"));
+        QCOMPARE(item("obsChoiceBox")->property("currentIndex").toInt(), 0); // back on "choose": it is not a second place that shows the name
+        // another kind asks for another list
+        pick(item("kindBox"), "obs-mute");
+        QTRY_COMPARE(choicesOf("obsChoiceBox"), (QStringList{"", "Mic/Aux", "Desktop Audio"}));
+        shot("obs_choosers");
+        pick(item("obsChoiceBox"), "Desktop Audio");
+        QCOMPARE(keyOn("a", 3)->action->obsOp, Action::ObsMute);
+        QCOMPARE(keyOn("a", 3)->action->target, QString("Desktop Audio"));
+        // a name OBS does not have can still be typed (the key may be for another collection)
+        edit(item("obsNameField"), "Not in the list");
+        QCOMPARE(keyOn("a", 3)->action->target, QString("Not in the list"));
+        // kinds with no name have no chooser
+        pick(item("kindBox"), "obs-record");
+        QVERIFY(!item("obsChoiceBox")->isVisible());
+    }
+    void aSourceIsChosenInASceneThatIsChosenToo()
+    {
+        auto d = startDaemon();
+        QVERIFY(d);
+        startObsWithLists(*d);
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "Cam");
+        pick(item("kindBox"), "obs-source");
+        QTRY_COMPARE(choicesOf("obsSceneChoiceBox"), (QStringList{"", "Game", "Talk"}));
+        QVERIFY(!item("obsChoiceBox")->isVisible()); // sources of which scene? not known yet
+        pick(item("obsSceneChoiceBox"), "Talk");
+        QCOMPARE(item("obsSceneField")->property("text").toString(), QString("Talk"));
+        QVERIFY2(!item("actionError")->isVisible(), "the source is not typed yet: that is not an error");
+        QTRY_COMPARE(choicesOf("obsChoiceBox"), (QStringList{"", "Talk cam"})); // the sources of THAT scene
+        pick(item("obsChoiceBox"), "Talk cam");
+        QCOMPARE(keyOn("a", 3)->action->obsOp, Action::ObsSource);
+        QCOMPARE(keyOn("a", 3)->action->target, QString("Talk cam"));
+        QCOMPARE(keyOn("a", 3)->action->obsScene, QString("Talk"));
+        // another scene, another list
+        edit(item("obsSceneField"), "Game");
+        QTRY_COMPARE(choicesOf("obsChoiceBox"), (QStringList{"", "Game cam"}));
+    }
+    void anAnswerForWhatIsNoLongerAskedIsIgnored()
+    {
+        auto d = startDaemon();
+        QVERIFY(d);
+        startObsWithLists(*d);
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "Go");
+        pick(item("kindBox"), "obs-scene");
+        QTRY_COMPARE(choicesOf("obsChoiceBox"), (QStringList{"", "Game", "Talk"}));
+        pick(item("kindBox"), "obs-mute");
+        QTRY_COMPARE(choicesOf("obsChoiceBox"), (QStringList{"", "Mic/Aux", "Desktop Audio"}));
+        // the scenes arrive late, after the person moved on to inputs
+        Q_EMIT m_link->obsListReady("scenes", QString(), true, QStringList{"Late scene"}, QString());
+        QCOMPARE(choicesOf("obsChoiceBox"), (QStringList{"", "Mic/Aux", "Desktop Audio"}));
+        // and the sources of a scene that is no longer the one typed
+        pick(item("kindBox"), "obs-source");
+        edit(item("obsSceneField"), "Game");
+        QTRY_COMPARE(choicesOf("obsChoiceBox"), (QStringList{"", "Game cam"}));
+        Q_EMIT m_link->obsListReady("sources", "Talk", true, QStringList{"Wrong"}, QString());
+        QCOMPARE(choicesOf("obsChoiceBox"), (QStringList{"", "Game cam"}));
+    }
+    void aSourceWhoseSceneIsNotTypedYetAsksNothingAndSaysNothing()
+    {
+        auto d = startDaemon();
+        QVERIFY(d);
+        startObsWithLists(*d);
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "Cam");
+        pick(item("kindBox"), "obs-source");
+        QTRY_COMPARE(choicesOf("obsSceneChoiceBox"), (QStringList{"", "Game", "Talk"}));
+        QTest::qWait(300); // time for a request that should not have been made to come back with its refusal
+        QVERIFY2(!item("obsChoiceNote")->isVisible(), qPrintable(item("obsChoiceNote")->property("text").toString()));
+        QVERIFY(!item("obsChoiceBox")->isVisible());
+    }
+    void whenOBSBecomesReachableWhileTheEditorIsOpenTheListsAppear()
+    {
+        auto d = startDaemon();
+        QVERIFY(d);
+        listScript(*d);
+        m_link->start();
+        QTRY_VERIFY(m_link->running());
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "Go");
+        pick(item("kindBox"), "obs-scene");
+        QTRY_VERIFY(item("obsChoiceNote")->isVisible()); // OBS is not connected: type the name
+        QVERIFY(!item("obsChoiceBox")->isVisible());
+        ObsConnection c;
+        c.port = d->fake->port();
+        QVERIFY(d->obs->setConnection(c).isEmpty());
+        QTRY_COMPARE(choicesOf("obsChoiceBox"), (QStringList{"", "Game", "Talk"})); // nothing was clicked: it asked by itself
+        QVERIFY(!item("obsChoiceNote")->isVisible());
+    }
+    void withoutOBSThereIsNoChooserAndTheNoteSaysWhyAndTypingStillWorks()
+    {
+        m_view = makeView(); // no daemon at all
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "Go");
+        pick(item("kindBox"), "obs-scene");
+        QVERIFY(!item("obsChoiceBox")->isVisible());
+        QVERIFY(item("obsChoiceNote")->isVisible());
+        QVERIFY2(item("obsChoiceNote")->property("text").toString().contains("Settings"), qPrintable(item("obsChoiceNote")->property("text").toString()));
+        edit(item("obsNameField"), "Typed");
+        QCOMPARE(keyOn("a", 3)->action->target, QString("Typed"));
+    }
+    void aListThatCouldNotBeMadeSaysWhyAndCanBeAskedForAgain()
+    {
+        auto d = startDaemon();
+        QVERIFY(d);
+        startObsWithLists(*d);
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "Go");
+        pick(item("kindBox"), "obs-scene");
+        QTRY_VERIFY(item("obsChoiceBox")->isVisible());
+        d->fake->setScript([](const QString &type, const QJsonObject &) {
+            FakeObs::Answer a;
+            if (type == "GetSceneList")
+                a.code = 600, a.comment = "OBS cannot do that right now";
+            return a;
+        });
+        click(item("obsRefreshButton"));
+        QTRY_VERIFY(!item("obsChoiceBox")->isVisible());
+        QTRY_VERIFY2(item("obsChoiceNote")->property("text").toString().contains("cannot do that"), qPrintable(item("obsChoiceNote")->property("text").toString()));
+        edit(item("obsNameField"), "Typed anyway");
+        QCOMPARE(keyOn("a", 3)->action->target, QString("Typed anyway"));
+        d->fake->setScript([](const QString &type, const QJsonObject &) {
+            FakeObs::Answer a;
+            if (type == "GetSceneList")
+                a.data = {{"scenes", QJsonArray{QJsonObject{{"sceneName", "Back again"}, {"sceneIndex", 0}}}}};
+            return a;
+        });
+        click(item("obsRefreshButton"));
+        QTRY_COMPARE(choicesOf("obsChoiceBox"), (QStringList{"", "Back again"}));
+    }
+
     void aKeyThatControlsObsAndAKeyThatCyclesAreRefusedTogetherWithTheReason()
     {
         m_view = makeView();

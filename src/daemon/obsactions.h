@@ -10,13 +10,18 @@
 //    read after every (re)connect, kept up by OBS's events and by the answers to our own requests, and it is all "off" while OBS is
 //    not connected. It is applied to every page, not only the one showing, and again whenever the profile changes (DeckService
 //    forgets a look when its key's face is edited).
+//  - while OBS changes scene collection or profile it sends nothing (OBS's own documentation: a request then is undefined behaviour and
+//    can crash it) and fails a key press at once; when OBS says it is done, everything (scenes, inputs, scene item ids) is read again;
+//  - a screenshot is asked for as data and saved HERE under a name of our own (never a file written by OBS on its machine).
 #pragma once
 
+#include "action.h"
 #include "obsclient.h"
 #include "obssettings.h"
 
 #include <QHash>
 #include <QObject>
+#include <QSet>
 #include <functional>
 
 struct Action;
@@ -48,6 +53,18 @@ public:
     // Why the settings file could not be used when it was read (empty when it could, or when there is none).
     QString settingsError() const { return m_settingsError; }
 
+    // What OBS has, for the panel's choosers: kind is "scenes", "inputs", "transitions", "collections", "profiles" or "sources" (of `scene`).
+    // `done` is called once, with the names in OBS's own order (without any that could never be used as a name, at most MaxListed) or why not.
+    static constexpr int MaxListed = 1000;
+    using ListReply = std::function<void(bool ok, const QStringList &items, const QString &error)>;
+    void list(const QString &kind, const QString &scene, ListReply done);
+
+    // Where screenshots go (the Pictures folder, in KDeck, by default) and how the person is told one was saved (a desktop notification by
+    // default). For tests.
+    void setScreenshotFolder(const QString &folder) { m_screenshotFolder = folder; }
+    using Notifier = std::function<void(const QString &title, const QString &body)>;
+    void setNotifier(Notifier notifier) { m_notifier = std::move(notifier); }
+
     // "stopped", "connecting", "connected", "authfailed" (OBS wants a password it was not given, or did not accept it) or "waiting"
     // (OBS is not there, or the connection was lost: trying again).
     QString status() const;
@@ -58,9 +75,10 @@ Q_SIGNALS:
 
 private:
     struct State {
-        bool record = false, stream = false, virtualCam = false, studioMode = false;
-        QString scene;
+        bool record = false, stream = false, virtualCam = false, studioMode = false, replay = false;
+        QString scene, preview, transition, collection, profile;
         QHash<QString, bool> muted;
+        QHash<QString, bool> sourceOn; // sourceKey(scene, source) -> shown
     };
 
     void update();            // start or stop the connection as the profile and the settings ask
@@ -71,6 +89,16 @@ private:
     bool isOn(const Action &action) const; // is what this key follows on in OBS?
     QString notConnectedReason() const;
     void toggled(const Action &action, const QJsonObject &answer); // an answer to our own request is news too
+    // Every request goes through here: while OBS changes scene collection or profile none is sent (the answer says why, at once).
+    using Reply = ObsClient::Reply;
+    void ask(const QString &type, const QJsonObject &data, Reply reply, int timeoutMs = 0);
+    QSet<Action::ObsOp> usedStateOps() const; // the OBS ops of a normal press that show state: only what some key follows is read
+    void syncSources();                      // the scene item id and the state of every source a key follows
+    void forgetWhatBelongsToTheCollection(); // after a switch: the scenes, inputs and items are not the ones that were
+    static QString sourceKey(const QString &scene, const QString &source) { return scene + QLatin1Char('\x1f') + source; }
+    void runSource(const Action &action, std::function<void(bool ok, const QJsonObject &, const QString &)> finish);
+    void runScreenshot(std::function<void(const QString &error)> done);
+    QString saveScreenshot(const QString &imageData, QString *savedAs) const;
 
     DeckService *m_service;
     QString m_path;
@@ -79,4 +107,8 @@ private:
     QString m_settingsError;
     ObsClient m_client;
     State m_state;
+    bool m_switching = false;            // OBS is between "changing" and "changed" for a scene collection or a profile
+    QHash<QString, int> m_sourceIds;     // sourceKey -> scene item id (an id only means something in its scene, and only until the items change)
+    QString m_screenshotFolder;
+    Notifier m_notifier;
 };

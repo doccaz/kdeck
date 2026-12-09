@@ -54,6 +54,9 @@ public:
     // Tells the daemon where OBS is (see DeckDBus::SetObsConnection). keepPassword leaves the saved password alone (this side cannot
     // show it). The result comes with obsConnectionSet; the status follows by itself.
     Q_INVOKABLE void setObsConnection(const QString &host, int port, const QString &password, bool keepPassword);
+    // Asks OBS (through the daemon) for the names a chooser shows: kind is scenes, inputs, transitions, collections, profiles or sources (of
+    // `scene`). The answer comes with obsListReady, once, saying what it answers; a failure says why (also at once when there is no daemon).
+    Q_INVOKABLE void obsList(const QString &kind, const QString &scene);
 
 Q_SIGNALS:
     void runningChanged();
@@ -65,6 +68,7 @@ Q_SIGNALS:
     void applyFinished(bool ok, const QString &error);
     void obsChanged();                                       // the status, the error or the connection to OBS changed
     void obsConnectionSet(bool ok, const QString &error);
+    void obsListReady(const QString &kind, const QString &scene, bool ok, const QStringList &items, const QString &error);
 
 private Q_SLOTS:
     void onPropertiesChanged(const QString &iface, const QVariantMap &changed, const QStringList &invalidated);

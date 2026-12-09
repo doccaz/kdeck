@@ -215,6 +215,11 @@ public:
     // third take the same kinds of action as the first but never a hold, and a key that has either acts when it comes UP, so it
     // cannot hold its own action either (the reason is the returned text). The large cell takes none.
     Q_INVOKABLE QString setKeyAction(int index, const QString &kind, const QString &text, bool hold, int amount, int slot = 0);
+    // The OBS Studio kinds (obs-record, obs-scene, obs-source ...): `name` is the scene, input, transition, collection, profile or source
+    // (the kinds that take one), and `scene` the scene a source is in (only obs-source takes it). `slot` as for setKeyAction. Returns the
+    // reason when it refuses. keyObsScene reads the scene back.
+    Q_INVOKABLE QString setKeyObsAction(int index, const QString &kind, const QString &name, const QString &scene, int slot = 0);
+    Q_INVOKABLE QString keyObsScene(int index, int slot = 0) const;
     // Typed text, which has more to it than the other kinds: the text (any characters; it is pasted through the clipboard), whether to
     // press Enter afterwards, and the shortcut that pastes in the target program ("ctrl+v", or empty for that; "ctrl+shift+v" in
     // terminals). Returns an explanation when it refuses, and an empty string when it worked.

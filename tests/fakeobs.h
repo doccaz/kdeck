@@ -15,7 +15,9 @@
 #include <QJsonObject>
 #include <QList>
 #include <QObject>
+#include <QHash>
 #include <QTcpServer>
+#include <QTimer>
 #include <QWebSocket>
 #include <QWebSocketServer>
 #include <functional>
@@ -88,6 +90,8 @@ public:
     void dropNext(int n) { m_dropNext = n; }
     // Sends no answer to a request of this type.
     void ignore(const QString &type) { m_ignored << type; }
+    // Answers a request of this type only after `ms` (OBS blocks on a scene collection change until it is done).
+    void delay(const QString &type, int ms) { m_delays.insert(type, ms); }
 
     void sendEvent(const QString &type, const QJsonObject &data, int intent = 0)
     {
@@ -149,7 +153,11 @@ private:
             QJsonObject r{{"requestType", type}, {"requestId", d.value("requestId")}, {"requestStatus", status}};
             if (!a.data.isEmpty())
                 r["responseData"] = a.data;
-            s->sendTextMessage(frame(7, r));
+            const QString answer = frame(7, r);
+            if (const int ms = m_delays.value(type, 0); ms > 0)
+                QTimer::singleShot(ms, s, [s, answer] { s->sendTextMessage(answer); }); // (s is the context: gone with the socket)
+            else
+                s->sendTextMessage(answer);
         }
     }
 
@@ -157,6 +165,7 @@ private:
     QSet<QWebSocket *> m_identified;
     Script m_script;
     QStringList m_ignored;
+    QHash<QString, int> m_delays;
     QString m_salt, m_challenge, m_expectedAuth, m_subprotocol;
     bool m_needsAuth = false, m_silent = false;
     int m_connections = 0, m_dropNext = 0;

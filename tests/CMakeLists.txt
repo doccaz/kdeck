@@ -129,6 +129,10 @@ if(TARGET KF6::I18n)
     set_tests_properties(tst_translations PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
 endif()
 
+# No language may fall behind the sources: a text added without its translation fails here (the script says how to bring them up to date).
+add_test(NAME catalogues_complete COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/check_catalogues.sh ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/catalogue-check)
+set_tests_properties(catalogues_complete PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+
 # Install into a scratch directory, check the layout and the systemd unit, then uninstall again.
 add_test(NAME install_layout COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DSTAGE=${CMAKE_BINARY_DIR}/stage-test
          -DPREFIX=${CMAKE_INSTALL_PREFIX} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_install.cmake)

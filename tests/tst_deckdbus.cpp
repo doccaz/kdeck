@@ -628,6 +628,64 @@ private Q_SLOTS:
         QVERIFY(!QFile::exists(file));
         QCOMPARE(prop("ObsHost").toString(), QString("127.0.0.1")); // nothing changed
     }
+    // The lists the panel's choosers show: OBS's scenes, inputs, ... asked of OBS. The reply is delayed, so a slow OBS never holds the bus.
+    void whatOBSHasIsListedOverTheBusWithoutHoldingItUp()
+    {
+        const QString file = m_dir.filePath("obs-lists.json");
+        FakeObs obs;
+        obs.setScript([](const QString &type, const QJsonObject &) {
+            FakeObs::Answer a;
+            if (type == "GetSceneList")
+                a.data = {{"scenes", QJsonArray{QJsonObject{{"sceneName", "Talk"}, {"sceneIndex", 1}}, QJsonObject{{"sceneName", "Game"}, {"sceneIndex", 0}}}}};
+            if (type == "GetProfileList")
+                a.data = {{"currentProfileName", "Main"}, {"profiles", QJsonArray{"Main", "Other"}}};
+            return a;
+        });
+        obs.delay("GetProfileList", 500);
+        m_obs = new ObsActions(m_svc, file, nowhere());
+        m_obs->client()->setTimings(20, 80, 400, 2000);
+        m_bus->setObs(m_obs);
+        QVERIFY(method("SetObsConnection", {QString("127.0.0.1"), int(obs.port()), QString(), false}).arguments().value(0).toBool());
+        QTRY_COMPARE(prop("ObsStatus").toString(), QString("connected"));
+        const auto scenes = method("ObsList", {QString("scenes"), QString()});
+        QCOMPARE(scenes.type(), QDBusMessage::ReplyMessage);
+        QCOMPARE(scenes.arguments().value(0).toStringList(), (QStringList{"Game", "Talk"}));
+        // a slow answer is waited for off the bus: it keeps answering meanwhile
+        auto slow = QDBusMessage::createMethodCall(Service, Path, Iface, "ObsList");
+        slow.setArguments({QString("profiles"), QString()});
+        QDBusPendingCall pending = m_client.asyncCall(slow, 10000);
+        QDBusPendingCallWatcher watcher(pending);
+        QElapsedTimer clock;
+        clock.start();
+        QCOMPARE(prop("ObsStatus").toString(), QString("connected")); // the bus is not held up
+        QVERIFY2(clock.elapsed() < 300, qPrintable(QString::number(clock.elapsed())));
+        QSignalSpy done(&watcher, &QDBusPendingCallWatcher::finished);
+        QVERIFY(done.wait(5000) || !done.isEmpty());
+        QVERIFY(clock.elapsed() >= 400); // it came after OBS answered
+        QDBusPendingReply<QStringList> reply = pending;
+        QVERIFY2(reply.isValid(), qPrintable(reply.error().message()));
+        QCOMPARE(reply.value(), (QStringList{"Main", "Other"}));
+    }
+    void aListThatCannotBeMadeIsRefusedWithAReason()
+    {
+        // no OBS part at all
+        auto r = method("ObsList", {QString("scenes"), QString()});
+        QCOMPARE(r.type(), QDBusMessage::ErrorMessage);
+        QCOMPARE(r.errorName(), QString("org.freedesktop.DBus.Error.NotSupported"));
+        m_obs = new ObsActions(m_svc, m_dir.filePath("obs-lists2.json"), nowhere());
+        m_bus->setObs(m_obs);
+        r = method("ObsList", {QString("sandwiches"), QString()});
+        QCOMPARE(r.errorName(), QString("org.freedesktop.DBus.Error.InvalidArgs"));
+        QVERIFY2(r.errorMessage().contains("sandwiches"), qPrintable(r.errorMessage()));
+        r = method("ObsList", {QString("sources"), QString("  ")});
+        QCOMPARE(r.errorName(), QString("org.freedesktop.DBus.Error.InvalidArgs"));
+        QVERIFY2(r.errorMessage().contains("scene", Qt::CaseInsensitive), qPrintable(r.errorMessage()));
+        // OBS not connected: why
+        r = method("ObsList", {QString("scenes"), QString()});
+        QCOMPARE(r.type(), QDBusMessage::ErrorMessage);
+        QCOMPARE(r.errorName(), QString("org.freedesktop.DBus.Error.Failed"));
+        QVERIFY2(r.errorMessage().contains("OBS"), qPrintable(r.errorMessage()));
+    }
     void aWrongPasswordShowsAsThatOnTheStatus()
     {
         const QString file = m_dir.filePath("obs-wrong.json");

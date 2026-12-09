@@ -8,6 +8,35 @@
 #include <QTest>
 #include <linux/input-event-codes.h>
 
+namespace {
+// The table of what OBS can be asked: the file's name of each, whether it takes a name (a scene, an input, a transition ...), whether it also
+// takes the scene its source is in, and whether a key that does it can show OBS's state (a toggle or a choice) or is a momentary action.
+struct ObsRow {
+    Action::ObsOp op;
+    const char *name;
+    bool needsName, needsScene, showsState;
+};
+QList<ObsRow> obsTable()
+{
+    using A = Action;
+    return {{A::ObsRecord, "record", false, false, true},
+            {A::ObsStream, "stream", false, false, true},
+            {A::ObsVirtualCam, "virtualcam", false, false, true},
+            {A::ObsStudioMode, "studiomode", false, false, true},
+            {A::ObsScene, "scene", true, false, true},
+            {A::ObsMute, "mute", true, false, true},
+            {A::ObsReplayBuffer, "replaybuffer", false, false, true},
+            {A::ObsSaveReplay, "savereplay", false, false, false},
+            {A::ObsTransition, "transition", false, false, false},
+            {A::ObsSceneTransition, "scenetransition", true, false, true},
+            {A::ObsPreviewScene, "previewscene", true, false, true},
+            {A::ObsScreenshot, "screenshot", false, false, false},
+            {A::ObsSceneCollection, "scenecollection", true, false, true},
+            {A::ObsProfile, "profile", true, false, true},
+            {A::ObsSource, "source", true, true, true}};
+}
+} // namespace
+
 class TstAction : public QObject
 {
     Q_OBJECT
@@ -839,53 +868,139 @@ private Q_SLOTS:
     // --- OBS Studio ---------------------------------------------------------------------------------------------------
     void obsOperationsHaveFixedNamesAndTheNamesRoundTrip()
     {
-        const QList<QPair<Action::ObsOp, QString>> ops{{Action::ObsRecord, "record"},       {Action::ObsStream, "stream"},
-                                                       {Action::ObsVirtualCam, "virtualcam"}, {Action::ObsStudioMode, "studiomode"},
-                                                       {Action::ObsScene, "scene"},         {Action::ObsMute, "mute"}};
-        for (const auto &o : ops) {
-            QCOMPARE(Action::obsOpName(o.first), o.second);
-            QVERIFY(Action::obsOpFromName(o.second).has_value());
-            QCOMPARE(*Action::obsOpFromName(o.second), o.first);
+        QSet<QString> seen;
+        for (const ObsRow &r : obsTable()) {
+            QCOMPARE(Action::obsOpName(r.op), QString(r.name));
+            QVERIFY(Action::obsOpFromName(r.name).has_value());
+            QCOMPARE(*Action::obsOpFromName(r.name), r.op);
+            QVERIFY2(!seen.contains(r.name), r.name); // every op has a name of its own
+            seen.insert(r.name);
+            QCOMPARE(Action::obsNeedsName(r.op), r.needsName);
+            QCOMPARE(Action::obsNeedsScene(r.op), r.needsScene);
+            QCOMPARE(Action::obsShowsState(r.op), r.showsState);
         }
         QVERIFY(!Action::obsOpFromName("").has_value());
         QVERIFY(!Action::obsOpFromName("Record").has_value()); // exact: the file is written by this program
         QVERIFY(!Action::obsOpFromName("replay").has_value());
-        // only a scene and an input are named
-        for (const auto &o : ops)
-            QCOMPARE(Action::obsNeedsName(o.first), o.first == Action::ObsScene || o.first == Action::ObsMute);
+        QVERIFY(!Action::obsOpFromName("sourcevisibility").has_value());
     }
-    void obsTogglesTakeNoNameAndDropOne()
+    void obsOpsThatTakeNoNameTakeNoneAndDropOne()
     {
-        for (auto op : {Action::ObsRecord, Action::ObsStream, Action::ObsVirtualCam, Action::ObsStudioMode}) {
-            const auto a = Action::fromObs(op, {});
-            QVERIFY(a.has_value());
+        for (const ObsRow &r : obsTable()) {
+            if (r.needsName)
+                continue;
+            const auto a = Action::fromObs(r.op, {});
+            QVERIFY2(a.has_value(), r.name);
             QCOMPARE(a->type, Action::Obs);
-            QVERIFY(a->target.isEmpty());
+            QVERIFY(a->target.isEmpty() && a->obsScene.isEmpty());
             QVERIFY(a->isValid());
-            QVERIFY(Action::obsProblem(op, {}).isEmpty());
-            const auto b = Action::fromObs(op, "left over from another kind"); // the editor may hand one over
+            QVERIFY(Action::obsProblem(r.op, {}).isEmpty());
+            const auto b = Action::fromObs(r.op, "left over from another kind", "and a scene"); // the editor may hand them over
             QVERIFY(b.has_value());
-            QVERIFY(b->target.isEmpty());
+            QVERIFY(b->target.isEmpty() && b->obsScene.isEmpty());
             QVERIFY(*a == *b);
         }
     }
     void aSceneAndAnInputNeedANameOfSensibleSize()
     {
-        for (auto op : {Action::ObsScene, Action::ObsMute}) {
-            QVERIFY(!Action::fromObs(op, {}));
-            QVERIFY(!Action::fromObs(op, "   "));
-            QVERIFY(!Action::obsProblem(op, {}).isEmpty());
-            QVERIFY(!Action::obsProblem(op, "  ").isEmpty());
-            const auto a = Action::fromObs(op, "  Game \xc3\xa7\xc3\xa3o  ");
+        for (const ObsRow &row : obsTable()) {
+            if (!row.needsName)
+                continue;
+            const Action::ObsOp op = row.op;
+            const QString scene = row.needsScene ? QStringLiteral("Game") : QString();
+            QVERIFY(!Action::fromObs(op, {}, scene));
+            QVERIFY(!Action::fromObs(op, "   ", scene));
+            QVERIFY(!Action::obsProblem(op, {}, scene).isEmpty());
+            QVERIFY(!Action::obsProblem(op, "  ", scene).isEmpty());
+            const auto a = Action::fromObs(op, "  Game \xc3\xa7\xc3\xa3o  ", scene);
             QVERIFY(a.has_value());
             QCOMPARE(a->target, QString::fromUtf8("Game \xc3\xa7\xc3\xa3o")); // typed text is trimmed, the rest is kept as typed
-            QVERIFY(Action::fromObs(op, QString(Action::maxObsNameLength(), QLatin1Char('x'))));
-            QVERIFY(!Action::fromObs(op, QString(Action::maxObsNameLength() + 1, QLatin1Char('x'))));
-            QVERIFY(Action::obsProblem(op, QString(Action::maxObsNameLength() + 1, QLatin1Char('x'))).contains(QString::number(Action::maxObsNameLength())));
-            QVERIFY(!Action::fromObs(op, QString("a") + QChar(0) + "b"));
-            QVERIFY(!Action::fromObs(op, "a\nb"));
-            QVERIFY(!Action::fromObs(op, QString("a") + QChar(0x7f)));
+            QVERIFY(Action::fromObs(op, QString(Action::maxObsNameLength(), QLatin1Char('x')), scene));
+            QVERIFY(!Action::fromObs(op, QString(Action::maxObsNameLength() + 1, QLatin1Char('x')), scene));
+            QVERIFY(Action::obsProblem(op, QString(Action::maxObsNameLength() + 1, QLatin1Char('x')), scene).contains(QString::number(Action::maxObsNameLength())));
+            QVERIFY(!Action::fromObs(op, QString("a") + QChar(0) + "b", scene));
+            QVERIFY(!Action::fromObs(op, "a\nb", scene));
+            QVERIFY(!Action::fromObs(op, QString("a") + QChar(0x7f), scene));
         }
+    }
+    void eachNamedObsOpSaysWhatItNeedsInItsOwnWords()
+    {
+        struct Case {
+            Action::ObsOp op;
+            const char *mentions;
+        };
+        for (const Case &c : {Case{Action::ObsScene, "scene"}, Case{Action::ObsMute, "input"}, Case{Action::ObsSceneTransition, "transition"},
+                              Case{Action::ObsPreviewScene, "scene"}, Case{Action::ObsSceneCollection, "collection"}, Case{Action::ObsProfile, "profile"},
+                              Case{Action::ObsSource, "source"}}) {
+            const QString why = Action::obsProblem(c.op, {}, "Game");
+            QVERIFY2(why.contains(c.mentions, Qt::CaseInsensitive), qPrintable(QString("%1: %2").arg(Action::obsOpName(c.op), why)));
+        }
+    }
+    void aSourceIsNamedWithTheSceneItIsIn()
+    {
+        const auto a = Action::fromObs(Action::ObsSource, "  Webcam ", "  Game  ");
+        QVERIFY(a.has_value());
+        QCOMPARE(a->target, QString("Webcam"));
+        QCOMPARE(a->obsScene, QString("Game")); // both trimmed
+        QVERIFY(a->isValid());
+        QVERIFY(!Action::fromObs(Action::ObsSource, "Webcam", {}));
+        QVERIFY(!Action::fromObs(Action::ObsSource, "Webcam", "   "));
+        QVERIFY(!Action::fromObs(Action::ObsSource, {}, "Game"));
+        QVERIFY(Action::obsProblem(Action::ObsSource, "Webcam", {}).contains("scene", Qt::CaseInsensitive)); // the scene is the problem
+        QVERIFY(!Action::fromObs(Action::ObsSource, "Webcam", QString(Action::maxObsNameLength() + 1, QLatin1Char('x'))));
+        QVERIFY(!Action::fromObs(Action::ObsSource, "Webcam", "a\nb"));
+        // another op never keeps a scene: a scene key is not "in" a scene
+        const auto s = Action::fromObs(Action::ObsScene, "Game", "Other");
+        QVERIFY(s.has_value());
+        QVERIFY(s->obsScene.isEmpty());
+        // two sources of the same name in two scenes are two different keys
+        QVERIFY(!(*Action::fromObs(Action::ObsSource, "Webcam", "A") == *Action::fromObs(Action::ObsSource, "Webcam", "B")));
+        QVERIFY(!(*Action::fromObs(Action::ObsSource, "Webcam", "A") == *Action::fromObs(Action::ObsSource, "Webcam2", "A")));
+        Action noScene = *a;
+        noScene.obsScene.clear();
+        QVERIFY2(!noScene.isValid(), "a source with no scene is not a valid action");
+        Action sceneOnToggle = *Action::fromObs(Action::ObsRecord, {});
+        sceneOnToggle.obsScene = "x";
+        QVERIFY2(!sceneOnToggle.isValid(), "only a source has a scene");
+    }
+    void theNewObsOpsRoundTripThroughTheFile()
+    {
+        for (const ObsRow &r : obsTable()) {
+            const QString name = r.needsName ? QStringLiteral("Some name") : QString();
+            const QString scene = r.needsScene ? QStringLiteral("A scene") : QString();
+            const auto a = Action::fromObs(r.op, name, scene);
+            QVERIFY2(a.has_value(), r.name);
+            const QJsonObject j = a->toJson();
+            QCOMPARE(j.value("op").toString(), QString(r.name));
+            QCOMPARE(j.contains("name"), r.needsName);
+            QCOMPARE(j.contains("scene"), r.needsScene);
+            const auto back = Action::fromJson(j);
+            QVERIFY2(back.has_value() && *back == *a, r.name);
+        }
+        QJsonObject src{{"type", "obs"}, {"op", "source"}, {"name", "Webcam"}, {"scene", "Game"}};
+        QVERIFY(Action::fromJson(src).has_value());
+        src.remove("scene");
+        QVERIFY(!Action::fromJson(src).has_value());
+        src["scene"] = 5;
+        QVERIFY(!Action::fromJson(src).has_value());
+        src["scene"] = "Game";
+        src["hold"] = true;
+        QVERIFY(!Action::fromJson(src).has_value());
+        // a scene on an op that has none is a hand-edited file: dropped
+        const auto s = Action::fromJson(QJsonObject{{"type", "obs"}, {"op", "scene"}, {"name", "Game"}, {"scene", "ignored"}});
+        QVERIFY(s.has_value() && s->obsScene.isEmpty());
+    }
+    void theNewObsOpsSayWhatTheyDo()
+    {
+        QCOMPARE(Action::fromObs(Action::ObsReplayBuffer, {})->summary(), QString("OBS: replay buffer"));
+        QCOMPARE(Action::fromObs(Action::ObsSaveReplay, {})->summary(), QString("OBS: save the replay"));
+        QCOMPARE(Action::fromObs(Action::ObsTransition, {})->summary(), QString("OBS: transition (Studio Mode)"));
+        QCOMPARE(Action::fromObs(Action::ObsSceneTransition, "Fade")->summary(), QString("OBS: use the Fade transition"));
+        QCOMPARE(Action::fromObs(Action::ObsPreviewScene, "Game")->summary(), QString("OBS: preview scene Game"));
+        QCOMPARE(Action::fromObs(Action::ObsScreenshot, {})->summary(), QString("OBS: screenshot"));
+        QCOMPARE(Action::fromObs(Action::ObsSceneCollection, "Streaming")->summary(), QString("OBS: scene collection Streaming"));
+        QCOMPARE(Action::fromObs(Action::ObsProfile, "Main")->summary(), QString("OBS: profile Main"));
+        QCOMPARE(Action::fromObs(Action::ObsSource, "Webcam", "Game")->summary(), QString("OBS: show or hide Webcam in Game"));
     }
     void anObsActionRoundTripsAndIsRefusedWhenWrong()
     {

@@ -171,6 +171,26 @@ void DaemonLink::setObsConnection(const QString &host, int port, const QString &
     });
 }
 
+void DaemonLink::obsList(const QString &kind, const QString &scene)
+{
+    if (!m_running) {
+        Q_EMIT obsListReady(kind, scene, false, {}, i18n("The KDeck daemon is not running"));
+        return;
+    }
+    auto msg = QDBusMessage::createMethodCall(ServiceName, ObjectPath, Iface, QStringLiteral("ObsList"));
+    msg << kind << scene;
+    // OBS may take its time: the daemon's reply is delayed, so wait for it as long as OBS is (the bus's default 25 s would be a long wait too)
+    auto *w = new QDBusPendingCallWatcher(m_bus.asyncCall(msg, 20000), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, kind, scene](QDBusPendingCallWatcher *self) {
+        self->deleteLater();
+        QDBusPendingReply<QStringList> reply = *self;
+        if (reply.isError())
+            Q_EMIT obsListReady(kind, scene, false, {}, reply.error().message());
+        else
+            Q_EMIT obsListReady(kind, scene, true, reply.value(), QString());
+    });
+}
+
 void DaemonLink::apply(const QString &json)
 {
     if (!m_running) {

@@ -103,6 +103,32 @@ void DeckDBus::setObs(ObsActions *obs)
         });
 }
 
+QStringList DeckDBus::ObsList(const QString &kind, const QString &scene)
+{
+    if (!m_obs) {
+        sendErrorReply(QDBusError::NotSupported, QStringLiteral("OBS control is not available in this daemon"));
+        return {};
+    }
+    static const QStringList kinds{QStringLiteral("scenes"), QStringLiteral("inputs"), QStringLiteral("transitions"), QStringLiteral("collections"),
+                                   QStringLiteral("profiles"), QStringLiteral("sources")};
+    if (!kinds.contains(kind)) {
+        sendErrorReply(QDBusError::InvalidArgs, QStringLiteral("there is no list of \"%1\" (use scenes, inputs, transitions, collections, profiles or sources)").arg(kind));
+        return {};
+    }
+    if (kind == QLatin1String("sources") && scene.trimmed().isEmpty()) {
+        sendErrorReply(QDBusError::InvalidArgs, QStringLiteral("the sources of a scene need the name of the scene"));
+        return {};
+    }
+    // The answer comes later, from OBS: this call is not answered by returning, and the bus goes on meanwhile.
+    setDelayedReply(true);
+    const QDBusMessage request = message();
+    const QDBusConnection bus = connection();
+    m_obs->list(kind, scene, [request, bus](bool ok, const QStringList &items, const QString &error) {
+        bus.send(ok ? request.createReply(QVariant(items)) : request.createErrorReply(QDBusError::Failed, error));
+    });
+    return {};
+}
+
 bool DeckDBus::SetObsConnection(const QString &host, int port, const QString &password, bool keepPassword)
 {
     if (!m_obs) {

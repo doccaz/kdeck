@@ -13,6 +13,7 @@ ColumnLayout {
     objectName: "keyEditor"
 
     property var editor
+    property var daemon: null // DaemonLink: asks OBS for the names the choosers show
     property var cell: null // the selected KeyCell, or null
     readonly property int keyIndex: cell ? cell.cellIndex : -1
     property string draftKind: "none"
@@ -53,6 +54,15 @@ ColumnLayout {
         { value: "obs-studiomode", text: i18n("OBS: turn Studio Mode on or off") },
         { value: "obs-scene", text: i18n("OBS: switch to a scene") },
         { value: "obs-mute", text: i18n("OBS: mute or unmute an input") },
+        { value: "obs-replaybuffer", text: i18n("OBS: start or stop the replay buffer") },
+        { value: "obs-savereplay", text: i18n("OBS: save the replay") },
+        { value: "obs-transition", text: i18n("OBS: make the Studio Mode transition") },
+        { value: "obs-scenetransition", text: i18n("OBS: choose the transition") },
+        { value: "obs-previewscene", text: i18n("OBS: put a scene in the Studio Mode preview") },
+        { value: "obs-screenshot", text: i18n("OBS: take a screenshot of the live scene") },
+        { value: "obs-scenecollection", text: i18n("OBS: switch scene collection") },
+        { value: "obs-profile", text: i18n("OBS: switch profile") },
+        { value: "obs-source", text: i18n("OBS: show or hide a source") },
         { value: "next", text: i18n("Next page") },
         { value: "prev", text: i18n("Previous page") },
         { value: "back", text: i18n("Back (leave a folder)") },
@@ -84,9 +94,83 @@ ColumnLayout {
         launchBox.currentIndex = launchBox.indexOfValue(current)
     }
     // These need nothing typed, so choosing them applies at once; the others wait for the text.
-    readonly property var immediate: ["none", "next", "prev", "back", "click", "scroll", "goto", "folder", "obs-record", "obs-stream", "obs-virtualcam", "obs-studiomode"]
+    readonly property var immediate: ["none", "next", "prev", "back", "click", "scroll", "goto", "folder", "obs-record", "obs-stream", "obs-virtualcam", "obs-studiomode",
+                                       "obs-replaybuffer", "obs-savereplay", "obs-transition", "obs-screenshot"]
     readonly property bool isObs: draftKind.indexOf("obs-") === 0
-    readonly property bool obsNeedsName: draftKind === "obs-scene" || draftKind === "obs-mute"
+    // What each OBS kind that takes a name asks for: the label, the hint in the empty field, and what the daemon lists to choose from.
+    readonly property var obsNamed: ({
+        "obs-scene": { label: i18n("Scene:"), hint: i18n("The scene's name, exactly as in OBS"), list: "scenes" },
+        "obs-mute": { label: i18n("Input:"), hint: i18n("The audio input's name, exactly as in OBS"), list: "inputs" },
+        "obs-previewscene": { label: i18n("Scene:"), hint: i18n("The scene's name, exactly as in OBS"), list: "scenes" },
+        "obs-scenetransition": { label: i18n("Transition:"), hint: i18n("The transition's name, exactly as in OBS (Cut, Fade ...)"), list: "transitions" },
+        "obs-scenecollection": { label: i18n("Scene collection:"), hint: i18n("The scene collection's name, exactly as in OBS"), list: "collections" },
+        "obs-profile": { label: i18n("Profile:"), hint: i18n("The profile's name, exactly as in OBS"), list: "profiles" },
+        "obs-source": { label: i18n("Source:"), hint: i18n("The source's name, exactly as in OBS"), list: "sources" }
+    })
+    readonly property bool obsNeedsName: obsNamed[draftKind] !== undefined
+    readonly property bool obsNeedsScene: draftKind === "obs-source"
+    // Whether the key can show what OBS is doing (the others only do something when pressed).
+    readonly property bool obsShowsState: ["obs-record", "obs-stream", "obs-virtualcam", "obs-studiomode", "obs-scene", "obs-mute", "obs-replaybuffer",
+                                           "obs-scenetransition", "obs-previewscene", "obs-scenecollection", "obs-profile", "obs-source"].indexOf(draftKind) >= 0
+
+    // --- the names OBS has, to choose from ---
+    // The answer comes later and says what it answers, so one that is no longer what is asked (another kind, another scene) is ignored.
+    property var obsChoices: []       // names for the name field: [{ value, text }], the first being "choose"
+    property var obsSceneChoices: []  // names for the scene field of a source
+    property string obsChoiceNote: ""  // why there is nothing to choose from, or "" when there is (or it is being asked)
+    property string obsAsked: ""       // what the name list was last asked for (kind + scene), so a kind change asks again and nothing else does
+    property string obsScenesAsked: ""
+    // These are worked out from the draft each time and not kept as bound properties: a change handler runs before the properties that
+    // depend on what changed have been updated, and would see the old kind.
+    readonly property bool obsConnected: daemon !== null && daemon !== undefined && daemon.running && daemon.obsStatus === "connected"
+    function listKindNow() { const n = obsNamed[draftKind]; return n !== undefined ? n.list : "" }
+    function sceneNow() { return draftKind === "obs-source" ? obsSceneField.text.trim() : "" }
+    function chooseEntry() { return { value: "", text: i18n("Choose from OBS…") } }
+    function asChoices(items) { return [chooseEntry()].concat(items.map(n => ({ value: n, text: n }))) }
+    function refreshObsChoices(force) {
+        const kind = listKindNow()
+        if (kind === "") {
+            obsChoices = []; obsSceneChoices = []; obsChoiceNote = ""; obsAsked = ""; obsScenesAsked = ""
+            return
+        }
+        if (!daemon || !daemon.running || daemon.obsStatus !== "connected") {
+            obsChoices = []; obsSceneChoices = []; obsAsked = ""; obsScenesAsked = ""
+            obsChoiceNote = i18n("To choose from what OBS has, connect to it on the Settings tab. Until then, type the name.")
+            return
+        }
+        const scene = sceneNow()
+        if (draftKind === "obs-source" && (force || obsScenesAsked !== "scenes")) {
+            obsScenesAsked = "scenes"
+            daemon.obsList("scenes", "")
+        }
+        if (draftKind === "obs-source" && scene === "") {
+            obsChoices = []; obsAsked = ""; obsChoiceNote = ""
+            return
+        }
+        const key = kind + "\n" + scene
+        if (!force && key === obsAsked)
+            return
+        obsAsked = key
+        obsChoiceNote = ""
+        daemon.obsList(kind, scene)
+    }
+    function onObsList(kind, scene, ok, items, why) {
+        if (draftKind === "obs-source" && kind === "scenes" && scene === "") {
+            obsSceneChoices = ok ? asChoices(items) : []
+            return
+        }
+        if (kind !== listKindNow() || scene !== sceneNow() || obsAsked === "")
+            return // not what is asked any more
+        obsChoices = ok ? asChoices(items) : []
+        obsChoiceNote = ok ? "" : i18n("OBS could not list them: %1. Type the name instead.", why)
+    }
+    onDraftKindChanged: refreshObsChoices(false)
+    Connections {
+        target: ed.daemon
+        ignoreUnknownSignals: true
+        function onObsListReady(kind, scene, ok, items, why) { ed.onObsList(kind, scene, ok, items, why) }
+        function onObsChanged() { if (ed.obsNeedsName && ed.obsChoiceNote !== "") ed.refreshObsChoices(true) }
+    }
 
     function sync() {
         const c = ed.cell
@@ -101,7 +185,9 @@ ColumnLayout {
         runField.text = k === "run" ? text : ""
         macroField.text = k === "macro" ? text : ""
         notifyField.text = k === "notify" ? text : ""
-        obsNameField.text = k === "obs-scene" || k === "obs-mute" ? text : ""
+        obsNameField.text = obsNamed[k] !== undefined ? text : ""
+        obsSceneField.text = k === "obs-source" ? editor.keyObsScene(c.cellIndex, slot) : ""
+        refreshObsChoices(false)
         openField.text = k === "open" ? text : ""
         if (k === "launch")
             refreshLaunchChoices(text)
@@ -140,7 +226,11 @@ ColumnLayout {
         case "run": text = runField.text; break
         case "macro": text = macroField.text; break
         case "notify": text = notifyField.text; break
-        case "obs-scene": case "obs-mute": text = obsNameField.text; break
+        case "obs-scene": case "obs-mute": case "obs-previewscene": case "obs-scenetransition": case "obs-scenecollection": case "obs-profile":
+            text = obsNameField.text; break
+        case "obs-source":
+            error = editor.setKeyObsAction(keyIndex, draftKind, obsNameField.text, obsSceneField.text.trim(), slot)
+            return
         case "open": text = openField.text.trim(); break
         case "launch": text = launchBox.currentValue ? launchBox.currentValue : ""; break
         case "goto": case "folder": text = pageBox.currentValue; break
@@ -526,14 +616,86 @@ ColumnLayout {
             placeholderText: i18n("Title | text (the text is optional)")
             onEditingFinished: ed.apply()
         }
+        // A source is in a scene: the scene comes first, because the sources to choose from are that scene's. What OBS has comes in a row of its
+        // own under the field it fills, at the left: the form is a little wider than the panel, and what is at its right end can be cut off.
+        QQC2.TextField {
+            id: obsSceneField
+            objectName: "obsSceneField"
+            Kirigami.FormData.label: i18n("In scene:")
+            Layout.fillWidth: true
+            visible: ed.obsNeedsScene
+            placeholderText: i18n("The name of the scene the source is in")
+            // the source is applied only once it has a name: typing the scene first is not a mistake
+            onEditingFinished: {
+                ed.refreshObsChoices(false)
+                if (obsNameField.text.trim() !== "")
+                    ed.apply()
+            }
+        }
+        QQC2.ComboBox {
+            objectName: "obsSceneChoiceBox"
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 12
+            visible: ed.obsNeedsScene && ed.obsSceneChoices.length > 1
+            model: ed.obsSceneChoices
+            textRole: "text"
+            valueRole: "value"
+            onActivated: {
+                if (currentValue !== "") {
+                    obsSceneField.text = currentValue
+                    ed.refreshObsChoices(false)
+                    if (obsNameField.text.trim() !== "")
+                        ed.apply()
+                }
+                currentIndex = 0
+            }
+        }
+        QQC2.Label { objectName: "obsNameLabel"; visible: false; text: ed.obsNeedsName ? ed.obsNamed[ed.draftKind].label : "" }
         QQC2.TextField {
             id: obsNameField
             objectName: "obsNameField"
-            Kirigami.FormData.label: ed.draftKind === "obs-scene" ? i18n("Scene:") : i18n("Input:")
+            Kirigami.FormData.label: ed.obsNeedsName ? ed.obsNamed[ed.draftKind].label : ""
             Layout.fillWidth: true
             visible: ed.obsNeedsName
-            placeholderText: ed.draftKind === "obs-scene" ? i18n("The scene's name, exactly as in OBS") : i18n("The audio input's name, exactly as in OBS")
+            placeholderText: ed.obsNeedsName ? ed.obsNamed[ed.draftKind].hint : ""
             onEditingFinished: ed.apply()
+        }
+        RowLayout {
+            visible: ed.obsNeedsName && ed.obsConnected
+            QQC2.ComboBox {
+                objectName: "obsChoiceBox"
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 12
+                visible: ed.obsChoices.length > 1
+                model: ed.obsChoices
+                textRole: "text"
+                valueRole: "value"
+                onActivated: {
+                    if (currentValue !== "") {
+                        obsNameField.text = currentValue
+                        ed.apply()
+                    }
+                    currentIndex = 0 // it stays on "choose": the name is in the field, not in two places
+                }
+            }
+            QQC2.Button {
+                id: obsRefreshButton
+                objectName: "obsRefreshButton"
+                icon.name: "view-refresh"
+                visible: ed.obsConnected
+                display: QQC2.AbstractButton.IconOnly
+                text: i18n("Ask OBS again")
+                QQC2.ToolTip.text: text
+                QQC2.ToolTip.visible: hovered
+                onClicked: ed.refreshObsChoices(true)
+            }
+        }
+        QQC2.Label {
+            objectName: "obsChoiceNote"
+            Layout.fillWidth: true
+            visible: ed.obsNeedsName && ed.obsChoiceNote !== ""
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            opacity: 0.8
+            text: ed.obsChoiceNote
         }
         QQC2.Label {
             objectName: "obsHint"
@@ -542,9 +704,10 @@ ColumnLayout {
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
             opacity: 0.8
-            text: ed.slot !== 0
-                ? i18n("KDeck reaches OBS through its WebSocket server: enable it in OBS under Tools ▸ WebSocket Server Settings, then enter its address and password on the Settings tab.")
-                : i18n("KDeck reaches OBS through its WebSocket server: enable it in OBS under Tools ▸ WebSocket Server Settings, then enter its address and password on the Settings tab. To show what OBS is doing on this key, give it a second look: it is shown while recording, streaming, on, live or muted, and the first look otherwise.")
+            readonly property string reach: i18n("KDeck reaches OBS through its WebSocket server: enable it in OBS under Tools ▸ WebSocket Server Settings, then enter its address and password on the Settings tab.")
+            text: ed.slot !== 0 || !ed.obsShowsState
+                ? reach + (ed.draftKind === "obs-screenshot" ? " " + i18n("The picture is saved in the Pictures/KDeck folder of this computer.") : "")
+                : reach + " " + i18n("To show what OBS is doing on this key, give it a second look: it is shown while recording, streaming, on, live or muted, and the first look otherwise.")
         }
         QQC2.ScrollView {
             Kirigami.FormData.label: i18n("Text:")

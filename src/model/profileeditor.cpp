@@ -667,7 +667,7 @@ QString ProfileEditor::setKeyCycle(int index, bool cycle)
     const DeckKeySpec *now = keySpec(index);
     if (cycle && (!now || now->looks.isEmpty()))
         return i18n("Add another look first: there is nothing to move on to");
-    if (cycle && now->action && now->action->type == Action::Obs)
+    if (cycle && now->action && now->action->type == Action::Obs && Action::obsShowsState(now->action->obsOp))
         return i18n("A key that controls OBS shows OBS's state, so it cannot also show its next look when pressed");
     if (DeckKeySpec *k = keyForEdit(index))
         k->cycle = cycle;
@@ -986,12 +986,7 @@ QString ProfileEditor::setKeyAction(int index, const QString &kind, const QStrin
         if (!action)
             return Action::notifyTextProblem(text);
     } else if (kind.startsWith(QLatin1String("obs-"))) {
-        const auto op = Action::obsOpFromName(kind.mid(4));
-        if (!op)
-            return i18n("Unknown kind of action \"%1\"", kind);
-        action = Action::fromObs(*op, text);
-        if (!action)
-            return Action::obsProblem(*op, text);
+        return setKeyObsAction(index, kind, text, {}, slot); // the ops with two names (a source) go through setKeyObsAction directly
     } else if (kind == QLatin1String("macro")) {
         action = Action::fromMacroText(text);
         if (!action)
@@ -1027,7 +1022,7 @@ QString ProfileEditor::storeBinding(int index, int slot, const KeyBinding &bindi
     if (slot == NormalPress) {
         if (binding.action && binding.action->hold && now && (!now->longPress.isEmpty() || !now->doublePress.isEmpty()))
             return i18n("A key with a long or double press acts when it comes up, so it cannot be held. Take those away first.");
-        if (binding.action && binding.action->type == Action::Obs && now && now->cycle)
+        if (binding.action && binding.action->type == Action::Obs && Action::obsShowsState(binding.action->obsOp) && now && now->cycle)
             return i18n("A key that controls OBS shows OBS's state, so it cannot also show its next look when pressed. Turn that off first.");
     } else if (!binding.isEmpty()) {
         if (index == DeckStore::MaxKeyIndex)
@@ -1050,6 +1045,27 @@ QString ProfileEditor::storeBinding(int index, int slot, const KeyBinding &bindi
     }
     edited(index);
     return {};
+}
+
+QString ProfileEditor::setKeyObsAction(int index, const QString &kind, const QString &name, const QString &scene, int slot)
+{
+    if (index < 0 || index > DeckStore::MaxKeyIndex)
+        return i18n("There is no key %1", index);
+    const auto op = kind.startsWith(QLatin1String("obs-")) ? Action::obsOpFromName(kind.mid(4)) : std::nullopt;
+    if (!op)
+        return i18n("Unknown kind of action \"%1\"", kind);
+    const auto action = Action::fromObs(*op, name, scene);
+    if (!action)
+        return Action::obsProblem(*op, name, scene);
+    KeyBinding binding;
+    binding.action = action;
+    return storeBinding(index, slot, binding);
+}
+
+QString ProfileEditor::keyObsScene(int index, int slot) const
+{
+    const KeyBinding b = bindingOfSlot(keySpec(index), slot);
+    return b.action && b.action->type == Action::Obs ? b.action->obsScene : QString();
 }
 
 QString ProfileEditor::setKeyTypeAction(int index, const QString &text, bool enter, const QString &paste, int slot)

@@ -25,6 +25,13 @@ catalogue **`kdeck`**. The QML text of the control panel is looked up by System 
 `po/<language>/kdeck.po` per language; the build installs the compiled file twice, as `kdeck.mo` and as `kcm_kdeck.mo` (`src/daemon/CMakeLists.txt`).
 `tst_kcmdomain` (which loads the real panel plugin) and the `install_layout` test guard this.
 
+## Keeping a language up to date
+
+`catalogues_complete` (CTest, `tests/check_catalogues.sh`) extracts the template again from the sources and fails when a language lacks a
+message, has one that is still *fuzzy* (a guess `msgmerge` made from a similar text: someone must read it and clear the flag) or untranslated,
+or keeps a message that the sources no longer have. So a new text in the program fails the build's tests until every catalogue has its
+translation: run the two commands above, translate what `msgmerge` left empty or fuzzy, and check with `msgfmt --check -o /dev/null`.
+
 ## Languages
 
 Brazilian Portuguese (`po/pt_BR/kdeck.po`) is complete (all of the template). Its terms: *tecla* for a key, *página*, *aparência* for a look,

@@ -882,6 +882,22 @@ private Q_SLOTS:
         QVERIFY(parseKey(J("{'index':3,'text':'x','looks':[{'text':'y'}],'cycle':true,'long':{'type':'obs','op':'record'}}")).ok());
         QVERIFY(parseKey(J("{'index':3,'text':'x','looks':[{'text':'y'}],'cycle':true,'double':{'type':'obs','op':'record'}}")).ok());
     }
+    // A momentary OBS action (save the replay, the Studio Mode transition, a screenshot) has no state to show, so its key is not followed and
+    // may cycle through its looks like any other key; the others show state and may not.
+    void onlyTheObsActionsThatShowStateRefuseToCycle()
+    {
+        for (const char *op : {"savereplay", "transition", "screenshot"}) {
+            const QByteArray key = J("{'index':3,'text':'x','looks':[{'text':'y'}],'cycle':true,'action':{'type':'obs','op':'") + op + J("'}}");
+            QVERIFY2(parseKey(key).ok(), op);
+        }
+        for (const char *json : {"{'op':'replaybuffer'}", "{'op':'scenetransition','name':'Fade'}", "{'op':'previewscene','name':'Game'}",
+                                 "{'op':'scenecollection','name':'Main'}", "{'op':'profile','name':'Main'}", "{'op':'source','name':'Cam','scene':'Game'}"}) {
+            const QByteArray key = J(QByteArray("{'index':3,'text':'x','looks':[{'text':'y'}],'cycle':true,'action':{'type':'obs',") + QByteArray(json).mid(1) + QByteArray("}"));
+            const auto r = parseKey(key);
+            QVERIFY2(!r.ok(), json);
+            QVERIFY2(r.error.contains("OBS") && r.error.contains("cycle"), qPrintable(r.error));
+        }
+    }
     void anObsActionRoundTripsThroughTheFile()
     {
         DeckSettings s;

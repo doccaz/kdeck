@@ -182,7 +182,7 @@ bool Action::operator==(const Action &o) const
 {
     return type == o.type && keys == o.keys && mouseButton == o.mouseButton && hold == o.hold && scrollDirection == o.scrollDirection
         && notches == o.notches && program == o.program && args == o.args && steps == o.steps && title == o.title && message == o.message
-        && typed == o.typed && pressEnter == o.pressEnter && target == o.target && obsOp == o.obsOp;
+        && typed == o.typed && pressEnter == o.pressEnter && target == o.target && obsOp == o.obsOp && obsScene == o.obsScene;
 }
 
 bool Action::isValid() const
@@ -210,7 +210,8 @@ bool Action::isValid() const
     case Text: return !hold && typedTextProblem(typed).isEmpty() && validKeyList(keys);
     case Open: return !hold && openTargetProblem(target).isEmpty();
     case Launch: return !hold && launchIdProblem(target).isEmpty();
-    case Obs: return !hold && obsProblem(obsOp, target).isEmpty() && (obsNeedsName(obsOp) || target.isEmpty());
+    case Obs:
+        return !hold && obsProblem(obsOp, target, obsScene).isEmpty() && (obsNeedsName(obsOp) || target.isEmpty()) && (obsNeedsScene(obsOp) || obsScene.isEmpty());
     }
     return false;
 }
@@ -276,6 +277,7 @@ QJsonObject Action::toJson() const
         o.insert(QStringLiteral("type"), QStringLiteral("obs"));
         o.insert(QStringLiteral("op"), obsOpName(obsOp));
         if (obsNeedsName(obsOp)) o.insert(QStringLiteral("name"), target);
+        if (obsNeedsScene(obsOp)) o.insert(QStringLiteral("scene"), obsScene);
         break;
     case Text:
         o.insert(QStringLiteral("type"), QStringLiteral("text"));
@@ -353,7 +355,11 @@ std::optional<Action> Action::fromJson(const QJsonObject &json)
         if (obsNeedsName(*op)) {
             if (!json.value(QStringLiteral("name")).isString()) return std::nullopt;
             a.target = json.value(QStringLiteral("name")).toString();
-        } // a toggle's name, if a hand-edited file has one, is dropped
+        } // a name an op does not take, in a hand-edited file, is dropped
+        if (obsNeedsScene(*op)) {
+            if (!json.value(QStringLiteral("scene")).isString()) return std::nullopt;
+            a.obsScene = json.value(QStringLiteral("scene")).toString();
+        }
     } else if (type == QLatin1String("launch")) {
         a.type = Launch;
         if (!json.value(QStringLiteral("app")).isString()) return std::nullopt;
@@ -519,43 +525,87 @@ std::optional<Action> Action::fromOpenTarget(const QString &target)
     return a.isValid() ? std::optional<Action>(a) : std::nullopt;
 }
 
-QString Action::obsOpName(ObsOp op)
+namespace {
+struct ObsOpInfo {
+    Action::ObsOp op;
+    const char *name; // in the file
+    bool needsName, needsScene, showsState;
+};
+// One row per op: the file's name, whether it takes a name, whether it also takes a scene, and whether a key that does it can show OBS's state.
+constexpr ObsOpInfo kObsOps[] = {
+    {Action::ObsRecord, "record", false, false, true},
+    {Action::ObsStream, "stream", false, false, true},
+    {Action::ObsVirtualCam, "virtualcam", false, false, true},
+    {Action::ObsStudioMode, "studiomode", false, false, true},
+    {Action::ObsScene, "scene", true, false, true},
+    {Action::ObsMute, "mute", true, false, true},
+    {Action::ObsReplayBuffer, "replaybuffer", false, false, true},
+    {Action::ObsSaveReplay, "savereplay", false, false, false},
+    {Action::ObsTransition, "transition", false, false, false},
+    {Action::ObsSceneTransition, "scenetransition", true, false, true},
+    {Action::ObsPreviewScene, "previewscene", true, false, true},
+    {Action::ObsScreenshot, "screenshot", false, false, false},
+    {Action::ObsSceneCollection, "scenecollection", true, false, true},
+    {Action::ObsProfile, "profile", true, false, true},
+    {Action::ObsSource, "source", true, true, true},
+};
+const ObsOpInfo &obsInfo(Action::ObsOp op)
 {
-    switch (op) {
-    case ObsRecord: return QStringLiteral("record");
-    case ObsStream: return QStringLiteral("stream");
-    case ObsVirtualCam: return QStringLiteral("virtualcam");
-    case ObsStudioMode: return QStringLiteral("studiomode");
-    case ObsScene: return QStringLiteral("scene");
-    case ObsMute: return QStringLiteral("mute");
-    }
-    return QString();
+    for (const ObsOpInfo &i : kObsOps)
+        if (i.op == op) return i;
+    return kObsOps[0];
 }
-
-std::optional<Action::ObsOp> Action::obsOpFromName(const QString &name)
+QString obsNameProblem(const QString &name, const QString &whatIsMissing)
 {
-    for (ObsOp op : {ObsRecord, ObsStream, ObsVirtualCam, ObsStudioMode, ObsScene, ObsMute})
-        if (name == obsOpName(op)) return op;
-    return std::nullopt;
-}
-
-QString Action::obsProblem(ObsOp op, const QString &name)
-{
-    if (!obsNeedsName(op)) return QString();
-    if (name.trimmed().isEmpty()) return op == ObsScene ? i18n("Type the name of the scene") : i18n("Type the name of the audio input");
-    if (name.size() > maxObsNameLength()) return i18n("That name is too long (at most %1 characters)", maxObsNameLength());
+    if (name.trimmed().isEmpty()) return whatIsMissing;
+    if (name.size() > Action::maxObsNameLength()) return i18n("That name is too long (at most %1 characters)", Action::maxObsNameLength());
     for (QChar c : name)
         if (c.unicode() < 0x20 || c.unicode() == 0x7f) return i18n("The name contains an invalid character");
     return QString();
 }
+} // namespace
 
-std::optional<Action> Action::fromObs(ObsOp op, const QString &name)
+QString Action::obsOpName(ObsOp op) { return QString::fromLatin1(obsInfo(op).name); }
+
+std::optional<Action::ObsOp> Action::obsOpFromName(const QString &name)
+{
+    for (const ObsOpInfo &i : kObsOps)
+        if (name == QLatin1String(i.name)) return i.op;
+    return std::nullopt;
+}
+
+bool Action::obsNeedsName(ObsOp op) { return obsInfo(op).needsName; }
+bool Action::obsNeedsScene(ObsOp op) { return obsInfo(op).needsScene; }
+bool Action::obsShowsState(ObsOp op) { return obsInfo(op).showsState; }
+
+QString Action::obsProblem(ObsOp op, const QString &name, const QString &scene)
+{
+    if (obsNeedsName(op)) {
+        QString missing;
+        switch (op) {
+        case ObsScene:
+        case ObsPreviewScene: missing = i18n("Type the name of the scene"); break;
+        case ObsMute: missing = i18n("Type the name of the audio input"); break;
+        case ObsSceneTransition: missing = i18n("Type the name of the transition"); break;
+        case ObsSceneCollection: missing = i18n("Type the name of the scene collection"); break;
+        case ObsProfile: missing = i18n("Type the name of the profile"); break;
+        default: missing = i18n("Type the name of the source"); break;
+        }
+        if (const QString why = obsNameProblem(name, missing); !why.isEmpty()) return why;
+    }
+    if (obsNeedsScene(op))
+        return obsNameProblem(scene, i18n("Type the name of the scene the source is in"));
+    return QString();
+}
+
+std::optional<Action> Action::fromObs(ObsOp op, const QString &name, const QString &scene)
 {
     Action a;
     a.type = Obs;
     a.obsOp = op;
     if (obsNeedsName(op)) a.target = name.trimmed();
-    if (!obsProblem(op, a.target).isEmpty()) return std::nullopt;
+    if (obsNeedsScene(op)) a.obsScene = scene.trimmed();
+    if (!obsProblem(op, a.target, a.obsScene).isEmpty()) return std::nullopt;
     return a.isValid() ? std::optional<Action>(a) : std::nullopt;
 }
 
@@ -785,6 +835,15 @@ QString Action::summary() const
         case ObsStudioMode: return i18n("OBS: Studio Mode");
         case ObsScene: return i18n("OBS: scene %1", target);
         case ObsMute: return i18n("OBS: toggle mute of %1", target);
+        case ObsReplayBuffer: return i18n("OBS: replay buffer");
+        case ObsSaveReplay: return i18n("OBS: save the replay");
+        case ObsTransition: return i18n("OBS: transition (Studio Mode)");
+        case ObsSceneTransition: return i18n("OBS: use the %1 transition", target);
+        case ObsPreviewScene: return i18n("OBS: preview scene %1", target);
+        case ObsScreenshot: return i18n("OBS: screenshot");
+        case ObsSceneCollection: return i18n("OBS: scene collection %1", target);
+        case ObsProfile: return i18n("OBS: profile %1", target);
+        case ObsSource: return i18n("OBS: show or hide %1 in %2", target, obsScene);
         }
         return QString();
     case Macro: return i18n("Macro: %1", macroText());

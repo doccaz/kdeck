@@ -1,0 +1,111 @@
+{
+  "version": 2,
+  "name": "OBS Collections and sources",
+  "description": "A starting point for changing your whole OBS setup from the deck: switch scene collection and profile, show or hide a source in a scene, and choose the transition. The names are those of a fresh OBS: change each key to yours (the key editor lists what OBS has). Enable OBS's WebSocket server first (Tools > WebSocket Server Settings) and enter its address and password on the Settings tab. A key shows its second picture while that is on, live or active.",
+  "start": "obs",
+  "pages": [
+    {
+      "id": "obs",
+      "name": "OBS Collections and sources",
+      "keys": [
+        {
+          "index": 0,
+          "text": "Collection",
+          "icon": "theme:folder-video",
+          "action": {
+            "type": "obs",
+            "op": "scenecollection",
+            "name": "Untitled"
+          },
+          "looks": [
+            {
+              "text": "In use",
+              "icon": "theme:folder-video"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "text": "Profile",
+          "icon": "theme:user-identity",
+          "action": {
+            "type": "obs",
+            "op": "profile",
+            "name": "Untitled"
+          },
+          "looks": [
+            {
+              "text": "In use",
+              "icon": "theme:system-users"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "text": "Fade",
+          "icon": "theme:layer-visible-on",
+          "action": {
+            "type": "obs",
+            "op": "scenetransition",
+            "name": "Fade"
+          },
+          "looks": [
+            {
+              "text": "Fade chosen",
+              "icon": "theme:layer-visible-off"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "text": "Cut",
+          "icon": "theme:edit-cut",
+          "action": {
+            "type": "obs",
+            "op": "scenetransition",
+            "name": "Cut"
+          },
+          "looks": [
+            {
+              "text": "Cut chosen",
+              "icon": "theme:edit-cut"
+            }
+          ]
+        },
+        {
+          "index": 5,
+          "text": "Scene",
+          "icon": "theme:view-presentation",
+          "action": {
+            "type": "obs",
+            "op": "scene",
+            "name": "Scene"
+          },
+          "looks": [
+            {
+              "text": "On air",
+              "icon": "theme:view-presentation"
+            }
+          ]
+        },
+        {
+          "index": 6,
+          "text": "Source",
+          "icon": "theme:view-visible",
+          "action": {
+            "type": "obs",
+            "op": "source",
+            "name": "Video Capture Device",
+            "scene": "Scene"
+          },
+          "looks": [
+            {
+              "text": "Source shown",
+              "icon": "theme:view-hidden"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

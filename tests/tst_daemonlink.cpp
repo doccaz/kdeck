@@ -330,6 +330,58 @@ private Q_SLOTS:
         QTRY_COMPARE(m_link->obsStatus(), QString("connected")); // and OBS being found again
         m_bus->setObs(nullptr);
     }
+    // The key editor's choosers ask the daemon, which asks OBS; the answer comes as a signal that says what it answers.
+    void whatOBSHasComesBackAsASignalThatSaysWhatWasAsked()
+    {
+        startDaemon();
+        FakeObs fake;
+        fake.setScript([](const QString &type, const QJsonObject &) {
+            FakeObs::Answer a;
+            if (type == "GetSceneList")
+                a.data = {{"scenes", QJsonArray{QJsonObject{{"sceneName", "Talk"}, {"sceneIndex", 1}}, QJsonObject{{"sceneName", "Game"}, {"sceneIndex", 0}}}}};
+            if (type == "GetSceneItemList")
+                a.data = {{"sceneItems", QJsonArray{QJsonObject{{"sourceName", "Webcam"}, {"sceneItemId", 1}}}}};
+            return a;
+        });
+        ObsActions obs(m_svc, m_dir.filePath("link-obs4.json"), nowhere());
+        obs.client()->setTimings(20, 80, 400, 400);
+        m_bus->setObs(&obs);
+        m_link->start();
+        QTRY_VERIFY(m_link->loaded());
+        QSignalSpy set(m_link, &DaemonLink::obsConnectionSet);
+        m_link->setObsConnection("127.0.0.1", int(fake.port()), QString(), false);
+        QTRY_COMPARE(set.count(), 1);
+        QTRY_COMPARE(m_link->obsStatus(), QString("connected"));
+        QSignalSpy ready(m_link, &DaemonLink::obsListReady);
+        m_link->obsList("scenes", QString());
+        QTRY_COMPARE(ready.count(), 1);
+        QCOMPARE(ready[0][0].toString(), QString("scenes"));
+        QCOMPARE(ready[0][1].toString(), QString());
+        QCOMPARE(ready[0][2].toBool(), true);
+        QCOMPARE(ready[0][3].toStringList(), (QStringList{"Game", "Talk"}));
+        QCOMPARE(ready[0][4].toString(), QString());
+        m_link->obsList("sources", "Game"); // the scene it was asked of comes back too: a choice made meanwhile can tell it is stale
+        QTRY_COMPARE(ready.count(), 2);
+        QCOMPARE(ready[1][0].toString(), QString("sources"));
+        QCOMPARE(ready[1][1].toString(), QString("Game"));
+        QCOMPARE(ready[1][3].toStringList(), (QStringList{"Webcam"}));
+        m_link->obsList("sandwiches", QString()); // refused by the daemon: the reason comes back
+        QTRY_COMPARE(ready.count(), 3);
+        QCOMPARE(ready[2][2].toBool(), false);
+        QVERIFY(ready[2][3].toStringList().isEmpty());
+        QVERIFY2(ready[2][4].toString().contains("sandwiches"), qPrintable(ready[2][4].toString()));
+        m_bus->setObs(nullptr);
+    }
+    void aListIsRefusedAtOnceWhenThereIsNoDaemonAndSaysWhy()
+    {
+        m_link->start();
+        QVERIFY(!m_link->running());
+        QSignalSpy ready(m_link, &DaemonLink::obsListReady);
+        m_link->obsList("scenes", QString());
+        QCOMPARE(ready.count(), 1); // not later: nothing is waited for
+        QCOMPARE(ready[0][2].toBool(), false);
+        QVERIFY(!ready[0][4].toString().isEmpty());
+    }
     void keepingThePasswordAndTheReasonOfAWrongOneGoThroughTheLink()
     {
         startDaemon();
