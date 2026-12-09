@@ -846,35 +846,36 @@ private Q_SLOTS:
         QCOMPARE(deckShows(g.f->written)[1], iconOf(g.s, 1));
         QCOMPARE(deckShows(g.f->written)[2], iconOf(g.s, 2));
     }
-    // An edit 50 ms behind the last update is still inside the zone where the real deck loses it, and it is sent when the gap is over:
-    // 100 ms after the last update, not 100 ms after it was asked for.
+    // An edit in the middle of the gap waits only for what is left of it: the update goes out when the gap is over (counted from the last
+    // update), not a whole gap after the edit. The gap is 400 ms here so that a busy machine cannot blur the difference (the right time
+    // is 400 ms after the first update, the wrong one 600).
     void anEditInTheMiddleOfTheGapWaitsOnlyForWhatIsLeftOfIt()
     {
-        Gapped g;
-        QTest::qWait(150);
+        Gapped g(400);
+        QTest::qWait(500);
         QElapsedTimer clock;
         clock.start();
         g.change(1, 100);
-        QTest::qWait(50);
+        QTest::qWait(200);
         g.change(2, 101);
-        QCOMPARE(partials(g.f), 1); // 50 ms behind: still held
-        QVERIFY(waitForPartials(g.f, 2, 1000));
-        QVERIFY2(clock.elapsed() >= 95, qPrintable(QString::number(clock.elapsed())));
-        QVERIFY2(clock.elapsed() < 140, qPrintable(QString::number(clock.elapsed()))); // not 150, which is 100 after the edit
+        QCOMPARE(partials(g.f), 1); // 200 ms behind the last update: still held
+        QVERIFY(waitForPartials(g.f, 2, 3000));
+        QVERIFY2(clock.elapsed() >= 380, qPrintable(QString::number(clock.elapsed())));
+        QVERIFY2(clock.elapsed() < 540, qPrintable(QString::number(clock.elapsed()))); // not 600, which is a gap after the edit
     }
     void aBurstDoesNotKeepPushingTheUpdateBack()
     {
-        Gapped g;
-        QTest::qWait(150);
+        Gapped g(400);
+        QTest::qWait(500);
         QElapsedTimer clock;
         clock.start();
         g.change(0, 100);
-        for (int i = 1; i <= 4; ++i) { // an edit every 20 ms for 80 ms
-            QTest::qWait(20);
+        for (int i = 1; i <= 4; ++i) { // an edit every 80 ms for 320 ms
+            QTest::qWait(80);
             g.change(i, 100 + i);
         }
-        QVERIFY(waitForPartials(g.f, 2, 1000));
-        QVERIFY2(clock.elapsed() < 150, qPrintable(QString::number(clock.elapsed()))); // it goes at the end of the gap (100 ms after the first), not after the last edit (80 + 100)
+        QVERIFY(waitForPartials(g.f, 2, 3000));
+        QVERIFY2(clock.elapsed() < 600, qPrintable(QString::number(clock.elapsed()))); // at the end of the gap (400), not a gap after the last edit (320 + 400)
         QCOMPARE(uploadedKeys(g.f->written, Partial)[1].keys(), (QList<int>{1, 2, 3, 4}));
     }
     // The highlight of a pressed key is an update too, and an edit right behind it is as likely to be lost.
