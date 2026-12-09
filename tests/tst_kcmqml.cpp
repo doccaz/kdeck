@@ -21,6 +21,7 @@
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickView>
 #include <QFile>
@@ -913,6 +914,35 @@ private Q_SLOTS:
         QVERIFY(item("startBox")->isEnabled());
         click(item("startBox"));
         QCOMPARE(m_editor->profile().start, QString("b"));
+    }
+    void theFolderBoxMarksTheSelectedPageAndItsButtonShowsIt()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        QVERIFY(!item("folderBox")->property("checked").toBool());
+        m_editor->selectPage("b");
+        QTRY_VERIFY(!item("folderBox")->property("checked").toBool());
+        click(item("folderBox"));
+        QVERIFY(m_editor->pageIsFolder("b"));
+        QVERIFY(!m_editor->pageIsFolder("a"));
+        QVERIFY(m_editor->dirty());
+        // the page's own button shows a folder, the others do not
+        auto iconOf = [&](int row) { return QQmlProperty(all("pageChip")[row], "icon.name").read().toString(); };
+        QTRY_COMPARE(iconOf(1), QString("folder"));
+        QCOMPARE(iconOf(2), QString());
+        // selecting another page shows that page's own state, and ticking again undoes it
+        m_editor->selectPage("a");
+        QTRY_VERIFY(!item("folderBox")->property("checked").toBool());
+        m_editor->selectPage("b");
+        QTRY_VERIFY(item("folderBox")->property("checked").toBool());
+        click(item("folderBox"));
+        QVERIFY(!m_editor->pageIsFolder("b"));
+        QVERIFY(!m_editor->dirty());
+        // an edit made elsewhere (a revert, a reload) is shown too
+        m_editor->setPageFolder("b", true);
+        QTRY_VERIFY(item("folderBox")->property("checked").toBool());
+        m_editor->revert();
+        QTRY_VERIFY(!item("folderBox")->property("checked").toBool());
     }
     void pagesCanBeMovedAlongTheRow()
     {

@@ -370,6 +370,47 @@ private Q_SLOTS:
         QCOMPARE(dirtied.count(), 6);
         QCOMPARE(edits.count(), 6);
     }
+    void aPageCanBeMarkedAsAFolderAndTheModelSaysSo()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        const QString id = e.profile().pages[0].id;
+        QVERIFY(!e.pageIsFolder(id));
+        QCOMPARE(role(e.pages(), 0, "isFolder").toBool(), false);
+        QSignalSpy dirtied(&e, &ProfileEditor::dirtyChanged);
+        QSignalSpy rows(e.pages(), &QAbstractItemModel::dataChanged);
+        QVERIFY(e.setPageFolder(id, true));
+        QVERIFY(e.pageIsFolder(id));
+        QVERIFY(e.profile().pages[0].folder);
+        QCOMPARE(role(e.pages(), 0, "isFolder").toBool(), true);
+        QVERIFY(e.dirty());
+        QCOMPARE(dirtied.count(), 1);
+        QVERIFY(rows.count() >= 1); // the list is told, so the page's button can change
+        QVERIFY(e.setPageFolder(id, true)); // already so: nothing happens
+        QCOMPARE(dirtied.count(), 1);
+        QVERIFY(e.setPageFolder(id, false));
+        QVERIFY(!e.dirty()); // back to what was saved
+        QCOMPARE(dirtied.count(), 2);
+    }
+    void aPageThatDoesNotExistCannotBeMarked()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(!e.setPageFolder("nope", true));
+        QVERIFY(!e.pageIsFolder("nope"));
+        QVERIFY(!e.dirty());
+    }
+    void theFolderFlagTravelsWithThePageWhenPagesAreMoved()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        const QString first = e.profile().pages[0].id;
+        QVERIFY(e.setPageFolder(first, true));
+        e.movePage(0, 1);
+        QVERIFY(e.pageIsFolder(first));
+        QVERIFY(e.profile().pages[1].folder);
+        QVERIFY(!e.profile().pages[0].folder);
+    }
     void outOfRangeSettingsAreClamped()
     {
         ProfileEditor e;

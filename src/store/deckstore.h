@@ -80,7 +80,9 @@ struct DeckPage {
     QString id;   // unique, non-empty; what navigation refers to
     QString name; // for the user
     QList<DeckKeySpec> keys;
-    bool operator==(const DeckPage &o) const { return id == o.id && name == o.name && keys == o.keys; }
+    // Reached from a key (a folder key, a go-to) rather than by paging: the page-forward and page-back keys step over it.
+    bool folder = false;
+    bool operator==(const DeckPage &o) const { return id == o.id && name == o.name && keys == o.keys && folder == o.folder; }
 };
 
 // "When this window is focused, show this page." Matched in order, the first rule that fits wins.

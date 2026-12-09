@@ -15,7 +15,7 @@
 
 class ProfileEditor;
 
-// The pages of the profile, for a list: pageId, name, isStart, keyCount, isSelected.
+// The pages of the profile, for a list: pageId, name, isStart, keyCount, isSelected, isFolder.
 class PagesModel : public QAbstractListModel
 {
     Q_OBJECT
@@ -147,6 +147,9 @@ public:
     Q_INVOKABLE int pageReferences(const QString &id) const;
     Q_INVOKABLE int selectedPageRow() const;
     Q_INVOKABLE QString pageName(const QString &id) const;
+    // A folder is reached from a key and skipped by the page-forward and page-back keys.
+    Q_INVOKABLE bool pageIsFolder(const QString &id) const;
+    Q_INVOKABLE bool setPageFolder(const QString &id, bool folder);
     Q_INVOKABLE int pageKeyCount(const QString &id) const; // keys that show or do something
 
     // The setters for keys return an explanation when they refuse, and an empty string when they worked.

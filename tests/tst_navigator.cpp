@@ -237,6 +237,102 @@ private Q_SLOTS:
         QCOMPARE(n.current(), QString("d"));
         QCOMPARE(n.stack(), (QStringList{"a", "c"}));
     }
+    // --- folder pages are skipped by next and prev -----------------------------------------------
+    // order: a, f1 (folder), f2 (folder), b, f3 (folder)
+    static DeckProfile withFolders(bool wrap = false)
+    {
+        DeckProfile p = profileOf({"a", "f1", "f2", "b", "f3"}, "a", wrap);
+        for (const char *id : {"f1", "f2", "f3"})
+            for (DeckPage &page : p.pages)
+                if (page.id == id)
+                    page.folder = true;
+        return p;
+    }
+    void nextAndPrevStepOverFolderPages()
+    {
+        Navigator n;
+        n.setProfile(withFolders());
+        QVERIFY(n.handle(nav(NavAction::Next)));
+        QCOMPARE(n.current(), QString("b")); // f1 and f2 are skipped
+        QVERIFY(!n.handle(nav(NavAction::Next))); // f3 is a folder: b is the last page you can step to
+        QCOMPARE(n.current(), QString("b"));
+        QVERIFY(n.handle(nav(NavAction::Prev)));
+        QCOMPARE(n.current(), QString("a"));
+        QVERIFY(!n.handle(nav(NavAction::Prev)));
+    }
+    void wrappingGoesRoundTheFolders()
+    {
+        Navigator n;
+        n.setProfile(withFolders(true));
+        QVERIFY(n.handle(nav(NavAction::Goto, "b")));
+        QVERIFY(n.handle(nav(NavAction::Next)));
+        QCOMPARE(n.current(), QString("a")); // past f3, round to the start
+        QVERIFY(n.handle(nav(NavAction::Prev)));
+        QCOMPARE(n.current(), QString("b")); // back past f3
+    }
+    void insideAFolderNextAndPrevGoToTheNeighbouringNormalPages()
+    {
+        Navigator n;
+        n.setProfile(withFolders());
+        QVERIFY(n.handle(nav(NavAction::Folder, "f2")));
+        QCOMPARE(n.current(), QString("f2"));
+        QVERIFY(n.handle(nav(NavAction::Next)));
+        QCOMPARE(n.current(), QString("b")); // the next normal page after it, folders left
+        QVERIFY(n.stack().isEmpty());
+        QVERIFY(n.handle(nav(NavAction::Folder, "f2")));
+        QVERIFY(n.handle(nav(NavAction::Prev)));
+        QCOMPARE(n.current(), QString("a"));
+    }
+    void aFolderCanStillBeReachedByGotoAndByFolderKeys()
+    {
+        Navigator n;
+        n.setProfile(withFolders());
+        QVERIFY(n.handle(nav(NavAction::Goto, "f1")));
+        QCOMPARE(n.current(), QString("f1"));
+        QVERIFY(n.handle(nav(NavAction::Goto, "a")));
+        QVERIFY(n.handle(nav(NavAction::Folder, "f3")));
+        QVERIFY(n.handle(nav(NavAction::Back)));
+        QCOMPARE(n.current(), QString("a"));
+    }
+    void withOnlyFoldersLeftNextAndPrevDoNothing()
+    {
+        DeckProfile p = withFolders(true);
+        for (DeckPage &page : p.pages)
+            page.folder = page.id != "a";
+        Navigator n;
+        n.setProfile(p);
+        QVERIFY(!n.handle(nav(NavAction::Next))); // a is the only normal page, also when wrapping
+        QVERIFY(!n.handle(nav(NavAction::Prev)));
+        QCOMPARE(n.current(), QString("a"));
+        QVERIFY(n.handle(nav(NavAction::Goto, "f2")));
+        QVERIFY(n.handle(nav(NavAction::Next))); // from a folder the one normal page is reached
+        QCOMPARE(n.current(), QString("a"));
+    }
+    void aNextThatCannotMoveLeavesTheFoldersAlone()
+    {
+        // a is the only normal page and the current one, but it was reached through a folder key from b, so there is history
+        DeckProfile p = profileOf({"a", "b"}, "b", true);
+        p.pages[1].folder = true; // b is a folder
+        Navigator n;
+        n.setProfile(p);
+        QVERIFY(n.handle(nav(NavAction::Folder, "a"))); // b -> a: the stack is [b]
+        QCOMPARE(n.stack(), (QStringList{"b"}));
+        QVERIFY(!n.handle(nav(NavAction::Next))); // a is the only normal page: nowhere to go
+        QVERIFY(!n.handle(nav(NavAction::Prev)));
+        QCOMPARE(n.current(), QString("a"));
+        QCOMPARE(n.stack(), (QStringList{"b"})); // Back still works
+        QVERIFY(n.handle(nav(NavAction::Back)));
+        QCOMPARE(n.current(), QString("b"));
+    }
+    void aProfileWithoutFoldersStepsThroughEveryPageAsBefore()
+    {
+        Navigator n;
+        n.setProfile(profileOf({"a", "b", "c"}));
+        QVERIFY(n.handle(nav(NavAction::Next)));
+        QVERIFY(n.handle(nav(NavAction::Next)));
+        QCOMPARE(n.current(), QString("c"));
+    }
+
     // --- restore: the deck put back where it was, folders included -------------------------------
     void restoreReturnsToAPageAndTheFoldersBehindIt()
     {

@@ -12,7 +12,7 @@
 
 namespace {
 
-enum PageRole { PageIdRole = Qt::UserRole + 1, NameRole, IsStartRole, KeyCountRole, IsSelectedRole };
+enum PageRole { PageIdRole = Qt::UserRole + 1, NameRole, IsStartRole, KeyCountRole, IsSelectedRole, IsFolderRole };
 enum RuleRole { RuleAppRole = Qt::UserRole + 1, RuleTitleRole, RulePageRole, RulePageNameRole, RuleAppNameRole, RuleAppIconRole };
 enum KeyRole {
     IndexRole = Qt::UserRole + 1, TextRole, IconPathRole, KindRole, ActionTextRole, SummaryRole, HoldRole, AmountRole,
@@ -85,7 +85,7 @@ PagesModel::PagesModel(ProfileEditor *editor)
 int PagesModel::rowCount(const QModelIndex &parent) const { return parent.isValid() ? 0 : int(m_editor->profile().pages.size()); }
 QHash<int, QByteArray> PagesModel::roleNames() const
 {
-    return {{PageIdRole, "pageId"}, {NameRole, "name"}, {IsStartRole, "isStart"}, {KeyCountRole, "keyCount"}, {IsSelectedRole, "isSelected"}};
+    return {{PageIdRole, "pageId"}, {NameRole, "name"}, {IsStartRole, "isStart"}, {KeyCountRole, "keyCount"}, {IsSelectedRole, "isSelected"}, {IsFolderRole, "isFolder"}};
 }
 QVariant PagesModel::data(const QModelIndex &index, int role) const
 {
@@ -99,6 +99,7 @@ QVariant PagesModel::data(const QModelIndex &index, int role) const
     case IsStartRole: return p.id == m_editor->profile().start;
     case KeyCountRole: return int(p.keys.size());
     case IsSelectedRole: return p.id == m_editor->selectedPage();
+    case IsFolderRole: return p.folder;
     }
     return {};
 }
@@ -709,6 +710,28 @@ QString ProfileEditor::pageName(const QString &id) const
 {
     const DeckPage *p = m_p.page(id);
     return p ? p->name : QString();
+}
+
+bool ProfileEditor::pageIsFolder(const QString &id) const
+{
+    const DeckPage *p = m_p.page(id);
+    return p && p->folder;
+}
+
+bool ProfileEditor::setPageFolder(const QString &id, bool folder)
+{
+    DeckPage *p = nullptr;
+    for (DeckPage &page : m_p.pages)
+        if (page.id == id)
+            p = &page;
+    if (!p)
+        return false;
+    if (p->folder != folder) {
+        p->folder = folder;
+        Q_EMIT settingsChanged();
+        edited(-3);
+    }
+    return true;
 }
 
 int ProfileEditor::pageKeyCount(const QString &id) const

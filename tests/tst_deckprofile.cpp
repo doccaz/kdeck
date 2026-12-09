@@ -700,6 +700,54 @@ private Q_SLOTS:
         QCOMPARE(matched(rules, "", "", ""), QString("-"));
         QCOMPARE(matched({}, "firefox", "firefox", "x"), QString("-"));
     }
+    // --- the folder flag of a page ---------------------------------------------------------------------
+    void aPageIsNotAFolderUnlessTheFileSaysSo()
+    {
+        const auto r = DeckStore::parseProfile(v2(R"([{"id":"x"},{"id":"y","folder":true},{"id":"z","folder":false}])"));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(!r.profile.pages[0].folder);
+        QVERIFY(r.profile.pages[1].folder);
+        QVERIFY(!r.profile.pages[2].folder);
+    }
+    void theFolderFlagIsWrittenOnlyWhenSetAndReadBack()
+    {
+        DeckProfile p = twoPages();
+        const QJsonObject plain = QJsonDocument::fromJson(DeckStore::serializeProfile(p)).object();
+        for (const QJsonValue &v : plain["pages"].toArray())
+            QVERIFY(!v.toObject().contains("folder")); // a file that never used it stays as it was
+        p.pages[1].folder = true;
+        const QJsonObject o = QJsonDocument::fromJson(DeckStore::serializeProfile(p)).object();
+        QVERIFY(!o["pages"].toArray()[0].toObject().contains("folder"));
+        QCOMPARE(o["pages"].toArray()[1].toObject()["folder"].toBool(), true);
+        const auto back = DeckStore::parseProfile(DeckStore::serializeProfile(p));
+        QVERIFY2(back.ok(), qPrintable(back.error));
+        QVERIFY(back.profile.pages[1].folder);
+        QVERIFY(!back.profile.pages[0].folder);
+        QVERIFY(back.profile == p);
+    }
+    void profilesDifferByWhichPagesAreFolders()
+    {
+        DeckProfile a = twoPages(), b = twoPages();
+        QVERIFY(a == b);
+        b.pages[0].folder = true;
+        QVERIFY(!(a == b));
+    }
+    void aFolderFlagThatIsNotTrueOrFalseIsRefused()
+    {
+        for (const char *bad : {R"("yes")", "1", "null", "[]", R"({})"}) {
+            const auto r = DeckStore::parseProfile(v2(QByteArray(R"([{"id":"x","folder":)") + bad + "}]"));
+            QVERIFY2(!r.ok(), bad);
+            QVERIFY2(r.error.contains("folder"), qPrintable(r.error));
+        }
+    }
+    void theFolderFlagIsNotWhatAPageShows()
+    {
+        DeckProfile p = twoPages();
+        const DeckSettings before = p.settingsFor("main");
+        p.pages[0].folder = true;
+        QVERIFY(DeckStore::samePageContent(before, p.settingsFor("main"))); // nothing is uploaded when only the flag changes
+    }
+
     // --- how the deck answers a press and a page change --------------------------------------------------
     void feedbackIsOnByDefaultAndNotWrittenWhileItIs()
     {

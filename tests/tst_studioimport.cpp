@@ -716,6 +716,10 @@ private Q_SLOTS:
             names << pg.name;
         QCOMPARE(names, (QStringList{"Page 1", "Page 2", "Alpha", "Beta", "Gamma", "Delta"})); // breadth first, folders named by their key
         QCOMPARE(r.pages, 6);
+        // the pages the file lists are normal pages; the ones reached by a folder key are folders, which Next and Prev skip
+        QCOMPARE(QList<bool>({r.profile.pages[0].folder, r.profile.pages[1].folder, r.profile.pages[2].folder, r.profile.pages[3].folder,
+                              r.profile.pages[4].folder, r.profile.pages[5].folder}),
+                 (QList<bool>{false, false, true, true, true, true}));
         // the folder keys open the right pages
         auto id = [&](const QString &name) { for (const DeckPage &pg : r.profile.pages) if (pg.name == name) return pg.id; return QString(); };
         QCOMPARE(keyAt(r.profile.pages[0], 0)->nav->page, id("Alpha"));

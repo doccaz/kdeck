@@ -13,10 +13,12 @@ ColumnLayout {
 
     property int row: 0
     property int count: 1
+    property bool isFolder: false
     function sync() {
         row = editor.selectedPageRow()
         count = editor.pages.rowCount()
         nameField.text = editor.pageName(editor.selectedPage)
+        isFolder = editor.pageIsFolder(editor.selectedPage)
     }
     Component.onCompleted: sync()
     Connections {
@@ -49,10 +51,12 @@ ColumnLayout {
                 text: model.name !== "" ? model.name : i18n("Page %1", index + 1) // never show the internal id
                 checkable: true
                 checked: model.isSelected
-                icon.name: pc.daemon.currentPage === model.pageId ? "media-playback-start" : (model.isStart ? "bookmark-new" : "")
+                icon.name: pc.daemon.currentPage === model.pageId ? "media-playback-start"
+                         : (model.isStart ? "bookmark-new" : (model.isFolder ? "folder" : ""))
                 onClicked: pc.editor.selectPage(model.pageId)
                 QQC2.ToolTip.visible: hovered
-                QQC2.ToolTip.text: pc.daemon.currentPage === model.pageId ? i18n("Showing on the deck now") : (model.isStart ? i18n("Shown first") : "")
+                QQC2.ToolTip.text: pc.daemon.currentPage === model.pageId ? i18n("Showing on the deck now")
+                                 : (model.isStart ? i18n("Shown first") : (model.isFolder ? i18n("A folder: the page keys skip it") : ""))
             }
         }
         PageChip {
@@ -78,6 +82,14 @@ ColumnLayout {
             checked: pc.editor.startPage === pc.editor.selectedPage
             enabled: pc.editor.startPage !== pc.editor.selectedPage // not tied to `checked`: ticking it must not disable it mid-click
             onClicked: pc.editor.setStartPage(pc.editor.selectedPage)
+        }
+        QQC2.CheckBox {
+            objectName: "folderBox"
+            text: i18n("Folder")
+            checked: pc.isFolder
+            onClicked: pc.editor.setPageFolder(pc.editor.selectedPage, checked)
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.text: i18n("A folder is opened by a key and left with Back. The keys that go to the next and the previous page step over it.")
         }
         QQC2.ToolButton {
             objectName: "pageLeftButton"

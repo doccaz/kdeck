@@ -72,11 +72,21 @@ bool Navigator::handle(const NavAction &action)
     switch (action.op) {
     case NavAction::Next:
     case NavAction::Prev: {
+        // The next page in that direction that is not a folder (folders are reached by a key). From inside a folder this is
+        // the neighbouring normal page of the folder's place in the order.
         const int count = m_profile.pages.size();
-        int to = at + (action.op == NavAction::Next ? 1 : -1);
-        if (m_profile.wrap)
-            to = (to + count) % count;
-        if (to >= 0 && to < count && to != at) {
+        const int step = action.op == NavAction::Next ? 1 : -1;
+        int to = at;
+        for (int tried = 0; tried < count; ++tried) {
+            to += step;
+            if (m_profile.wrap)
+                to = (to + count) % count;
+            if (to < 0 || to >= count)
+                break;
+            if (!m_profile.pages[to].folder)
+                break;
+        }
+        if (to >= 0 && to < count && to != at) { // the loop stopped on a normal page, or ran out of pages (or came round to this one)
             m_stack.clear();
             moveTo(m_profile.pages[to].id);
         }

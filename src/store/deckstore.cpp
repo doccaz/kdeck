@@ -733,6 +733,11 @@ DeckStore::ProfileResult DeckStore::parseProfile(const QByteArray &json)
                     return fail(QStringLiteral("page \"%1\": name must be a string").arg(page.id));
                 page.name = po[QLatin1String("name")].toString();
             }
+            if (po.contains(QLatin1String("folder"))) {
+                if (!po[QLatin1String("folder")].isBool())
+                    return fail(QStringLiteral("page \"%1\": folder must be true or false").arg(page.id));
+                page.folder = po[QLatin1String("folder")].toBool();
+            }
             if (po.contains(QLatin1String("keys"))) {
                 if (!po[QLatin1String("keys")].isArray())
                     return fail(QStringLiteral("page \"%1\": keys must be an array").arg(page.id));
@@ -796,6 +801,8 @@ QByteArray DeckStore::serializeProfile(const DeckProfile &p)
         po.insert(QStringLiteral("id"), page.id);
         if (!page.name.isEmpty())
             po.insert(QStringLiteral("name"), page.name);
+        if (page.folder)
+            po.insert(QStringLiteral("folder"), true); // only when set: a file that never used it stays as it was
         po.insert(QStringLiteral("keys"), keysToJson(page.keys));
         pages.append(po);
     }

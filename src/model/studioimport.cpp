@@ -413,6 +413,7 @@ StudioImportResult StudioImport::fromBytes(const QByteArray &bytes) const
         const QJsonObject manifest = readJson(base + QStringLiteral("manifest.json"));
         DeckPage page;
         page.id = ourId.value(item.uuid);
+        page.folder = item.folder; // reached by a folder key: the page keys step over it
         const QString given = cleanText(manifest.value(QStringLiteral("Name")).toString(), 40);
         if (!given.isEmpty())
             page.name = given;
