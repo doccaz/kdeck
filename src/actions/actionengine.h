@@ -55,6 +55,12 @@ public:
     /// tests replace it. Returns whether the notification could be shown.
     using Notifier = std::function<bool(const QString &title, const QString &body)>;
     void setNotifier(Notifier notifier) { m_notifier = std::move(notifier); }
+    /// How an Obs action is carried out: the daemon installs something that talks to OBS Studio. It is handed the action and a
+    /// function to call, once, with how it went (empty = done; otherwise why not): OBS answers later, so the engine does not wait
+    /// and reports a failure when it comes. The function may be called after the engine is gone; it then does nothing. Without a
+    /// runner an Obs action reports that OBS control is not set up. Needs no input device.
+    using ObsRunner = std::function<void(const Action &action, std::function<void(const QString &error)> done)>;
+    void setObsRunner(ObsRunner runner) { m_obsRunner = std::move(runner); }
     /// The clipboard a Text action goes through. Not owned. Without one, Text actions report an error and do nothing.
     void setClipboard(Clipboard *clipboard) { m_clipboard = clipboard; }
     /// The waits of a Text action, in milliseconds: after the text is on the clipboard (before the paste shortcut), after the
@@ -121,6 +127,7 @@ private:
     Launcher m_launcher;
     AppLocator m_appLocator;
     Notifier m_notifier;
+    ObsRunner m_obsRunner;
     struct MacroRun {
         Action action;
         int next = 0;

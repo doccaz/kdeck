@@ -4,6 +4,8 @@
 // Key events of the deck becoming desktop input, with a fake sender and a fake device.
 #include "deckactions.h"
 #include "deckworld.h"
+#include "fakeobs.h"
+#include "obsactions.h"
 
 #include <QImage>
 #include <QSignalSpy>
@@ -199,6 +201,90 @@ private Q_SLOTS:
         svc = nullptr;
     }
 
+
+    // --- OBS keys -----------------------------------------------------------------------------------------------------
+    // A key that controls OBS, pressed on the (fake) deck, reaches (a fake) OBS; the engine knows nothing of the connection.
+    DeckProfile obsKeyProfile()
+    {
+        DeckProfile p = DeckStore::defaultProfile();
+        DeckPage a;
+        a.id = "a";
+        DeckKeySpec k;
+        k.index = 0;
+        k.text = "Rec";
+        k.action = Action::fromObs(Action::ObsRecord, {});
+        a.keys = {k};
+        p.pages = {a};
+        p.start = "a";
+        return p;
+    }
+    void anObsKeyPressedOnTheDeckReachesOBS()
+    {
+        FakeObs obs;
+        const QString settings = dir.filePath("obs.json");
+        ObsConnection c;
+        c.port = obs.port();
+        QString err;
+        QVERIFY2(ObsSettings::save(settings, c, &err), qPrintable(err));
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), obsKeyProfile()));
+        ObsActions obsActions(svc, settings, nowhere());
+        obsActions.client()->setTimings(20, 80, 400, 400);
+        actions->setObsActions(&obsActions);
+        connectDevice();
+        QTRY_VERIFY(obsActions.client()->connected());
+        auto toggles = [&obs] {
+            int n = 0;
+            for (const auto &r : obs.requests)
+                n += r.first == "ToggleRecord"; // (the state read after connecting is in the list too)
+            return n;
+        };
+        QCOMPARE(toggles(), 0);
+        tap(0);
+        QTRY_COMPARE(toggles(), 1);
+        QVERIFY(actions->error().isEmpty());
+        QVERIFY(sender.events.isEmpty()); // nothing was typed or clicked
+        // OBS says no: the reason is the actions' error, to be shown like any other
+        obs.setScript([](const QString &, const QJsonObject &) {
+            FakeObs::Answer a;
+            a.code = 702;
+            a.comment = "The recording could not be started.";
+            return a;
+        });
+        QSignalSpy changed(actions, &DeckActions::errorChanged);
+        tap(0);
+        QTRY_COMPARE(actions->error(), QString("The recording could not be started."));
+        QVERIFY(changed.count() >= 1);
+    }
+    void anObsKeyWithoutOBSSaysSoAndOtherKeysStillWork()
+    {
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), obsKeyProfile()));
+        ObsActions obsActions(svc, dir.filePath("none.json"), nowhere()); // nothing listens on the default port
+        actions->setObsActions(&obsActions);
+        connectDevice();
+        QTRY_VERIFY(obsActions.client()->state() != ObsClient::Connected);
+        QSignalSpy changed(actions, &DeckActions::errorChanged);
+        tap(0);
+        QVERIFY2(!actions->error().isEmpty(), "the press must not fail silently");
+        QVERIFY2(actions->error().contains("OBS"), qPrintable(actions->error()));
+        QCOMPARE(changed.count(), 1);
+    }
+    void anObsKeyAfterTheObsPartIsGoneSaysSoAndDoesNotCrash()
+    {
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), obsKeyProfile()));
+        auto *obsActions = new ObsActions(svc, dir.filePath("none.json"), nowhere());
+        actions->setObsActions(obsActions);
+        connectDevice();
+        delete obsActions;
+        tap(0);
+        QVERIFY2(actions->error().contains("not available"), qPrintable(actions->error()));
+    }
+    void withoutTheObsPartAnObsKeySaysItIsNotSetUp()
+    {
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), obsKeyProfile()));
+        connectDevice();
+        tap(0);
+        QVERIFY(actions->error().contains("OBS"));
+    }
 
     // --- long press and double press ---------------------------------------------------------------------------
     // One profile with two pages for most of these. Page a: key 5 has F1 (normal), F2 (long) and F3 (double); key 6 has F4 only; key 7

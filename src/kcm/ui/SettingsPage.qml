@@ -11,6 +11,7 @@ Kirigami.FormLayout {
     id: sp
     objectName: "settingsPage"
     property var editor
+    property var daemon // DaemonLink: how the daemon stands with OBS Studio
 
     function useColor(c) {
         editor.fontColor = Math.round(c.r * 255) * 65536 + Math.round(c.g * 255) * 256 + Math.round(c.b * 255)
@@ -185,5 +186,130 @@ Kirigami.FormLayout {
             color: "#" + ("000000" + sp.editor.fontColor.toString(16)).slice(-6)
             border.color: Kirigami.Theme.disabledTextColor
         }
+    }
+
+    // --- OBS Studio ---------------------------------------------------------------------------------------------------
+    // Where the daemon finds OBS's WebSocket server (OBS: Tools > WebSocket Server Settings). The password is kept by the daemon in a
+    // file only the user can read; it is never shown here, so an empty field keeps the one that is saved.
+    Item { Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("OBS Studio") }
+
+    function obsStatusText() {
+        const s = sp.daemon ? sp.daemon.obsStatus : "stopped"
+        if (s === "connected")
+            return i18n("Connected to OBS")
+        if (s === "connecting")
+            return i18n("Connecting to OBS…")
+        if (s === "authfailed")
+            return sp.daemon.obsError !== "" ? sp.daemon.obsError : i18n("OBS did not accept the password")
+        if (s === "waiting")
+            return sp.daemon.obsError !== "" ? sp.daemon.obsError : i18n("OBS is not reachable")
+        return i18n("Not connected. It connects when a key controls OBS, or once you save a connection here.")
+    }
+    // What the fields were last filled from. The status changes on every retry while OBS cannot be reached (and a window that lost the
+    // focus has no field with it), so the fields are filled again only when the connection itself is not the one they were filled from.
+    property string shownHost: ""
+    property int shownPort: 0
+    property bool shownHasPassword: false
+    function loadObs() {
+        if (!sp.daemon)
+            return
+        obsHostField.text = sp.daemon.obsHost
+        obsPortBox.value = sp.daemon.obsPort
+        obsPasswordField.text = ""
+        shownHost = sp.daemon.obsHost
+        shownPort = sp.daemon.obsPort
+        shownHasPassword = sp.daemon.obsHasPassword
+    }
+    Component.onCompleted: loadObs()
+    Connections {
+        target: sp.daemon
+        ignoreUnknownSignals: true
+        function onObsChanged() {
+            if (sp.daemon.obsHost === sp.shownHost && sp.daemon.obsPort === sp.shownPort && sp.daemon.obsHasPassword === sp.shownHasPassword)
+                return // only the status or its reason changed: what is being typed is none of its business
+            // another program changed the connection: show it, unless the person is typing right now
+            if (!obsHostField.activeFocus && !obsPortBox.activeFocus && !obsPasswordField.activeFocus)
+                sp.loadObs()
+        }
+    }
+
+    QQC2.Label {
+        objectName: "obsStatus"
+        Kirigami.FormData.label: i18n("Status:")
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        text: sp.obsStatusText()
+        color: sp.daemon && sp.daemon.obsStatus === "connected" ? Kirigami.Theme.positiveTextColor
+             : sp.daemon && (sp.daemon.obsStatus === "authfailed" || sp.daemon.obsStatus === "waiting") ? Kirigami.Theme.negativeTextColor
+             : Kirigami.Theme.textColor
+    }
+    QQC2.TextField {
+        id: obsHostField
+        objectName: "obsHostField"
+        Kirigami.FormData.label: i18n("Address:")
+        Layout.fillWidth: true
+        placeholderText: "127.0.0.1"
+    }
+    QQC2.SpinBox {
+        id: obsPortBox
+        objectName: "obsPortBox"
+        Kirigami.FormData.label: i18n("Port:")
+        from: 1
+        to: 65535
+        value: 4455
+        editable: true
+        textFromValue: function(value) { return value.toString() } // no thousands separator in a port
+        valueFromText: function(text) { return parseInt(text) }
+    }
+    QQC2.TextField {
+        id: obsPasswordField
+        objectName: "obsPasswordField"
+        Kirigami.FormData.label: i18n("Password:")
+        Layout.fillWidth: true
+        echoMode: TextInput.Password
+        placeholderText: sp.daemon && sp.daemon.obsHasPassword ? i18n("(saved: leave empty to keep it)") : i18n("(none)")
+    }
+    RowLayout {
+        QQC2.Button {
+            objectName: "obsSaveButton"
+            text: i18n("Save and connect")
+            icon.name: "network-connect"
+            enabled: sp.daemon && sp.daemon.running
+            onClicked: {
+                obsResult.text = ""
+                // an empty password field keeps the saved password: this panel never knows it
+                sp.daemon.setObsConnection(obsHostField.text.trim(), obsPortBox.value, obsPasswordField.text, obsPasswordField.text === "")
+            }
+        }
+        QQC2.Button {
+            objectName: "obsForgetPasswordButton"
+            text: i18n("Remove the saved password")
+            icon.name: "edit-delete"
+            visible: sp.daemon && sp.daemon.obsHasPassword
+            onClicked: {
+                obsResult.text = ""
+                sp.daemon.setObsConnection(sp.daemon.obsHost, sp.daemon.obsPort, "", false)
+            }
+        }
+    }
+    QQC2.Label {
+        id: obsResult
+        objectName: "obsResult"
+        Layout.fillWidth: true
+        visible: text !== ""
+        wrapMode: Text.Wrap
+        color: Kirigami.Theme.negativeTextColor
+    }
+    Connections {
+        target: sp.daemon
+        ignoreUnknownSignals: true
+        function onObsConnectionSet(ok, error) { obsResult.text = ok ? "" : error }
+    }
+    QQC2.Label {
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        font: Kirigami.Theme.smallFont
+        opacity: 0.8
+        text: i18n("In OBS, enable the server under Tools ▸ WebSocket Server Settings. The password is sent to OBS as it asks and kept in a file only you can read, never in the deck's profile. Use an address on this computer: the connection is not encrypted.")
     }
 }

@@ -75,6 +75,8 @@ Rectangle {
         case "goto": return "go-jump"
         case "folder": return "folder"
         }
+        if (k.indexOf("obs-") === 0)
+            return "camera-video"
         return ""
     }
 

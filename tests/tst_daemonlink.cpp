@@ -6,6 +6,8 @@
 #include "deckactions.h"
 #include "deckdbus.h"
 #include "deckworld.h"
+#include "fakeobs.h"
+#include "obsactions.h"
 
 #include <QDBusConnection>
 #include <QSignalSpy>
@@ -286,6 +288,103 @@ private Q_SLOTS:
         QTRY_COMPARE(done.count(), 2);
         QCOMPARE(done[1][0].toBool(), false);
         QVERIFY(!done[1][1].toString().isEmpty());
+    }
+    // --- OBS ------------------------------------------------------------------------------------------------------------
+    void withoutAnObsPartTheLinkHasTheDefaultsAndSetsNothing()
+    {
+        QCOMPARE(m_link->obsStatus(), QString("stopped"));
+        QCOMPARE(m_link->obsHost(), QString("127.0.0.1"));
+        QCOMPARE(m_link->obsPort(), 4455);
+        QVERIFY(!m_link->obsHasPassword());
+        QVERIFY(m_link->obsError().isEmpty());
+        QSignalSpy done(m_link, &DaemonLink::obsConnectionSet);
+        m_link->setObsConnection("h", 4455, QString(), false); // no daemon at all
+        QTRY_COMPARE(done.count(), 1);
+        QCOMPARE(done[0][0].toBool(), false);
+        QVERIFY(!done[0][1].toString().isEmpty());
+    }
+    void theObsStatusAndTheConnectionArriveAndFollow()
+    {
+        startDaemon();
+        FakeObs fake;
+        ObsActions obs(m_svc, m_dir.filePath("link-obs.json"), nowhere());
+        obs.client()->setTimings(20, 80, 400, 400);
+        m_bus->setObs(&obs);
+        m_link->start();
+        QTRY_VERIFY(m_link->loaded());
+        QCOMPARE(m_link->obsStatus(), QString("stopped"));
+        QSignalSpy changed(m_link, &DaemonLink::obsChanged);
+        QSignalSpy done(m_link, &DaemonLink::obsConnectionSet);
+        m_link->setObsConnection("127.0.0.1", int(fake.port()), "secret", false);
+        QTRY_COMPARE(done.count(), 1);
+        QVERIFY2(done[0][0].toBool(), qPrintable(done[0][1].toString()));
+        QTRY_COMPARE(m_link->obsStatus(), QString("connected"));
+        QCOMPARE(m_link->obsPort(), int(fake.port()));
+        QVERIFY(m_link->obsHasPassword());
+        QVERIFY(changed.count() >= 1);
+        // and it follows OBS going away (it comes back within a few ms here, so every status announced is written down)
+        QStringList seen;
+        connect(m_link, &DaemonLink::obsChanged, this, [&] { seen << m_link->obsStatus(); });
+        fake.closeAll(QWebSocketProtocol::CloseCodeGoingAway);
+        QTRY_VERIFY(seen.contains("waiting") || seen.contains("connecting"));
+        QTRY_COMPARE(m_link->obsStatus(), QString("connected")); // and OBS being found again
+        m_bus->setObs(nullptr);
+    }
+    void keepingThePasswordAndTheReasonOfAWrongOneGoThroughTheLink()
+    {
+        startDaemon();
+        FakeObs fake;
+        fake.requirePassword("salt", "challenge", ObsClient::authenticationString("secret", "salt", "challenge"));
+        ObsActions obs(m_svc, m_dir.filePath("link-obs3.json"), nowhere());
+        obs.client()->setTimings(20, 80, 400, 400);
+        m_bus->setObs(&obs);
+        m_link->start();
+        QTRY_VERIFY(m_link->loaded());
+        QSignalSpy done(m_link, &DaemonLink::obsConnectionSet);
+        m_link->setObsConnection("127.0.0.1", int(fake.port()), "wrong", false);
+        QTRY_COMPARE(m_link->obsStatus(), QString("authfailed"));
+        QVERIFY2(m_link->obsError().contains("password", Qt::CaseInsensitive), qPrintable(m_link->obsError())); // why, for the panel to show
+        m_link->setObsConnection("127.0.0.1", int(fake.port()), "secret", false);
+        QTRY_COMPARE(m_link->obsStatus(), QString("connected"));
+        QVERIFY(m_link->obsError().isEmpty());
+        // only the address changes: the panel does not know the password and asks to keep it, and it still gets in
+        m_link->setObsConnection("localhost", int(fake.port()), QString(), true);
+        QTRY_COMPARE(m_link->obsHost(), QString("localhost"));
+        QTRY_COMPARE(m_link->obsStatus(), QString("connected"));
+        QVERIFY(m_link->obsHasPassword());
+        m_bus->setObs(nullptr);
+    }
+    void whenTheDaemonGoesAwayTheObsStateIsForgotten()
+    {
+        startDaemon();
+        FakeObs fake;
+        ObsActions obs(m_svc, m_dir.filePath("link-obs4.json"), nowhere());
+        m_bus->setObs(&obs);
+        m_link->start();
+        QTRY_VERIFY(m_link->loaded());
+        m_link->setObsConnection("127.0.0.1", int(fake.port()), "x", false);
+        QTRY_COMPARE(m_link->obsStatus(), QString("connected"));
+        QVERIFY(m_link->obsHasPassword());
+        m_bus->setObs(nullptr);
+        QDBusConnection::sessionBus().unregisterService(Service); // the daemon leaves the bus
+        QTRY_COMPARE(m_link->obsStatus(), QString("stopped"));
+        QVERIFY(!m_link->obsHasPassword());
+        QCOMPARE(m_link->obsPort(), 4455);
+    }
+    void theDaemonsReasonForRefusingAConnectionIsPassedOn()
+    {
+        startDaemon();
+        ObsActions obs(m_svc, m_dir.filePath("link-obs2.json"), nowhere());
+        m_bus->setObs(&obs);
+        m_link->start();
+        QTRY_VERIFY(m_link->loaded());
+        QSignalSpy done(m_link, &DaemonLink::obsConnectionSet);
+        m_link->setObsConnection("bad host", 4455, QString(), false);
+        QTRY_COMPARE(done.count(), 1);
+        QCOMPARE(done[0][0].toBool(), false);
+        QVERIFY2(done[0][1].toString().contains("host", Qt::CaseInsensitive), qPrintable(done[0][1].toString()));
+        QCOMPARE(m_link->obsHost(), QString("127.0.0.1")); // nothing changed
+        m_bus->setObs(nullptr);
     }
     void goToPageAndApplyNowReachTheDaemon()
     {

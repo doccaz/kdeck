@@ -52,6 +52,7 @@ void DeckService::start()
     const QString dir = QFileInfo(m_path).absolutePath();
     QDir().mkpath(dir);
 
+    bool loaded = false;
     if (QFileInfo::exists(m_path)) {
         const auto r = DeckStore::loadProfile(m_path);
         if (r.ok()) {
@@ -59,6 +60,7 @@ void DeckService::start()
             m_profile = r.profile;
             m_nav.setProfile(m_profile);
             showCurrent();
+            loaded = true;
         } else {
             m_fileBroken = true;
             report(r.error); // the defaults stay in force
@@ -67,12 +69,17 @@ void DeckService::start()
         m_profile = *m_firstRun;
         m_nav.setProfile(m_profile);
         showCurrent();
+        loaded = true;
     }
 
     m_watcher.addPath(dir);
     if (QFileInfo::exists(m_path))
         m_watcher.addPath(m_path);
     m_manager.start();
+    // The pages that were just read are news to everything built before start() (the part that talks to OBS decides from the profile
+    // whether to connect, and the daemon builds it first).
+    if (loaded)
+        Q_EMIT profileChanged();
 }
 
 void DeckService::stop()

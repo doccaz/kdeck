@@ -36,7 +36,10 @@ struct MacroStep {
 /// short macro. For keys, clicks and scrolls a "tap" happens when the button goes down, and a "hold" keeps the keys or
 /// the mouse button down (or keeps scrolling) until the button comes up.
 struct Action {
-    enum Type { Keys, Click, Scroll, Run, Macro, Notify, Text, Open, Launch };
+    enum Type { Keys, Click, Scroll, Run, Macro, Notify, Text, Open, Launch, Obs };
+    /// What an Obs action asks of OBS Studio. The first four are toggles (OBS knows whether it is recording, so a key cannot get out
+    /// of step); a scene and an input are named, and the scene becomes the program scene.
+    enum ObsOp { ObsRecord, ObsStream, ObsVirtualCam, ObsStudioMode, ObsScene, ObsMute };
     enum ScrollDirection { ScrollUp, ScrollDown, ScrollLeft, ScrollRight };
     static int maxKeys() { return 6; }
     static int maxNotches() { return 20; }
@@ -45,6 +48,7 @@ struct Action {
     static int maxTotalWaitMs() { return 15000; }
     static int maxTextLength() { return 2000; } ///< Text: characters
     static int maxTargetLength() { return 900; } ///< Open: characters
+    static int maxObsNameLength() { return 200; } ///< Obs: the name of a scene or an input, characters
 
     Type type = Keys;
     QList<int> keys;       ///< Keys: evdev key codes, pressed in this order and released in reverse. Text: the paste shortcut
@@ -59,7 +63,8 @@ struct Action {
     QList<MacroStep> steps; ///< Macro
     QString typed;         ///< Text: what is put into the focused window (by pasting it, so any character works)
     bool pressEnter = false; ///< Text: press Enter after it, to send a chat message for example
-    QString target;        ///< Open: a web address or a file; Launch: the desktop id of an application
+    QString target;        ///< Open: a web address or a file; Launch: the desktop id of an application; Obs: the scene or input name
+    ObsOp obsOp = ObsRecord; ///< Obs
 
     bool isValid() const;
     QJsonObject toJson() const;
@@ -100,6 +105,14 @@ struct Action {
     /// dropped). Letters, digits, dot, dash and underscore only, and not starting with a dash.
     static std::optional<Action> fromLaunchId(const QString &id);
     static QString launchIdProblem(const QString &id);
+    /// Obs: control OBS Studio through its own WebSocket server. A scene or an input is matched by NAME (renaming it in OBS breaks the
+    /// key). Typed names are trimmed; a name has 1 to maxObsNameLength() characters and no control characters. The toggles take no
+    /// name (one handed over is dropped, so the editor can switch kinds). nullopt for anything invalid; obsProblem says why.
+    static std::optional<Action> fromObs(ObsOp op, const QString &name);
+    static QString obsProblem(ObsOp op, const QString &name); ///< empty when the operation and its name are fine
+    static QString obsOpName(ObsOp op);                       ///< "record", "stream", "virtualcam", "studiomode", "scene", "mute"
+    static std::optional<ObsOp> obsOpFromName(const QString &name);
+    static bool obsNeedsName(ObsOp op) { return op == ObsScene || op == ObsMute; }
     /// "Ctrl+Shift+Z", "Hold Space", "Middle click", "Scroll down x3", "Run firefox", "Macro: ctrl+a; wait 100"
     QString summary() const;
     bool operator==(const Action &o) const;

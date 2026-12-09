@@ -4,6 +4,24 @@
 #include "deckactions.h"
 
 #include "desktopnotifier.h"
+#include "obsactions.h"
+
+#include <KLocalizedString>
+#include <QPointer>
+
+void DeckActions::setObsActions(ObsActions *obs)
+{
+    if (!obs) {
+        m_engine.setObsRunner(nullptr);
+        return;
+    }
+    m_engine.setObsRunner([obs = QPointer<ObsActions>(obs)](const Action &action, std::function<void(const QString &)> done) {
+        if (obs)
+            obs->run(action, std::move(done));
+        else
+            done(i18n("OBS control is not available"));
+    });
+}
 
 DeckActions::DeckActions(DeckService *service, InputSender *sender, QObject *parent)
     : QObject(parent)

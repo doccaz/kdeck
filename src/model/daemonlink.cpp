@@ -25,6 +25,7 @@ DaemonLink::DaemonLink(const QDBusConnection &bus, QObject *parent)
         if (newOwner.isEmpty()) {
             setRunning(false);
             forgetDevice();
+            forgetObs();
         } else {
             setRunning(true);
             fetchAll();
@@ -63,6 +64,15 @@ void DaemonLink::forgetDevice()
     }
 }
 
+void DaemonLink::forgetObs()
+{
+    take({{QStringLiteral("ObsStatus"), QStringLiteral("stopped")},
+          {QStringLiteral("ObsError"), QString()},
+          {QStringLiteral("ObsHost"), QStringLiteral("127.0.0.1")},
+          {QStringLiteral("ObsPort"), 4455},
+          {QStringLiteral("ObsHasPassword"), false}});
+}
+
 void DaemonLink::fetchAll()
 {
     auto msg = QDBusMessage::createMethodCall(ServiceName, ObjectPath, QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("GetAll"));
@@ -97,6 +107,28 @@ void DaemonLink::take(const QVariantMap &p)
     str("LastError", m_lastError, &DaemonLink::lastErrorChanged);
     str("ActionsError", m_actionsError, &DaemonLink::actionsErrorChanged);
     str("CurrentPage", m_currentPage, &DaemonLink::currentPageChanged);
+    // OBS: any of these changing is one announcement
+    bool obsMoved = false;
+    auto obsStr = [&](const char *key, QString &dst) {
+        const auto it = p.constFind(QLatin1String(key));
+        if (it != p.constEnd() && dst != it->toString()) {
+            dst = it->toString();
+            obsMoved = true;
+        }
+    };
+    obsStr("ObsStatus", m_obsStatus);
+    obsStr("ObsError", m_obsError);
+    obsStr("ObsHost", m_obsHost);
+    if (p.contains(QStringLiteral("ObsPort")) && p.value(QStringLiteral("ObsPort")).toInt() != m_obsPort) {
+        m_obsPort = p.value(QStringLiteral("ObsPort")).toInt();
+        obsMoved = true;
+    }
+    if (p.contains(QStringLiteral("ObsHasPassword")) && p.value(QStringLiteral("ObsHasPassword")).toBool() != m_obsHasPassword) {
+        m_obsHasPassword = p.value(QStringLiteral("ObsHasPassword")).toBool();
+        obsMoved = true;
+    }
+    if (obsMoved)
+        Q_EMIT obsChanged();
     if (p.contains(QStringLiteral("Profile"))) {
         const auto r = DeckStore::parseProfile(p.value(QStringLiteral("Profile")).toString().toUtf8());
         if (r.ok()) {
@@ -122,6 +154,22 @@ void DaemonLink::call(const char *method, const QVariantList &args)
 
 void DaemonLink::goToPage(const QString &id) { call("GoToPage", {id}); }
 void DaemonLink::applyNow() { call("ApplyNow", {}); }
+
+void DaemonLink::setObsConnection(const QString &host, int port, const QString &password, bool keepPassword)
+{
+    if (!m_running) {
+        Q_EMIT obsConnectionSet(false, i18n("The KDeck daemon is not running"));
+        return;
+    }
+    auto msg = QDBusMessage::createMethodCall(ServiceName, ObjectPath, Iface, QStringLiteral("SetObsConnection"));
+    msg << host << port << password << keepPassword;
+    auto *w = new QDBusPendingCallWatcher(m_bus.asyncCall(msg), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *self) {
+        self->deleteLater();
+        QDBusPendingReply<bool> reply = *self;
+        Q_EMIT obsConnectionSet(!reply.isError(), reply.isError() ? reply.error().message() : QString());
+    });
+}
 
 void DaemonLink::apply(const QString &json)
 {

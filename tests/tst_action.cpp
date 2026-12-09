@@ -836,6 +836,103 @@ private Q_SLOTS:
         QVERIFY(!(*Action::fromLaunchId(QStringLiteral("x")) == *Action::fromOpenTarget(QStringLiteral("/x")))); // same text, other kind
     }
 
+    // --- OBS Studio ---------------------------------------------------------------------------------------------------
+    void obsOperationsHaveFixedNamesAndTheNamesRoundTrip()
+    {
+        const QList<QPair<Action::ObsOp, QString>> ops{{Action::ObsRecord, "record"},       {Action::ObsStream, "stream"},
+                                                       {Action::ObsVirtualCam, "virtualcam"}, {Action::ObsStudioMode, "studiomode"},
+                                                       {Action::ObsScene, "scene"},         {Action::ObsMute, "mute"}};
+        for (const auto &o : ops) {
+            QCOMPARE(Action::obsOpName(o.first), o.second);
+            QVERIFY(Action::obsOpFromName(o.second).has_value());
+            QCOMPARE(*Action::obsOpFromName(o.second), o.first);
+        }
+        QVERIFY(!Action::obsOpFromName("").has_value());
+        QVERIFY(!Action::obsOpFromName("Record").has_value()); // exact: the file is written by this program
+        QVERIFY(!Action::obsOpFromName("replay").has_value());
+        // only a scene and an input are named
+        for (const auto &o : ops)
+            QCOMPARE(Action::obsNeedsName(o.first), o.first == Action::ObsScene || o.first == Action::ObsMute);
+    }
+    void obsTogglesTakeNoNameAndDropOne()
+    {
+        for (auto op : {Action::ObsRecord, Action::ObsStream, Action::ObsVirtualCam, Action::ObsStudioMode}) {
+            const auto a = Action::fromObs(op, {});
+            QVERIFY(a.has_value());
+            QCOMPARE(a->type, Action::Obs);
+            QVERIFY(a->target.isEmpty());
+            QVERIFY(a->isValid());
+            QVERIFY(Action::obsProblem(op, {}).isEmpty());
+            const auto b = Action::fromObs(op, "left over from another kind"); // the editor may hand one over
+            QVERIFY(b.has_value());
+            QVERIFY(b->target.isEmpty());
+            QVERIFY(*a == *b);
+        }
+    }
+    void aSceneAndAnInputNeedANameOfSensibleSize()
+    {
+        for (auto op : {Action::ObsScene, Action::ObsMute}) {
+            QVERIFY(!Action::fromObs(op, {}));
+            QVERIFY(!Action::fromObs(op, "   "));
+            QVERIFY(!Action::obsProblem(op, {}).isEmpty());
+            QVERIFY(!Action::obsProblem(op, "  ").isEmpty());
+            const auto a = Action::fromObs(op, "  Game \xc3\xa7\xc3\xa3o  ");
+            QVERIFY(a.has_value());
+            QCOMPARE(a->target, QString::fromUtf8("Game \xc3\xa7\xc3\xa3o")); // typed text is trimmed, the rest is kept as typed
+            QVERIFY(Action::fromObs(op, QString(Action::maxObsNameLength(), QLatin1Char('x'))));
+            QVERIFY(!Action::fromObs(op, QString(Action::maxObsNameLength() + 1, QLatin1Char('x'))));
+            QVERIFY(Action::obsProblem(op, QString(Action::maxObsNameLength() + 1, QLatin1Char('x'))).contains(QString::number(Action::maxObsNameLength())));
+            QVERIFY(!Action::fromObs(op, QString("a") + QChar(0) + "b"));
+            QVERIFY(!Action::fromObs(op, "a\nb"));
+            QVERIFY(!Action::fromObs(op, QString("a") + QChar(0x7f)));
+        }
+    }
+    void anObsActionRoundTripsAndIsRefusedWhenWrong()
+    {
+        const auto scene = *Action::fromObs(Action::ObsScene, "Game");
+        const QJsonObject j = scene.toJson();
+        QCOMPARE(j.value("type").toString(), QString("obs"));
+        QCOMPARE(j.value("op").toString(), QString("scene"));
+        QCOMPARE(j.value("name").toString(), QString("Game"));
+        QVERIFY(!j.contains("hold"));
+        QVERIFY(*Action::fromJson(j) == scene);
+        const QJsonObject rec = Action::fromObs(Action::ObsRecord, {})->toJson();
+        QVERIFY2(!rec.contains("name"), "a toggle has no name in the file");
+        QCOMPARE(rec.value("op").toString(), QString("record"));
+        QVERIFY(Action::fromJson(rec).has_value());
+        auto parse = [](const QJsonObject &o) { return Action::fromJson(o).has_value(); };
+        QVERIFY(!parse(QJsonObject{{"type", "obs"}}));                                          // no op
+        QVERIFY(!parse(QJsonObject{{"type", "obs"}, {"op", 5}}));                              // not a string
+        QVERIFY(!parse(QJsonObject{{"type", "obs"}, {"op", "replay"}}));                       // not one of ours
+        QVERIFY(!parse(QJsonObject{{"type", "obs"}, {"op", "scene"}}));                        // needs a name
+        QVERIFY(!parse(QJsonObject{{"type", "obs"}, {"op", "scene"}, {"name", 5}}));
+        QVERIFY(!parse(QJsonObject{{"type", "obs"}, {"op", "mute"}, {"name", ""}}));
+        QVERIFY(!parse(QJsonObject{{"type", "obs"}, {"op", "record"}, {"hold", true}}));       // an OBS action is never held
+        QVERIFY(parse(QJsonObject{{"type", "obs"}, {"op", "record"}, {"hold", false}}));
+        QVERIFY(parse(QJsonObject{{"type", "obs"}, {"op", "record"}, {"name", "ignored"}}));   // a hand-edited file: dropped
+        QVERIFY(Action::fromJson(QJsonObject{{"type", "obs"}, {"op", "record"}, {"name", "ignored"}})->target.isEmpty());
+        // different things are different
+        QVERIFY(!(scene == *Action::fromObs(Action::ObsScene, "Other")));
+        QVERIFY(!(scene == *Action::fromObs(Action::ObsMute, "Game")));
+        QVERIFY(!(*Action::fromObs(Action::ObsRecord, {}) == *Action::fromObs(Action::ObsStream, {})));
+        QVERIFY(!(*Action::fromObs(Action::ObsMute, "x") == *Action::fromOpenTarget("/x")));
+        Action held = scene;
+        held.hold = true;
+        QVERIFY(!held.isValid());
+        Action named = *Action::fromObs(Action::ObsRecord, {});
+        named.target = "x";
+        QVERIFY2(!named.isValid(), "a toggle with a name is not a valid action");
+    }
+    void obsActionsSayWhatTheyDo()
+    {
+        QCOMPARE(Action::fromObs(Action::ObsRecord, {})->summary(), QString("OBS: record"));
+        QCOMPARE(Action::fromObs(Action::ObsStream, {})->summary(), QString("OBS: stream"));
+        QCOMPARE(Action::fromObs(Action::ObsVirtualCam, {})->summary(), QString("OBS: virtual camera"));
+        QCOMPARE(Action::fromObs(Action::ObsStudioMode, {})->summary(), QString("OBS: Studio Mode"));
+        QCOMPARE(Action::fromObs(Action::ObsScene, "Game")->summary(), QString("OBS: scene Game"));
+        QCOMPARE(Action::fromObs(Action::ObsMute, "Mic")->summary(), QString("OBS: toggle mute of Mic"));
+    }
+
 };
 
 QTEST_GUILESS_MAIN(TstAction)

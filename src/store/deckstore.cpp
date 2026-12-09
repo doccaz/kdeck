@@ -203,6 +203,10 @@ bool parseKeys(const QJsonArray &array, QList<DeckKeySpec> *out, QString *err)
                 *err = QStringLiteral("key %1: cycle needs at least one more look").arg(spec.index);
                 return false;
             }
+            if (spec.cycle && spec.action && spec.action->type == Action::Obs) {
+                *err = QStringLiteral("key %1: a key that controls OBS shows OBS's state, so it cannot also cycle through its looks").arg(spec.index);
+                return false;
+            }
         }
         if (!spec.longPress.isEmpty() || !spec.doublePress.isEmpty()) {
             // A key that waits to find out how it was pressed acts when it comes up, so there is nothing left to hold

@@ -6,3 +6,5 @@ The name is generic on purpose: other decks can follow. KDeck is an independent 
 See [PLAN.md](PLAN.md) and [docs/protocol.md](docs/protocol.md).
 
 Translations: see [docs/translating.md](docs/translating.md).
+
+OBS Studio control (record, stream, scenes, mute, with the state shown on the keys): see [docs/obs.md](docs/obs.md). It needs Qt WebSockets (`qt6-websockets-devel` on openSUSE) to build.

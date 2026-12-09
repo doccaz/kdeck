@@ -777,6 +777,87 @@ private Q_SLOTS:
         QVERIFY(engine->error().isEmpty());
         QCOMPARE(err.count(), 2);
     }
+    // --- OBS ----------------------------------------------------------------------------------------------------------
+    // An OBS action is handed to whatever the daemon installed (it talks to OBS and answers later); the engine only reports the
+    // answer. It needs no input device.
+    void anObsActionIsHandedToTheRunnerOncePerPressAndNeedsNoSender()
+    {
+        sender.up = false;
+        QList<Action> ran;
+        QList<std::function<void(const QString &)>> done;
+        engine->setObsRunner([&](const Action &a, std::function<void(const QString &)> d) {
+            ran.append(a);
+            done.append(std::move(d));
+        });
+        bind({{4, *Action::fromObs(Action::ObsScene, "Game")}});
+        press(4);
+        QCOMPARE(ran.size(), 1);
+        QCOMPARE(ran[0].type, Action::Obs);
+        QCOMPARE(ran[0].obsOp, Action::ObsScene);
+        QCOMPARE(ran[0].target, QString("Game"));
+        QVERIFY(engine->error().isEmpty()); // nothing is wrong while OBS has not answered
+        release(4);
+        QCOMPARE(ran.size(), 1);
+        QVERIFY(sender.events.isEmpty());
+        QVERIFY(launched.isEmpty());
+        done[0](QString()); // OBS did it
+        QVERIFY(engine->error().isEmpty());
+    }
+    void anObsFailureIsReportedWhenItComesAndTheNextSuccessClearsIt()
+    {
+        QList<std::function<void(const QString &)>> done;
+        engine->setObsRunner([&](const Action &, std::function<void(const QString &)> d) { done.append(std::move(d)); });
+        bind({{4, *Action::fromObs(Action::ObsRecord, {})}});
+        QSignalSpy reported(engine, &ActionEngine::errorReported);
+        QSignalSpy changed(engine, &ActionEngine::errorChanged);
+        press(4);
+        release(4);
+        done[0]("OBS is not connected");
+        QCOMPARE(engine->error(), QString("OBS is not connected"));
+        QCOMPARE(reported.size(), 1);
+        QCOMPARE(reported[0][0].toString(), QString("OBS is not connected"));
+        press(4);
+        release(4);
+        done[1]("OBS is not connected"); // the same reason again is reported again
+        QCOMPARE(reported.size(), 2);
+        press(4);
+        release(4);
+        done[2](QString());
+        QVERIFY(engine->error().isEmpty());
+        QCOMPARE(reported.size(), 2); // and clearing it reports nothing
+        QCOMPARE(changed.size(), 2);
+    }
+    void withoutARunnerAnObsActionSaysSo()
+    {
+        bind({{4, *Action::fromObs(Action::ObsStream, {})}});
+        QSignalSpy reported(engine, &ActionEngine::errorReported);
+        press(4);
+        QVERIFY(!engine->error().isEmpty());
+        QVERIFY2(engine->error().contains("OBS"), qPrintable(engine->error()));
+        QCOMPARE(reported.size(), 1);
+    }
+    void anObsAnswerAfterTheEngineIsGoneIsIgnored()
+    {
+        std::function<void(const QString &)> done;
+        engine->setObsRunner([&](const Action &, std::function<void(const QString &)> d) { done = std::move(d); });
+        bind({{4, *Action::fromObs(Action::ObsRecord, {})}});
+        press(4);
+        QVERIFY(done);
+        delete engine;
+        engine = nullptr;
+        done("late"); // must not touch the engine that is not there
+    }
+    void anObsActionDoesNotDisturbWhatIsHeld()
+    {
+        engine->setObsRunner([](const Action &, std::function<void(const QString &)> d) { d(QString()); });
+        bind({{3, *Action::fromKeyText("shift", true)}, {4, *Action::fromObs(Action::ObsMute, "Mic")}});
+        press(3);
+        press(4);
+        release(4);
+        QVERIFY(sender.down().contains(KEY_LEFTSHIFT));
+        release(3);
+        QVERIFY(sender.down().isEmpty());
+    }
     void aNotificationDoesNotDisturbWhatIsHeld()
     {
         bind({{1, keys({KEY_LEFTSHIFT}, true)}, {2, *Action::fromNotifyText(QStringLiteral("Hi"))}});

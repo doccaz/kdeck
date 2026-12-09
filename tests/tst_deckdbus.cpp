@@ -4,6 +4,8 @@
 #include "deckactions.h"
 #include "deckdbus.h"
 #include "deckworld.h"
+#include "fakeobs.h"
+#include "obsactions.h"
 
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -86,6 +88,7 @@ class TstDeckDBus : public QObject
     World m_world;
     DeckService *m_svc = nullptr;
     DeckDBus *m_bus = nullptr;
+    ObsActions *m_obs = nullptr;
     QDBusConnection m_client{QStringLiteral("unconnected")};
     Changes m_changes;
 
@@ -139,6 +142,8 @@ private Q_SLOTS:
         m_client.disconnect(Service, Path, "org.freedesktop.DBus.Properties", "PropertiesChanged", &m_changes,
                             SLOT(onChanged(QString, QVariantMap, QStringList)));
         QDBusConnection::sessionBus().unregisterService(Service);
+        delete m_obs;
+        m_obs = nullptr;
         delete m_bus;
         delete m_svc;
         m_bus = nullptr;
@@ -544,6 +549,95 @@ private Q_SLOTS:
         const auto r = method("KeyLook", {QString("ghost"), 5});
         QCOMPARE(r.type(), QDBusMessage::ReplyMessage);
         QCOMPARE(r.arguments().value(0).toInt(), 0);
+    }
+
+    // --- OBS ------------------------------------------------------------------------------------------------------------
+    // The connection to OBS Studio as the control panel sees it: a status, why, where, and whether there is a password (never the
+    // password itself).
+    void withoutObsTheObsPropertiesAreQuietAndSettingItSaysWhy()
+    {
+        QCOMPARE(prop("ObsStatus").toString(), QString("stopped"));
+        QCOMPARE(prop("ObsError").toString(), QString());
+        QCOMPARE(prop("ObsHost").toString(), QString("127.0.0.1"));
+        QCOMPARE(prop("ObsPort").toInt(), 4455);
+        QCOMPARE(prop("ObsHasPassword").toBool(), false);
+        const auto r = method("SetObsConnection", {QString("h"), 4455, QString(), false});
+        QCOMPARE(r.type(), QDBusMessage::ErrorMessage);
+    }
+    void theObsConnectionIsSetOverTheBusAndTheSecretNeverComesBack()
+    {
+        const QString file = m_dir.filePath("obs-dbus.json");
+        FakeObs obs;
+        m_obs = new ObsActions(m_svc, file, nowhere());
+        m_bus->setObs(m_obs);
+        QCOMPARE(prop("ObsStatus").toString(), QString("stopped")); // nothing wants OBS yet
+        const auto r = method("SetObsConnection", {QString("127.0.0.1"), int(obs.port()), QString("hunter2"), false});
+        QCOMPARE(r.type(), QDBusMessage::ReplyMessage);
+        QCOMPARE(r.arguments().value(0).toBool(), true);
+        QCOMPARE(prop("ObsHost").toString(), QString("127.0.0.1"));
+        QCOMPARE(prop("ObsPort").toInt(), int(obs.port()));
+        QCOMPARE(prop("ObsHasPassword").toBool(), true);
+        QTRY_VERIFY(m_changes.names.contains("ObsStatus"));
+        // the fake wants no password: the client sent none to prove, and OBS let it in
+        QTRY_COMPARE(prop("ObsStatus").toString(), QString("connected"));
+        QCOMPARE(prop("ObsError").toString(), QString());
+        // nowhere on the bus is the password
+        QVERIFY(!prop("Profile").toString().contains("hunter2"));
+        QVERIFY(!prop("Settings").toString().contains("hunter2"));
+        QVERIFY(!prop("ObsError").toString().contains("hunter2"));
+        // it is in the file, which only its owner can read
+        bool exists = false;
+        QString err;
+        QCOMPARE(ObsSettings::load(file, &exists, &err).password, QString("hunter2"));
+        QVERIFY(!(QFile::permissions(file) & (QFile::ReadGroup | QFile::ReadOther)));
+    }
+    void keepingThePasswordWhenOnlyTheAddressChanges()
+    {
+        const QString file = m_dir.filePath("obs-keep.json");
+        FakeObs obs;
+        m_obs = new ObsActions(m_svc, file, nowhere());
+        m_bus->setObs(m_obs);
+        QVERIFY(method("SetObsConnection", {QString("127.0.0.1"), int(obs.port()), QString("first"), false}).arguments().value(0).toBool());
+        // the panel cannot show the password, so it asks to keep it: the value given is then ignored
+        QVERIFY(method("SetObsConnection", {QString("localhost"), int(obs.port()), QString("ignored"), true}).arguments().value(0).toBool());
+        QCOMPARE(prop("ObsHost").toString(), QString("localhost"));
+        bool exists = false;
+        QString err;
+        QCOMPARE(ObsSettings::load(file, &exists, &err).password, QString("first"));
+        // and without keeping, an empty one removes it
+        QVERIFY(method("SetObsConnection", {QString("localhost"), int(obs.port()), QString(), false}).arguments().value(0).toBool());
+        QCOMPARE(prop("ObsHasPassword").toBool(), false);
+        QCOMPARE(ObsSettings::load(file, &exists, &err).password, QString());
+    }
+    void aConnectionThatCannotBeUsedIsRefusedWithAReason()
+    {
+        const QString file = m_dir.filePath("obs-bad.json");
+        m_obs = new ObsActions(m_svc, file, nowhere());
+        m_bus->setObs(m_obs);
+        struct Bad {
+            QString host;
+            int port;
+            const char *mentions;
+        };
+        for (const Bad &b : {Bad{"bad host", 4455, "host"}, Bad{"h", 0, "port"}, Bad{"h", 70000, "port"}, Bad{"h", -1, "port"}, Bad{"", 4455, "host"}}) {
+            const auto r = method("SetObsConnection", {b.host, b.port, QString(), false});
+            QCOMPARE(r.type(), QDBusMessage::ErrorMessage);
+            QCOMPARE(r.errorName(), QString("org.freedesktop.DBus.Error.InvalidArgs"));
+            QVERIFY2(r.errorMessage().contains(b.mentions, Qt::CaseInsensitive), qPrintable(r.errorMessage()));
+        }
+        QVERIFY(!QFile::exists(file));
+        QCOMPARE(prop("ObsHost").toString(), QString("127.0.0.1")); // nothing changed
+    }
+    void aWrongPasswordShowsAsThatOnTheStatus()
+    {
+        const QString file = m_dir.filePath("obs-wrong.json");
+        FakeObs obs;
+        obs.requirePassword("salt", "challenge", "something else");
+        m_obs = new ObsActions(m_svc, file, nowhere());
+        m_bus->setObs(m_obs);
+        QVERIFY(method("SetObsConnection", {QString("127.0.0.1"), int(obs.port()), QString("wrong"), false}).arguments().value(0).toBool());
+        QTRY_COMPARE(prop("ObsStatus").toString(), QString("authfailed"));
+        QVERIFY(prop("ObsError").toString().contains("password", Qt::CaseInsensitive));
     }
 
     // --- key events -----------------------------------------------------------------------------

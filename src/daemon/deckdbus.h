@@ -12,6 +12,7 @@
 // Exposes DeckService on the session bus as org.kde.kdeck.Daemon at /KDeck.
 // Read-only properties plus methods that answer invalid input with a real D-Bus error.
 class DeckActions;
+class ObsActions;
 
 class DeckDBus : public QObject, public QDBusContext
 {
@@ -25,6 +26,12 @@ class DeckDBus : public QObject, public QDBusContext
     Q_PROPERTY(QString Profile READ profileJson)   // the whole of deck.json (version 2: all the pages)
     Q_PROPERTY(QString CurrentPage READ currentPage) // the id of the page the deck is showing
     Q_PROPERTY(QString ActionsError READ actionsError) // why key actions cannot run (empty when they can)
+    // OBS Studio: the connection of the daemon to its WebSocket server. The password is never readable, only whether there is one.
+    Q_PROPERTY(QString ObsStatus READ obsStatus) // stopped, connecting, connected, authfailed or waiting
+    Q_PROPERTY(QString ObsError READ obsError)   // why it is not connected (empty when it is, or when it is not wanted)
+    Q_PROPERTY(QString ObsHost READ obsHost)
+    Q_PROPERTY(int ObsPort READ obsPort)
+    Q_PROPERTY(bool ObsHasPassword READ obsHasPassword)
 public:
     explicit DeckDBus(DeckService *service, QObject *parent = nullptr);
     // Claims `service` and exports the object; false if the name is already owned.
@@ -40,6 +47,13 @@ public:
     QString profileJson() const;
     QString currentPage() const { return m_service->currentPage(); }
     QString actionsError() const;
+    QString obsStatus() const;
+    QString obsError() const;
+    QString obsHost() const;
+    int obsPort() const;
+    bool obsHasPassword() const;
+    // The OBS control behind those properties. Not owned; pass nullptr to detach.
+    void setObs(ObsActions *obs);
     // The engine behind the keys' actions, for ActionsError. Not owned; pass nullptr to detach.
     void setActions(DeckActions *actions);
 
@@ -51,6 +65,11 @@ public Q_SLOTS:
     // op: next, prev, back, goto, folder (the last two need a page id). True when the page changed.
     Q_SCRIPTABLE bool Navigate(const QString &op, const QString &page);
     Q_SCRIPTABLE void ApplyNow();
+    // Where OBS Studio's WebSocket server is (Tools > WebSocket Server Settings in OBS) and its password. Saved in a file that only the
+    // user can read (never in the profile) and used at once. keepPassword: leave the saved password as it is and ignore `password`
+    // (the control panel cannot show it); otherwise an empty `password` means the server has none. InvalidArgs with the reason for
+    // a host or port that cannot be used.
+    Q_SCRIPTABLE bool SetObsConnection(const QString &host, int port, const QString &password, bool keepPassword);
     // Which look of a key shows (0 = its own; the file's "looks" are 1, 2, ...). Runtime only, nothing is saved. A key whose look
     // follows something outside (OBS, a script) is told here. InvalidArgs for a page, key or look that does not exist and for a key
     // without looks. KeyLook is 0 for anything that is not there.
@@ -70,5 +89,6 @@ private:
 
     DeckService *m_service;
     DeckActions *m_actions = nullptr;
+    ObsActions *m_obs = nullptr;
     QDBusConnection m_bus;
 };

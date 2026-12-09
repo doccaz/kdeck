@@ -7,6 +7,7 @@
 
 #include <KLocalizedString>
 #include <QDir>
+#include <QPointer>
 #include <QProcess>
 #include <linux/input-event-codes.h>
 
@@ -149,6 +150,18 @@ void ActionEngine::perform(const Action &action, int key)
             setError(i18n("Could not start %1", action.target));
         return;
     }
+    if (action.type == Action::Obs) { // OBS answers later; no input device either
+        if (!m_obsRunner) {
+            setError(i18n("OBS control is not set up"));
+            return;
+        }
+        QPointer<ActionEngine> self(this);
+        m_obsRunner(action, [self](const QString &error) {
+            if (self)
+                self->setError(error); // an empty one clears the last failure
+        });
+        return;
+    }
     if (action.type == Action::Notify) { // needs no input device either
         if (m_notifier && m_notifier(action.title, action.message))
             setError(QString());
@@ -187,6 +200,7 @@ void ActionEngine::perform(const Action &action, int key)
     case Action::Notify:
     case Action::Open:
     case Action::Launch:
+    case Action::Obs:
         return;
     }
     if (action.hold) {

@@ -7,9 +7,14 @@
 
 #include <QDir>
 #include <QDirIterator>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QRegularExpression>
 #include <QSet>
 #include <QtTest>
+#include <functional>
 
 namespace {
 const DeckKeySpec *keyAt(const DeckPage &p, int index)
@@ -42,7 +47,7 @@ private Q_SLOTS:
         for (const PresetInfo &i : store.list())
             ids << i.id;
         ids.sort();
-        QCOMPARE(ids, (QStringList{"default", "notifications"}));
+        QCOMPARE(ids, (QStringList{"default", "notifications", "obs"}));
         for (const PresetInfo &i : store.list()) {
             QVERIFY2(!i.name.isEmpty() && i.name != i.id, qPrintable(i.id)); // a real name
             QVERIFY2(i.description.size() > 20, qPrintable(i.id));
@@ -142,6 +147,12 @@ private Q_SLOTS:
                     for (const QString &n : themeIconNames(k.iconPath))
                         any |= available.contains(n);
                     QVERIFY2(any, qPrintable(QString("%1/%2 key %3 (%4): no such icon in Breeze").arg(i.id, page.id).arg(k.index).arg(k.iconPath)));
+                    for (const KeyFace &f : k.looks) { // the other looks too
+                        bool anyLook = false;
+                        for (const QString &n : themeIconNames(f.iconPath))
+                            anyLook |= available.contains(n);
+                        QVERIFY2(anyLook || f.iconPath.isEmpty(), qPrintable(QString("%1/%2 key %3 look (%4): no such icon in Breeze").arg(i.id, page.id).arg(k.index).arg(f.iconPath)));
+                    }
                 }
         }
     }
@@ -245,6 +256,60 @@ private Q_SLOTS:
         QVERIFY(longBody);
         QVERIFY(nonLatin);
         QVERIFY(markup);
+    }
+
+    // --- the OBS preset ----------------------------------------------------------------------------
+    // Made to work on a fresh OBS Studio: the first scene is called "Scene", the inputs "Mic/Aux" and "Desktop Audio".
+    void everyKeyOfTheObsPresetControlsObs()
+    {
+        const DeckProfile p = load("obs");
+        QCOMPARE(p.pages.size(), 1);
+        QSet<QString> ops;
+        for (const DeckKeySpec &k : p.pages[0].keys) {
+            QVERIFY2(k.action && k.action->type == Action::Obs, qPrintable(QString("key %1").arg(k.index)));
+            QVERIFY(k.action->isValid());
+            ops.insert(Action::obsOpName(k.action->obsOp) + QStringLiteral(":") + k.action->target);
+        }
+        QCOMPARE(ops.size(), int(p.pages[0].keys.size())); // each key does something of its own
+        for (const char *want : {"record:", "stream:", "virtualcam:", "studiomode:", "scene:Scene", "mute:Mic/Aux", "mute:Desktop Audio"})
+            QVERIFY2(ops.contains(QString::fromLatin1(want)), want);
+    }
+    void theObsPresetShowsWhatObsIsDoingOnEveryKey()
+    {
+        const DeckProfile p = load("obs");
+        for (const DeckKeySpec &k : p.pages[0].keys) {
+            const QString where = QString("key %1 (%2)").arg(k.index).arg(k.text);
+            QVERIFY2(k.lookCount() == 2, qPrintable(where)); // off and on
+            QVERIFY2(!k.cycle, qPrintable(where + ": it follows OBS, it does not cycle"));
+            QVERIFY2(!k.looks[0].text.isEmpty() && k.looks[0].text != k.text, qPrintable(where + ": the second look must read differently"));
+            QVERIFY2(k.looks[0].text.size() <= 12, qPrintable(where));
+            QVERIFY2(isThemeIcon(k.looks[0].iconPath), qPrintable(where + ": " + k.looks[0].iconPath));
+        }
+    }
+    void theObsPresetHoldsNoConnectionAndNoSecret()
+    {
+        QFile f(QStringLiteral(KDECK_SOURCE_PRESETS "/obs.json"));
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        // no FIELD anywhere is a host, a port or a password (the description may say the word: it tells the person to enter them)
+        std::function<void(const QJsonValue &)> walk = [&](const QJsonValue &v) {
+            if (v.isArray())
+                for (const QJsonValue &x : v.toArray())
+                    walk(x);
+            else if (v.isObject()) {
+                const QJsonObject o = v.toObject(); // kept: iterating a temporary's begin() and end() dangles
+                for (auto it = o.begin(); it != o.end(); ++it) {
+                    for (const char *field : {"password", "host", "port", "secret", "token", "url"})
+                        QVERIFY2(it.key().toLower() != QLatin1String(field), qPrintable(it.key()));
+                    walk(it.value());
+                }
+            }
+        };
+        walk(QJsonDocument::fromJson(f.readAll()).object());
+        QFile g(QStringLiteral(KDECK_SOURCE_PRESETS "/obs.json"));
+        QVERIFY(g.open(QIODevice::ReadOnly));
+        const QString text = QString::fromUtf8(g.readAll());
+        QVERIFY(!text.contains("4455"));
+        QVERIFY(!text.contains("127.0.0.1"));
     }
 };
 

@@ -65,6 +65,7 @@ QString kindOfBinding(const KeyBinding &b)
         case Action::Text: return QStringLiteral("text");
         case Action::Open: return QStringLiteral("open");
         case Action::Launch: return QStringLiteral("launch");
+        case Action::Obs: return QStringLiteral("obs-") + Action::obsOpName(b.action->obsOp);
         }
     }
     return QStringLiteral("none");
@@ -93,6 +94,7 @@ QString actionTextOfBinding(const KeyBinding &b)
     case Action::Text: return a.typed;
     case Action::Open: return a.target;
     case Action::Launch: return a.target;
+    case Action::Obs: return a.target; // the scene or input; empty for the toggles
     }
     return {};
 }
@@ -665,6 +667,8 @@ QString ProfileEditor::setKeyCycle(int index, bool cycle)
     const DeckKeySpec *now = keySpec(index);
     if (cycle && (!now || now->looks.isEmpty()))
         return i18n("Add another look first: there is nothing to move on to");
+    if (cycle && now->action && now->action->type == Action::Obs)
+        return i18n("A key that controls OBS shows OBS's state, so it cannot also show its next look when pressed");
     if (DeckKeySpec *k = keyForEdit(index))
         k->cycle = cycle;
     edited(index);
@@ -981,6 +985,13 @@ QString ProfileEditor::setKeyAction(int index, const QString &kind, const QStrin
         action = Action::fromNotifyText(text);
         if (!action)
             return Action::notifyTextProblem(text);
+    } else if (kind.startsWith(QLatin1String("obs-"))) {
+        const auto op = Action::obsOpFromName(kind.mid(4));
+        if (!op)
+            return i18n("Unknown kind of action \"%1\"", kind);
+        action = Action::fromObs(*op, text);
+        if (!action)
+            return Action::obsProblem(*op, text);
     } else if (kind == QLatin1String("macro")) {
         action = Action::fromMacroText(text);
         if (!action)
@@ -1016,6 +1027,8 @@ QString ProfileEditor::storeBinding(int index, int slot, const KeyBinding &bindi
     if (slot == NormalPress) {
         if (binding.action && binding.action->hold && now && (!now->longPress.isEmpty() || !now->doublePress.isEmpty()))
             return i18n("A key with a long or double press acts when it comes up, so it cannot be held. Take those away first.");
+        if (binding.action && binding.action->type == Action::Obs && now && now->cycle)
+            return i18n("A key that controls OBS shows OBS's state, so it cannot also show its next look when pressed. Turn that off first.");
     } else if (!binding.isEmpty()) {
         if (index == DeckStore::MaxKeyIndex)
             return i18n("The large cell takes no long or double press");

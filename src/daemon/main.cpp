@@ -4,6 +4,7 @@
 #include "deckactions.h"
 #include "deckdbus.h"
 #include "kwintracker.h"
+#include "obsactions.h"
 #include "deckservice.h"
 #include "errornotifier.h"
 #include "presetstore.h"
@@ -128,8 +129,14 @@ int main(int argc, char **argv)
     // What the keys do on the desktop. The virtual input device is only created the first time an action fires.
     UInputSender inputSender;
     DeckActions actions(&service, &inputSender);
+    // OBS Studio: connects only while a key controls it or the user has set a connection up. With --config the OBS settings are kept
+    // beside that file (a try-out with a temporary profile must not read or change the real connection).
+    ObsActions obs(&service, parser.isSet(configOpt) ? QFileInfo(parser.value(configOpt)).absoluteDir().filePath(QStringLiteral("obs.json"))
+                                                      : ObsSettings::defaultPath());
+    actions.setObsActions(&obs);
     DeckDBus dbus(&service);
     dbus.setActions(&actions);
+    dbus.setObs(&obs);
     if (!dbus.exportObject(QDBusConnection::sessionBus()))
         qWarning("could not export /KDeck on the session bus");
 

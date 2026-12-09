@@ -799,6 +799,88 @@ private Q_SLOTS:
         QCOMPARE(rows.last()[0].toModelIndex().row(), 5);
     }
 
+    // --- OBS keys -------------------------------------------------------------------------------------------------------
+    void obsKindsAreChosenLikeAnyOtherAndTheModelShowsThem()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        for (const char *op : {"record", "stream", "virtualcam", "studiomode"}) {
+            const QString kind = QStringLiteral("obs-") + op;
+            QVERIFY2(e.setKeyAction(2, kind, "", false, 1).isEmpty(), op);
+            const DeckKeySpec *k = keyOf(e.profile(), "a", 2);
+            QVERIFY(k && k->action);
+            QCOMPARE(k->action->type, Action::Obs);
+            QCOMPARE(Action::obsOpName(k->action->obsOp), QString(op));
+            QCOMPARE(role(e.keys(), 2, "kind").toString(), kind);
+            QCOMPARE(role(e.keys(), 2, "actionText").toString(), QString());
+            QVERIFY(role(e.keys(), 2, "summary").toString().startsWith("OBS: "));
+        }
+        QVERIFY(e.setKeyAction(2, "obs-scene", "  Game  ", false, 1).isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 2)->action->target, QString("Game"));
+        QCOMPARE(role(e.keys(), 2, "kind").toString(), QString("obs-scene"));
+        QCOMPARE(role(e.keys(), 2, "actionText").toString(), QString("Game"));
+        QCOMPARE(role(e.keys(), 2, "summary").toString(), QString("OBS: scene Game"));
+        QVERIFY(e.setKeyAction(2, "obs-mute", "Mic", false, 1).isEmpty());
+        QCOMPARE(role(e.keys(), 2, "summary").toString(), QString("OBS: toggle mute of Mic"));
+        QVERIFY(DeckStore::parseProfile(DeckStore::serializeProfile(e.profile())).ok());
+    }
+    void anObsKeyThatCannotBeUsedIsRefusedWithTheReasonAndNothingChanges()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyAction(2, "keys", "ctrl+z", false, 1).isEmpty());
+        const QString before = QString::fromUtf8(DeckStore::serializeProfile(e.profile()));
+        QVERIFY(e.setKeyAction(2, "obs-scene", "", false, 1).contains("scene"));
+        QVERIFY(e.setKeyAction(2, "obs-mute", "   ", false, 1).contains("input"));
+        QVERIFY(e.setKeyAction(2, "obs-scene", QString(Action::maxObsNameLength() + 1, QLatin1Char('x')), false, 1).contains(QString::number(Action::maxObsNameLength())));
+        QVERIFY(!e.setKeyAction(2, "obs-scene", "a\nb", false, 1).isEmpty());
+        QVERIFY(e.setKeyAction(2, "obs-replay", "", false, 1).contains("obs-replay"));
+        QVERIFY(e.setKeyAction(2, "obs-", "", false, 1).contains("obs-"));
+        QCOMPARE(QString::fromUtf8(DeckStore::serializeProfile(e.profile())), before);
+        QVERIFY(e.setKeyAction(2, "obs-record", "", true, 1).isEmpty()); // a hold asked for is ignored: an OBS action is never held
+        QVERIFY2(!keyOf(e.profile(), "a", 2)->action->hold, "an OBS action is never held");
+    }
+    void obsActionsWorkOnTheLongAndTheDoublePressToo()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyAction(2, "obs-record", "", false, 1, 1).isEmpty());
+        QVERIFY(e.setKeyAction(2, "obs-scene", "Game", false, 1, 2).isEmpty());
+        const DeckKeySpec *k = keyOf(e.profile(), "a", 2);
+        QCOMPARE(k->longPress.action->obsOp, Action::ObsRecord);
+        QCOMPARE(k->doublePress.action->obsOp, Action::ObsScene);
+        QCOMPARE(role(e.keys(), 2, "longKind").toString(), QString("obs-record"));
+        QCOMPARE(role(e.keys(), 2, "doubleKind").toString(), QString("obs-scene"));
+        QVERIFY(DeckStore::parseProfile(DeckStore::serializeProfile(e.profile())).ok());
+    }
+    // A key that follows OBS shows OBS's state, so pressing it must not also move its look (the store refuses that combination).
+    void aKeyThatControlsObsAndACyclingKeyAreNotTheSameKey()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyText(3, "x").isEmpty());
+        QCOMPARE(e.addKeyLook(3), 1);
+        QVERIFY(e.setKeyCycle(3, true).isEmpty());
+        // a cycling key cannot be given an OBS action on its normal press...
+        const QString why = e.setKeyAction(3, "obs-record", "", false, 1);
+        QVERIFY2(why.contains("OBS"), qPrintable(why));
+        QVERIFY(!keyOf(e.profile(), "a", 3)->action);
+        QVERIFY(keyOf(e.profile(), "a", 3)->cycle);
+        // ...but may have one on the long press, which shows nothing
+        QVERIFY(e.setKeyAction(3, "obs-record", "", false, 1, 1).isEmpty());
+        QVERIFY(DeckStore::parseProfile(DeckStore::serializeProfile(e.profile())).ok());
+        // and an OBS key cannot be made to cycle
+        QVERIFY(e.setKeyCycle(3, false).isEmpty());
+        QVERIFY(e.setKeyAction(3, "obs-stream", "", false, 1).isEmpty());
+        const QString why2 = e.setKeyCycle(3, true);
+        QVERIFY2(!why2.isEmpty() && why2.contains("OBS"), qPrintable(why2));
+        QVERIFY(!keyOf(e.profile(), "a", 3)->cycle);
+        // taking the OBS action off makes cycling possible again
+        QVERIFY(e.setKeyAction(3, "none", "", false, 1).isEmpty());
+        QVERIFY(e.setKeyCycle(3, true).isEmpty());
+        QVERIFY(DeckStore::parseProfile(DeckStore::serializeProfile(e.profile())).ok());
+    }
+
     void outOfRangeSettingsAreClamped()
     {
         ProfileEditor e;

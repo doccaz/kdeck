@@ -47,6 +47,12 @@ ColumnLayout {
         { value: "text", text: i18n("Type some text") },
         { value: "open", text: i18n("Open a web address or a file") },
         { value: "launch", text: i18n("Start an application") },
+        { value: "obs-record", text: i18n("OBS: start or stop recording") },
+        { value: "obs-stream", text: i18n("OBS: start or stop streaming") },
+        { value: "obs-virtualcam", text: i18n("OBS: turn the virtual camera on or off") },
+        { value: "obs-studiomode", text: i18n("OBS: turn Studio Mode on or off") },
+        { value: "obs-scene", text: i18n("OBS: switch to a scene") },
+        { value: "obs-mute", text: i18n("OBS: mute or unmute an input") },
         { value: "next", text: i18n("Next page") },
         { value: "prev", text: i18n("Previous page") },
         { value: "back", text: i18n("Back (leave a folder)") },
@@ -78,7 +84,9 @@ ColumnLayout {
         launchBox.currentIndex = launchBox.indexOfValue(current)
     }
     // These need nothing typed, so choosing them applies at once; the others wait for the text.
-    readonly property var immediate: ["none", "next", "prev", "back", "click", "scroll", "goto", "folder"]
+    readonly property var immediate: ["none", "next", "prev", "back", "click", "scroll", "goto", "folder", "obs-record", "obs-stream", "obs-virtualcam", "obs-studiomode"]
+    readonly property bool isObs: draftKind.indexOf("obs-") === 0
+    readonly property bool obsNeedsName: draftKind === "obs-scene" || draftKind === "obs-mute"
 
     function sync() {
         const c = ed.cell
@@ -93,6 +101,7 @@ ColumnLayout {
         runField.text = k === "run" ? text : ""
         macroField.text = k === "macro" ? text : ""
         notifyField.text = k === "notify" ? text : ""
+        obsNameField.text = k === "obs-scene" || k === "obs-mute" ? text : ""
         openField.text = k === "open" ? text : ""
         if (k === "launch")
             refreshLaunchChoices(text)
@@ -131,6 +140,7 @@ ColumnLayout {
         case "run": text = runField.text; break
         case "macro": text = macroField.text; break
         case "notify": text = notifyField.text; break
+        case "obs-scene": case "obs-mute": text = obsNameField.text; break
         case "open": text = openField.text.trim(); break
         case "launch": text = launchBox.currentValue ? launchBox.currentValue : ""; break
         case "goto": case "folder": text = pageBox.currentValue; break
@@ -515,6 +525,26 @@ ColumnLayout {
             visible: ed.draftKind === "notify"
             placeholderText: i18n("Title | text (the text is optional)")
             onEditingFinished: ed.apply()
+        }
+        QQC2.TextField {
+            id: obsNameField
+            objectName: "obsNameField"
+            Kirigami.FormData.label: ed.draftKind === "obs-scene" ? i18n("Scene:") : i18n("Input:")
+            Layout.fillWidth: true
+            visible: ed.obsNeedsName
+            placeholderText: ed.draftKind === "obs-scene" ? i18n("The scene's name, exactly as in OBS") : i18n("The audio input's name, exactly as in OBS")
+            onEditingFinished: ed.apply()
+        }
+        QQC2.Label {
+            objectName: "obsHint"
+            Layout.fillWidth: true
+            visible: ed.isObs
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            opacity: 0.8
+            text: ed.slot !== 0
+                ? i18n("KDeck reaches OBS through its WebSocket server: enable it in OBS under Tools ▸ WebSocket Server Settings, then enter its address and password on the Settings tab.")
+                : i18n("KDeck reaches OBS through its WebSocket server: enable it in OBS under Tools ▸ WebSocket Server Settings, then enter its address and password on the Settings tab. To show what OBS is doing on this key, give it a second look: it is shown while recording, streaming, on, live or muted, and the first look otherwise.")
         }
         QQC2.ScrollView {
             Kirigami.FormData.label: i18n("Text:")

@@ -94,6 +94,7 @@ KCM.SimpleKCM {
             }
             SettingsPage {
                 editor: root.editor
+                daemon: root.daemon
             }
         }
     }

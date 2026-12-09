@@ -863,6 +863,41 @@ private Q_SLOTS:
         const auto r = parseKey(J("{'index':3,'cycle':true}"));
         QVERIFY2(!r.ok() && r.error.contains("cycle") && r.error.contains("key 3"), qPrintable(r.error));
     }
+    // A key that controls OBS shows OBS's state (look 1 while it is on), so pressing it must not also move the look: the two would
+    // fight, and the key would drift away from what OBS is doing.
+    void aKeyThatControlsObsCannotAlsoCycle()
+    {
+        for (const char *op : {"record", "stream", "virtualcam", "studiomode"}) {
+            const QByteArray key = J("{'index':3,'text':'x','looks':[{'text':'y'}],'cycle':true,'action':{'type':'obs','op':'") + op + J("'}}");
+            const auto r = parseKey(key);
+            QVERIFY2(!r.ok(), op);
+            QVERIFY2(r.error.contains("key 3") && r.error.contains("OBS") && r.error.contains("cycle"), qPrintable(r.error));
+        }
+        QVERIFY(!parseKey(J("{'index':3,'text':'x','looks':[{'text':'y'}],'cycle':true,'action':{'type':'obs','op':'scene','name':'Game'}}")).ok());
+        QVERIFY(!parseKey(J("{'index':3,'text':'x','looks':[{'text':'y'}],'cycle':true,'action':{'type':'obs','op':'mute','name':'Mic'}}")).ok());
+        // the same key that does not cycle is fine, and so is a cycling key whose action is something else
+        QVERIFY(parseKey(J("{'index':3,'text':'x','looks':[{'text':'y'}],'action':{'type':'obs','op':'record'}}")).ok());
+        QVERIFY(parseKey(J("{'index':3,'text':'x','looks':[{'text':'y'}],'cycle':true,'action':{'type':'keys','keys':['f1']}}")).ok());
+        // OBS on the long press shows nothing on the key, so the key may cycle
+        QVERIFY(parseKey(J("{'index':3,'text':'x','looks':[{'text':'y'}],'cycle':true,'long':{'type':'obs','op':'record'}}")).ok());
+        QVERIFY(parseKey(J("{'index':3,'text':'x','looks':[{'text':'y'}],'cycle':true,'double':{'type':'obs','op':'record'}}")).ok());
+    }
+    void anObsActionRoundTripsThroughTheFile()
+    {
+        DeckSettings s;
+        DeckKeySpec k;
+        k.index = 2;
+        k.text = "Game";
+        k.action = Action::fromObs(Action::ObsScene, "Game");
+        k.looks = {{"Game live", {}}};
+        k.longPress.action = Action::fromObs(Action::ObsRecord, {});
+        s.page = {k};
+        const auto r = DeckStore::parse(DeckStore::serialize(s));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(r.settings.page[0].action == k.action);
+        QVERIFY(r.settings.page[0].longPress.action == k.longPress.action);
+        QCOMPARE(r.settings.page[0].action->target, QString("Game"));
+    }
     void theLargeCellTakesNoLooks()
     {
         const auto r = parseKey(J("{'index':13,'looks':[{'text':'y'}]}"));

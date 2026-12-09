@@ -719,6 +719,48 @@ private Q_SLOTS:
         QCOMPARE(uploads(w.last()->written), 1); // the deck shows it
         QVERIFY(!QFile::exists(d.filePath("deck.json"))); // but nothing is written until the user changes something
     }
+    // Whatever is built before start() (the part that talks to OBS decides from the profile whether to connect) learns of the pages
+    // that start() reads, with the signal that announces any change of the pages.
+    void startingAnnouncesTheProfileItLoadedOnce()
+    {
+        QTemporaryDir d;
+        World w;
+        QVERIFY(DeckStore::saveProfile(d.filePath("deck.json"), threePages()));
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        QSignalSpy profile(&s, &DeckService::profileChanged);
+        s.start();
+        QCOMPARE(profile.count(), 1);
+        QVERIFY(s.profile() == threePages()); // and it is already the loaded one when the signal is received
+        s.start(); // again: nothing new
+        QCOMPARE(profile.count(), 1);
+    }
+    void startingAnnouncesTheFirstRunProfileToo()
+    {
+        QTemporaryDir d;
+        World w;
+        DeckService s(w.hooks(), d.filePath("deck.json"));
+        QVERIFY(s.setFirstRunProfile(threePages()));
+        QSignalSpy profile(&s, &DeckService::profileChanged);
+        s.start();
+        QCOMPARE(profile.count(), 1);
+    }
+    void startingWithNothingToLoadOrAFileThatCannotBeReadAnnouncesNothing()
+    {
+        QTemporaryDir d;
+        World w;
+        DeckService none(w.hooks(), d.filePath("none/deck.json"));
+        QSignalSpy a(&none, &DeckService::profileChanged);
+        none.start();
+        QCOMPARE(a.count(), 0); // no file and no first-run profile: the defaults stay, and they are nothing new
+        QFile f(d.filePath("broken.json"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("{ not json");
+        f.close();
+        DeckService broken(w.hooks(), d.filePath("broken.json"));
+        QSignalSpy b(&broken, &DeckService::profileChanged);
+        broken.start();
+        QCOMPARE(b.count(), 0);
+    }
     void theFirstChangeSavesTheWholePreset()
     {
         QTemporaryDir d;

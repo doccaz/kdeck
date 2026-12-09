@@ -11,11 +11,15 @@
 // Makes the keys of the deck do things: key events from the service go to the ActionEngine, the engine's
 // bindings follow the settings, and whatever is held is let go when the device goes away or the daemon stops.
 // Page keys (next, prev, folder...) are handled here too: they move the deck and never reach the engine.
+class ObsActions;
+
 class DeckActions : public QObject
 {
     Q_OBJECT
 public:
     DeckActions(DeckService *service, InputSender *sender, QObject *parent = nullptr);
+    // Where the keys' OBS actions go. Not owned; without it an OBS key reports that OBS control is not set up.
+    void setObsActions(ObsActions *obs);
 
     ActionEngine *engine() { return &m_engine; }
     KeyGestures *gestures() { return &m_gestures; } // its times can be changed (tests)

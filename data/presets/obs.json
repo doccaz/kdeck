@@ -1,0 +1,122 @@
+{
+  "version": 2,
+  "name": "OBS Studio",
+  "description": "Record, stream, virtual camera, Studio Mode, a scene and the two default audio inputs of a fresh OBS Studio. Keys show what OBS is doing. Enable OBS's WebSocket server first (Tools > WebSocket Server Settings) and enter its address and password on the Settings tab. Rename the scene and inputs to match yours.",
+  "start": "obs",
+  "pages": [
+    {
+      "id": "obs",
+      "name": "OBS Studio",
+      "keys": [
+        {
+          "index": 0,
+          "text": "Record",
+          "icon": "theme:media-record",
+          "action": {
+            "type": "obs",
+            "op": "record"
+          },
+          "looks": [
+            {
+              "text": "Recording",
+              "icon": "theme:media-playback-stop"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "text": "Stream",
+          "icon": "theme:network-wireless",
+          "action": {
+            "type": "obs",
+            "op": "stream"
+          },
+          "looks": [
+            {
+              "text": "Live",
+              "icon": "theme:network-wireless-connected-100|network-connect"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "text": "Virtual cam",
+          "icon": "theme:camera-web",
+          "action": {
+            "type": "obs",
+            "op": "virtualcam"
+          },
+          "looks": [
+            {
+              "text": "Cam on",
+              "icon": "theme:camera-video"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "text": "Studio mode",
+          "icon": "theme:view-split-left-right",
+          "action": {
+            "type": "obs",
+            "op": "studiomode"
+          },
+          "looks": [
+            {
+              "text": "Studio on",
+              "icon": "theme:view-preview|view-split-top-bottom"
+            }
+          ]
+        },
+        {
+          "index": 5,
+          "text": "Scene",
+          "icon": "theme:view-presentation",
+          "action": {
+            "type": "obs",
+            "op": "scene",
+            "name": "Scene"
+          },
+          "looks": [
+            {
+              "text": "Scene live",
+              "icon": "theme:media-playback-start"
+            }
+          ]
+        },
+        {
+          "index": 8,
+          "text": "Mic",
+          "icon": "theme:microphone-sensitivity-high|audio-input-microphone",
+          "action": {
+            "type": "obs",
+            "op": "mute",
+            "name": "Mic/Aux"
+          },
+          "looks": [
+            {
+              "text": "Mic muted",
+              "icon": "theme:microphone-sensitivity-muted|audio-input-microphone-muted"
+            }
+          ]
+        },
+        {
+          "index": 9,
+          "text": "Desktop",
+          "icon": "theme:audio-volume-high",
+          "action": {
+            "type": "obs",
+            "op": "mute",
+            "name": "Desktop Audio"
+          },
+          "looks": [
+            {
+              "text": "Desktop off",
+              "icon": "theme:audio-volume-muted"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

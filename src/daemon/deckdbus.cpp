@@ -4,6 +4,7 @@
 #include "deckdbus.h"
 
 #include "deckactions.h"
+#include "obsactions.h"
 
 #include <QDBusError>
 #include <QDBusMessage>
@@ -64,6 +65,64 @@ QString DeckDBus::profileJson() const
 QString DeckDBus::actionsError() const
 {
     return m_actions ? m_actions->error() : QString();
+}
+
+QString DeckDBus::obsStatus() const
+{
+    return m_obs ? m_obs->status() : QStringLiteral("stopped");
+}
+QString DeckDBus::obsError() const
+{
+    return m_obs ? m_obs->statusError() : QString();
+}
+QString DeckDBus::obsHost() const
+{
+    return m_obs ? m_obs->host() : ObsConnection().host;
+}
+int DeckDBus::obsPort() const
+{
+    return m_obs ? int(m_obs->port()) : int(ObsConnection().port);
+}
+bool DeckDBus::obsHasPassword() const
+{
+    return m_obs && m_obs->hasPassword();
+}
+
+void DeckDBus::setObs(ObsActions *obs)
+{
+    if (m_obs)
+        disconnect(m_obs, nullptr, this, nullptr);
+    m_obs = obs;
+    if (m_obs)
+        connect(m_obs, &ObsActions::statusChanged, this, [this] {
+            notify({{QStringLiteral("ObsStatus"), obsStatus()},
+                    {QStringLiteral("ObsError"), obsError()},
+                    {QStringLiteral("ObsHost"), obsHost()},
+                    {QStringLiteral("ObsPort"), obsPort()},
+                    {QStringLiteral("ObsHasPassword"), obsHasPassword()}});
+        });
+}
+
+bool DeckDBus::SetObsConnection(const QString &host, int port, const QString &password, bool keepPassword)
+{
+    if (!m_obs) {
+        sendErrorReply(QDBusError::NotSupported, QStringLiteral("OBS control is not available in this daemon"));
+        return false;
+    }
+    if (port < 1 || port > 65535) {
+        sendErrorReply(QDBusError::InvalidArgs, QStringLiteral("the port must be between 1 and 65535"));
+        return false;
+    }
+    ObsConnection c;
+    c.host = host;
+    c.port = quint16(port);
+    c.password = keepPassword ? m_obs->password() : password;
+    const QString why = m_obs->setConnection(c);
+    if (!why.isEmpty()) {
+        sendErrorReply(QDBusError::InvalidArgs, why);
+        return false;
+    }
+    return true;
 }
 
 void DeckDBus::setActions(DeckActions *actions)

@@ -6,7 +6,9 @@
 #include "daemonlink.h"
 #include "deckdbus.h"
 #include "deckworld.h"
+#include "fakeobs.h"
 #include "iconstore.h"
+#include "obsactions.h"
 #include "profileeditor.h"
 #include "zipbuilder.h"
 
@@ -114,6 +116,24 @@ QString writeStudioFile(const QString &dir)
     return path;
 }
 
+// The daemon part of the program, with a stand-in for OBS Studio: for the tests of the panel's OBS section.
+struct Daemon {
+    World world;
+    QTemporaryDir dir;
+    DeckService *svc = nullptr;
+    DeckDBus *bus = nullptr;
+    ObsActions *obs = nullptr;
+    FakeObs *fake = nullptr;
+    ~Daemon()
+    {
+        delete obs;
+        if (bus)
+            QDBusConnection::sessionBus().unregisterService(QStringLiteral("org.kde.kdeck"));
+        delete bus;
+        delete svc;
+        delete fake;
+    }
+};
 } // namespace
 
 class TstKcmQml : public QObject
@@ -316,6 +336,21 @@ class TstKcmQml : public QObject
             return;
         QDir().mkpath(dir);
         QVERIFY(m_view->grabWindow().save(QStringLiteral("%1/kcm_%2.png").arg(dir, name)));
+    }
+
+    static std::unique_ptr<Daemon> startDaemon()
+    {
+        auto d = std::make_unique<Daemon>();
+        d->svc = new DeckService(d->world.hooks(), d->dir.filePath("deck.json"));
+        d->bus = new DeckDBus(d->svc);
+        if (!d->bus->registerOn(QDBusConnection::sessionBus(), QStringLiteral("org.kde.kdeck")))
+            return nullptr;
+        d->svc->start();
+        d->fake = new FakeObs;
+        d->obs = new ObsActions(d->svc, d->dir.filePath("obs.json"), nowhere());
+        d->obs->client()->setTimings(20, 80, 400, 400);
+        d->bus->setObs(d->obs);
+        return d;
     }
 
 private Q_SLOTS:
@@ -1028,6 +1063,229 @@ private Q_SLOTS:
         QCOMPARE(lookOf(), 0);
     }
 
+    // --- OBS ----------------------------------------------------------------------------------------------------------
+    void theObsKindsAreInTheKeyEditorAndTheNameFieldComesOnlyWhereANameIsNeeded()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "Rec");
+        QVERIFY(!item("obsNameField")->isVisible());
+        QVERIFY(!item("obsHint")->isVisible());
+        for (const char *kind : {"obs-record", "obs-stream", "obs-virtualcam", "obs-studiomode"}) {
+            pick(item("kindBox"), kind); // these need nothing typed: they apply at once
+            QCOMPARE(keyOn("a", 3)->action->type, Action::Obs);
+            QCOMPARE(QString("obs-") + Action::obsOpName(keyOn("a", 3)->action->obsOp), QString(kind));
+            QVERIFY(!item("obsNameField")->isVisible());
+            QVERIFY(item("obsHint")->isVisible());
+        }
+        pick(item("kindBox"), "obs-scene");
+        QVERIFY(item("obsNameField")->isVisible());
+        QVERIFY(item("obsNameField")->property("placeholderText").toString().contains("scene", Qt::CaseInsensitive));
+        edit(item("obsNameField"), "Game");
+        QCOMPARE(keyOn("a", 3)->action->obsOp, Action::ObsScene);
+        QCOMPARE(keyOn("a", 3)->action->target, QString("Game"));
+        pick(item("kindBox"), "obs-mute");
+        QVERIFY(item("obsNameField")->property("placeholderText").toString().contains("input", Qt::CaseInsensitive));
+        edit(item("obsNameField"), "Mic");
+        QCOMPARE(keyOn("a", 3)->action->obsOp, Action::ObsMute);
+        QCOMPARE(keyOn("a", 3)->action->target, QString("Mic"));
+        // another key starts clean, and coming back shows the name again
+        selectKey(0);
+        QVERIFY(!item("obsNameField")->isVisible());
+        selectKey(3);
+        QVERIFY(item("obsNameField")->isVisible());
+        QCOMPARE(item("obsNameField")->property("text").toString(), QString("Mic"));
+        QVERIFY(item("kindBox")->property("currentValue").toString() == "obs-mute");
+        // two keys that name different things: each shows its own name, not the last one typed
+        selectKey(5);
+        edit(item("labelField"), "Talk");
+        pick(item("kindBox"), "obs-scene");
+        edit(item("obsNameField"), "Talk scene");
+        selectKey(3);
+        QTRY_COMPARE(item("obsNameField")->property("text").toString(), QString("Mic"));
+        selectKey(5);
+        QTRY_COMPARE(item("obsNameField")->property("text").toString(), QString("Talk scene"));
+    }
+    void aMissingSceneNameIsRefusedWithTheReasonAndNothingIsStored()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "Scene");
+        pick(item("kindBox"), "obs-scene");
+        edit(item("obsNameField"), "");
+        QVERIFY(item("actionError")->isVisible());
+        QVERIFY2(item("actionError")->property("text").toString().contains("scene", Qt::CaseInsensitive), qPrintable(item("actionError")->property("text").toString()));
+        QVERIFY(!keyOn("a", 3)->action || keyOn("a", 3)->action->type != Action::Obs);
+    }
+    void theHintSaysWhatAnObsKeyCanShowOnlyWhereItCanShowIt()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "Rec");
+        pick(item("kindBox"), "obs-record");
+        QVERIFY(item("obsHint")->property("text").toString().contains("second look")); // the normal press shows state
+        click(item("slotTab1"));
+        QVERIFY(!item("obsHint")->property("text").toString().contains("second look")); // the held press does not
+        QVERIFY(item("obsHint")->property("text").toString().contains("WebSocket"));
+    }
+    void aKeyThatControlsObsAndAKeyThatCyclesAreRefusedTogetherWithTheReason()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "Rec");
+        click(item("addLookButton"));
+        QTRY_VERIFY(item("cycleBox")->isVisible());
+        click(item("cycleBox"));
+        QVERIFY(keyOn("a", 3)->cycle);
+        pick(item("kindBox"), "obs-record");
+        QVERIFY(item("actionError")->isVisible());
+        QVERIFY2(item("actionError")->property("text").toString().contains("OBS"), qPrintable(item("actionError")->property("text").toString()));
+        QVERIFY(!keyOn("a", 3)->action || keyOn("a", 3)->action->type != Action::Obs);
+    }
+
+    void withoutADaemonTheObsSectionSaysNothingIsConnectedAndCannotSave()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        QVERIFY(item("obsStatus")->isVisible());
+        QVERIFY2(item("obsStatus")->property("text").toString().contains("Not connected"), qPrintable(item("obsStatus")->property("text").toString()));
+        QVERIFY(!item("obsSaveButton")->isEnabled()); // nobody to tell
+        QCOMPARE(item("obsHostField")->property("text").toString(), QString("127.0.0.1"));
+        QCOMPARE(item("obsPortBox")->property("value").toInt(), 4455);
+        QVERIFY(!item("obsForgetPasswordButton")->isVisible());
+    }
+    void savingAConnectionConnectsAndTheStatusAndTheSavedPasswordAreShown()
+    {
+        auto d = startDaemon();
+        QVERIFY(d);
+        m_link->start();
+        QTRY_VERIFY(m_link->running());
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        QTRY_VERIFY(item("obsSaveButton")->isEnabled());
+        QCOMPARE(item("obsPasswordField")->property("echoMode").toInt(), 2); // TextInput.Password: the dots, never the text
+        item("obsHostField")->setProperty("text", "127.0.0.1");
+        item("obsPortBox")->setProperty("value", int(d->fake->port()));
+        item("obsPasswordField")->setProperty("text", "hunter2");
+        d->fake->requirePassword("salt", "challenge", ObsClient::authenticationString("hunter2", "salt", "challenge"));
+        click(item("obsSaveButton"));
+        QTRY_COMPARE(item("obsStatus")->property("text").toString(), QString("Connected to OBS"));
+        QTRY_VERIFY(item("obsForgetPasswordButton")->isVisible());
+        QCOMPARE(item("obsPasswordField")->property("text").toString(), QString()); // never shown again
+        QVERIFY(item("obsPasswordField")->property("placeholderText").toString().contains("saved"));
+        QCOMPARE(item("obsPortBox")->property("value").toInt(), int(d->fake->port()));
+        // only the address changes: an empty password field keeps the saved one, and it still gets in
+        item("obsHostField")->setProperty("text", "localhost");
+        click(item("obsSaveButton"));
+        QTRY_COMPARE(d->obs->host(), QString("localhost"));
+        QTRY_COMPARE(item("obsStatus")->property("text").toString(), QString("Connected to OBS"));
+        QVERIFY(d->obs->hasPassword());
+        // and the saved password can be removed (OBS then refuses us: it wants one)
+        click(item("obsForgetPasswordButton"));
+        QTRY_VERIFY(!d->obs->hasPassword());
+        QTRY_VERIFY(item("obsStatus")->property("text").toString().contains("password", Qt::CaseInsensitive));
+        QVERIFY(!item("obsForgetPasswordButton")->isVisible());
+        shot("obs_settings");
+    }
+    // The status flips on every retry while OBS cannot be reached, and a window that has lost the focus (to read OBS's port) has no field
+    // with the focus: what is being typed must survive both.
+    void whatIsTypedInTheObsFieldsSurvivesTheStatusChanging()
+    {
+        auto d = startDaemon();
+        QVERIFY(d);
+        ObsConnection c;
+        c.port = d->fake->port();
+        QVERIFY(d->obs->setConnection(c).isEmpty());
+        m_link->start();
+        QTRY_VERIFY(m_link->running());
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        QTRY_COMPARE(item("obsStatus")->property("text").toString(), QString("Connected to OBS"));
+        item("obsHostField")->setProperty("text", "typed-host");
+        item("obsPortBox")->setProperty("value", 4466);
+        item("obsPasswordField")->setProperty("text", "typed-secret");
+        QStringList statuses;
+        QMetaObject::Connection conn = connect(m_link.get(), &DaemonLink::obsChanged, this, [&] { statuses << m_link->obsStatus(); });
+        d->fake->closeAll(QWebSocketProtocol::CloseCodeGoingAway); // OBS goes away and the daemon retries every 20-80 ms
+        QTRY_VERIFY(statuses.size() >= 2);
+        QTRY_COMPARE(item("obsStatus")->property("text").toString(), QString("Connected to OBS"));
+        QTest::qWait(150);
+        QObject::disconnect(conn);
+        QCOMPARE(item("obsHostField")->property("text").toString(), QString("typed-host"));
+        QCOMPARE(item("obsPortBox")->property("value").toInt(), 4466);
+        QCOMPARE(item("obsPasswordField")->property("text").toString(), QString("typed-secret"));
+        // but a change of the connection itself (here, by another program over the bus) is shown
+        ObsConnection other;
+        other.host = "localhost";
+        other.port = d->fake->port();
+        QVERIFY(d->obs->setConnection(other).isEmpty());
+        QTRY_COMPARE(item("obsHostField")->property("text").toString(), QString("localhost"));
+        QCOMPARE(item("obsPasswordField")->property("text").toString(), QString());
+        // each of the three on its own is enough
+        item("obsPasswordField")->setProperty("text", "typed-again");
+        other.password = "now-there"; // only the saved password's presence changes
+        QVERIFY(d->obs->setConnection(other).isEmpty());
+        QTRY_VERIFY(m_link->obsHasPassword());
+        QTRY_COMPARE(item("obsPasswordField")->property("text").toString(), QString());
+        item("obsHostField")->setProperty("text", "typed-again");
+        other.port = quint16(d->fake->port() == 4470 ? 4471 : 4470); // only the port changes
+        QVERIFY(d->obs->setConnection(other).isEmpty());
+        QTRY_COMPARE(item("obsPortBox")->property("value").toInt(), int(other.port));
+        QCOMPARE(item("obsHostField")->property("text").toString(), QString("localhost"));
+    }
+    void aConnectionThatCannotBeUsedIsExplainedUnderTheButton()
+    {
+        auto d = startDaemon();
+        QVERIFY(d);
+        m_link->start();
+        QTRY_VERIFY(m_link->running());
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        QTRY_VERIFY(item("obsSaveButton")->isEnabled());
+        QVERIFY(!item("obsResult")->isVisible());
+        item("obsHostField")->setProperty("text", "bad host");
+        click(item("obsSaveButton"));
+        QTRY_VERIFY(item("obsResult")->isVisible());
+        QVERIFY2(item("obsResult")->property("text").toString().contains("host", Qt::CaseInsensitive), qPrintable(item("obsResult")->property("text").toString()));
+        // fixing it clears the message
+        item("obsHostField")->setProperty("text", "127.0.0.1");
+        item("obsPortBox")->setProperty("value", int(d->fake->port()));
+        click(item("obsSaveButton"));
+        QTRY_VERIFY(!item("obsResult")->isVisible());
+        QTRY_COMPARE(item("obsStatus")->property("text").toString(), QString("Connected to OBS"));
+    }
+    void aWrongPasswordAndAnOBSThatIsNotThereAreSaidInTheStatus()
+    {
+        auto d = startDaemon();
+        QVERIFY(d);
+        m_link->start();
+        QTRY_VERIFY(m_link->running());
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        QTRY_VERIFY(item("obsSaveButton")->isEnabled());
+        d->fake->requirePassword("salt", "challenge", "not what the client computes");
+        item("obsPortBox")->setProperty("value", int(d->fake->port()));
+        item("obsPasswordField")->setProperty("text", "wrong");
+        click(item("obsSaveButton"));
+        QTRY_VERIFY(item("obsStatus")->property("text").toString().contains("password", Qt::CaseInsensitive));
+        // OBS closed: nothing listens on that port any more
+        const int port = int(d->fake->port());
+        delete d->fake;
+        d->fake = nullptr;
+        item("obsPortBox")->setProperty("value", port);
+        item("obsPasswordField")->setProperty("text", "x");
+        click(item("obsSaveButton"));
+        QTRY_VERIFY2(item("obsStatus")->property("text").toString().contains("reach", Qt::CaseInsensitive), qPrintable(item("obsStatus")->property("text").toString() + " / " + d->obs->status() + " / " + d->obs->statusError()));
+    }
     void thePageChoiceShowsForGotoAndFolder()
     {
         m_view = makeView();
