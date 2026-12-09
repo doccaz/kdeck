@@ -110,3 +110,15 @@ if(Qt6Quick_FOUND AND KF6I18n_FOUND)
     endif()
     set_tests_properties(tst_kcmqml PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_NO_XDG_DESKTOP_PORTAL=1" TIMEOUT 120)
 endif()
+
+# The way from a string in the source to a translated string: the extraction script, a compiled catalog, and KDE's own lookup.
+find_package(Qt6 ${QT_MIN_VERSION} QUIET COMPONENTS Qml QmlIntegration) # KF6::I18n's Qml target needs QmlIntegration to be known here
+find_package(KF6 ${KF_MIN_VERSION} QUIET COMPONENTS I18n)
+if(TARGET KF6::I18n)
+    add_executable(tst_translations tst_translations.cpp)
+    target_link_libraries(tst_translations PRIVATE Qt6::Test KF6::I18n)
+    target_compile_definitions(tst_translations PRIVATE SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    target_compile_options(tst_translations PRIVATE -UQT_NO_CAST_FROM_ASCII -UQT_NO_CAST_TO_ASCII)
+    add_test(NAME tst_translations COMMAND tst_translations)
+    set_tests_properties(tst_translations PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
+endif()

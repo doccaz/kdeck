@@ -23,7 +23,7 @@ for what is verified on hardware versus reported by third parties.
 Environment notes: `notify-send` is not installed here (a Run action of it reports through D-Bus `ActionsError`);
 KNotification events stay silent until `kdeck.notifyrc` is installed, so build-tree runs use `kdialog --passivepopup`
 for visible feedback. The F24 key tap was not observed by any application (key delivery is covered by tests only).
-Loose ends done 2026-12-07: systemd unit verified, tray tooltip shows the page, built-in Notify action, presets (everyday + notification test, first-run default, Load preset in the panel). Presets carry theme icons and the chooser is on the first tab. Large cell: the deck's logo is replaced by a plain black picture (verified on the device), the time is the default, with Nothing / Time / Stats selectable. A custom large-cell picture and caption are built and were checked on the deck (2026-12-09); the panel still lacks a field for the caption. Still open: translations scaffolding, keep-alive timeout.
+Loose ends done 2026-12-07: systemd unit verified, tray tooltip shows the page, built-in Notify action, presets (everyday + notification test, first-run default, Load preset in the panel). Presets carry theme icons and the chooser is on the first tab. Large cell: the deck's logo is replaced by a plain black picture (verified on the device), the time is the default, with Nothing / Time / Stats selectable. A custom large-cell picture and caption are built and were checked on the deck (2026-12-09); the panel still lacks a field for the caption. Still open: strings in the model and the actions library that are not yet translatable (docs/translating.md). The translation scaffolding is built (2026-12-09).
 Next: `.ulanziProfile` import, per-app profiles, the plugin host, packaging (install the KCM, notifyrc, presets, systemd unit).
 
 ## Phases
@@ -38,7 +38,7 @@ Next: `.ulanziProfile` import, per-app profiles, the plugin host, packaging (ins
    (KStatusNotifierItem), page/profile store (JSON v1, atomic save, file watching), per-app profile switching via
    the KWin tracker ported from kspacemouse (open), re-upload of the current page after a replug (done).
    Done: DeckStore/DeckManager/DeckService, D-Bus org.kde.kdeck.Daemon, tray + notifications, install files.
-   Open: enable/test the systemd user unit with systemctl, translation catalogs, tray tooltip details.
+   Open then (all done since): enable/test the systemd user unit with systemctl (done), translation catalogs (the scaffolding is built, 2026-12-09), tray tooltip details (done).
 4. **Content / pages** (mostly done; verified live): deck.json v2 (`src/store`: DeckProfile, pages with generated ids, navigation
    actions next/prev/back/goto/folder, optional wrap, v1 files still load), Navigator (runtime page + folder stack), service /
    action / D-Bus wiring (Profile, CurrentPage, SetProfile, GoToPage, Navigate), blank keys on every upload (uploads merge on the

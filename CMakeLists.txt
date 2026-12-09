@@ -15,6 +15,10 @@ include(KDECompilerSettings NO_POLICY_SCOPE)
 
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core DBus Gui Test)
 
+# Every i18n() call of the program, in the daemon and in the control panel, looks in one catalog: po/<language>/kdeck.po
+# (compiled and installed from src/daemon, which is where KF6::I18n is found; see docs/translating.md).
+add_definitions(-DTRANSLATION_DOMAIN=\"kdeck\")
+
 enable_testing()
 add_subdirectory(src)
 add_subdirectory(tests)

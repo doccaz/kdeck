@@ -8,6 +8,8 @@ set_target_properties(kdeck_daemoncore PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Widgets)
 find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS CoreAddons DBusAddons I18n Notifications StatusNotifierItem)
+# Compiles and installs every po/<language>/kdeck.po (nothing happens until a translation is added). See docs/translating.md.
+ki18n_install(${CMAKE_SOURCE_DIR}/po)
 
 add_executable(kdeck-daemon main.cpp)
 target_compile_definitions(kdeck-daemon PRIVATE KDECK_VERSION="${PROJECT_VERSION}"
