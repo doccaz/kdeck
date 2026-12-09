@@ -230,3 +230,23 @@ Single-key updates (0x000D, one 196x196 PNG, 2 reports) on key 8 of a numbered p
 - **The deck can send a spurious press:** once, DOWN, UP 1 ms later, DOWN 16 ms after that (the real press). Seen once in about 60 presses.
 - **Timestamps are the daemon's, not the key's:** presses of a page key made every ~250 ms showed DOWN and UP in the same millisecond, i.e. the event loop was busy for about that long after each page switch and both reports were read together. Page rendering alone is cheap (5-25 ms per page, measured); the stall is the synchronous HID write (see the next paragraph). Until reports are timestamped when they are read, no timing rule shorter than the stall can tell a real quick tap from a bounce.
 - **What keeps the daemon busy, measured 2026-12-09 (a temporary trace of every upload and of how late the event loop ran, the user switching pages):** an upload is a blocking write on the main thread and the deck takes about 25-35 ms to draw a picture. A full 14-picture upload blocked for 322 ms. In a page switch with the wipe the press highlight took 1-13 ms, the first column (3 pictures) 0-80 ms (0 when the deck was idle, 60-80 ms in the direction whose pictures are bigger) and each later column 4-23 ms: a switch every 2 s or slower costs the daemon at most ~90 ms. **Hammering is the problem:** at about 4 presses a second each press cost ~330 ms (a press during a wipe sends all the remaining columns at once, 10 pictures, 145-195 ms; the highlight up to 55 ms; the first column of the new page 117-171 ms), which is more than the deck can draw, so the writes block, key events queue and are handled in bursts (a DOWN and its UP in the same millisecond), and nothing is lost. Not a bug: it is the deck's drawing speed (~28 pictures/s) showing through synchronous writes. Only matters for things that depend on the time between key events. A writer thread with a queue that drops pictures nobody will see anymore would remove it; not needed at normal speeds.
+
+## A second partial update too soon after the first is lost (measured 2026-12-09)
+
+Found by the live check of OBS control (two keys changed 37 ms apart: only the first was drawn). A trace of the daemon's writes
+(`strace -f -tt -e trace=write` on the hidraw descriptor, the daemon started under it) showed that **both** updates were sent, as 0x000D
+partial updates of one picture each (5 to 8 HID packets), 34 ms apart (end of the first one's last packet to the start of the second's
+first), and the deck drew only the first. With controlled gaps between two single-picture updates, measured at the wire (the order of
+the pair did not matter): **34 ms lost the second; 68, 111 and 181 ms drew both**. The threshold is somewhere between 34 and 68 ms and was
+not narrowed down, and it may depend on the size of the first update (only one-picture updates were tried). The earlier note that the
+deck "draws about 28 pictures a second" holds for the pictures of one update and for the paced wipe columns (at least 30 ms per picture),
+not for separate updates one after the other.
+
+What the daemon does about it: `DeckManager` keeps at least `Hooks::uploadGapMs` (100 ms, one and a half times the longest gap that
+worked) between the end of one partial update and the start of the next. An edit that would start sooner waits, and when the gap is
+over everything that has changed by then goes out as ONE update carrying the latest picture of every key (a key edited three times
+while waiting is drawn once, with its last picture). The press highlight counts as an update for this. Not covered: the first column of a
+page-switch wipe, which is sent at once. Verified on the deck: three keys dropped by one event went out as one update, then a second one
+133 ms later with the other two, and all three were drawn. Tests: the "gap" tests of `tst_deckmanager`; the other tests run with no gap
+(`World::hooks()` sets it to 0).
+

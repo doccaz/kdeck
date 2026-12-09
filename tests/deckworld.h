@@ -152,17 +152,21 @@ struct World {
     bool failOpen = false;
     QList<QPointer<FakeD200>> made;
 
+    // No gap between two partial updates: most tests count updates as they are made. (The daemon keeps a gap, because the real deck loses
+    // an update that comes too soon after another; see the tests of the gap in tst_deckmanager.)
     DeckManager::Hooks hooks()
     {
-        return {[this] { ++scans; return paths; },
-                [this](const QString &) -> D200Transport * {
-                    ++opens;
-                    if (failOpen)
-                        return nullptr;
-                    auto *f = new FakeD200;
-                    made.append(f);
-                    return f;
-                }};
+        DeckManager::Hooks h{[this] { ++scans; return paths; },
+                             [this](const QString &) -> D200Transport * {
+                                 ++opens;
+                                 if (failOpen)
+                                     return nullptr;
+                                 auto *f = new FakeD200;
+                                 made.append(f);
+                                 return f;
+                             }};
+        h.uploadGapMs = 0;
+        return h;
     }
     FakeD200 *last() const { return made.isEmpty() ? nullptr : made.last().data(); }
 };

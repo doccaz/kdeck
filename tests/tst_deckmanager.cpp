@@ -75,8 +75,42 @@ D200::PageKey pageKeyOf(const DeckSettings &s, int index)
     return {};
 }
 int partials(const FakeD200 *f) { return commands(f->written).count(D200::PartialUpdateButtons); }
+// Waits (polling every 5 ms, finer than QTRY) until the fake deck has this many partial updates; false after `ms`.
+bool waitForPartials(const FakeD200 *f, int count, int ms)
+{
+    QElapsedTimer t;
+    t.start();
+    while (partials(f) < count && t.elapsed() < ms)
+        QTest::qWait(5);
+    return partials(f) >= count;
+}
 const quint16 Partial = D200::PartialUpdateButtons;
 using Nav = DeckManager::Change;
+
+// A deck manager with a gap between partial updates, connected to a fake deck that has a page of six pictures on it.
+struct Gapped {
+    World w;
+    std::unique_ptr<DeckManager> m;
+    FakeD200 *f = nullptr;
+    DeckSettings s;
+    explicit Gapped(int gap = 100)
+    {
+        auto h = w.hooks();
+        h.uploadGapMs = gap;
+        m = std::make_unique<DeckManager>(h);
+        s = picturePage(0, 6);
+        m->setSettings(s);
+        w.paths = {"/dev/hidraw15"};
+        m->start();
+        f = w.last();
+        f->written.clear();
+    }
+    void change(int key, int picture)
+    {
+        s.page[key].iconPath = iconFile(picture);
+        m->setSettings(s);
+    }
+};
 
 } // namespace
 
@@ -788,6 +822,174 @@ private Q_SLOTS:
         QCOMPARE(sent[1].keys(), (QList<int>{7}));
         QCOMPARE(sent[1][7], iconOf(s, 7));
         QCOMPARE(deckShows(f->written)[7], iconOf(s, 7));
+    }
+    // --- the deck loses a partial update that comes too soon after another -------------------------------------------------------
+    // Measured on the real deck (2026-12-09, strace of the writes): two single-picture updates 34 ms apart (end of one to start of the
+    // next) lost the second, one after 68 ms and longer was drawn. The manager therefore keeps at least `uploadGapMs` (100 ms) between
+    // two partial updates and sends what is waiting then as ONE update that carries the latest of every key. (The tests of everything
+    // else run with no gap, see World::hooks().)
+    void aSecondEditSoonAfterTheFirstWaitsForTheGap()
+    {
+        Gapped g;
+        QTest::qWait(150); // the full upload of connecting is behind us
+        QElapsedTimer clock;
+        clock.start();
+        g.change(1, 100);
+        QCOMPARE(partials(g.f), 1); // nothing recent: at once
+        g.change(2, 101);           // 0 ms later
+        QCOMPARE(partials(g.f), 1); // held back
+        QTRY_COMPARE_WITH_TIMEOUT(partials(g.f), 2, 1000);
+        QVERIFY2(clock.elapsed() >= 95, qPrintable(QString::number(clock.elapsed())));
+        const auto sent = uploadedKeys(g.f->written, Partial);
+        QCOMPARE(sent[0].keys(), (QList<int>{1}));
+        QCOMPARE(sent[1].keys(), (QList<int>{2}));
+        QCOMPARE(deckShows(g.f->written)[1], iconOf(g.s, 1));
+        QCOMPARE(deckShows(g.f->written)[2], iconOf(g.s, 2));
+    }
+    // An edit 50 ms behind the last update is still inside the zone where the real deck loses it, and it is sent when the gap is over:
+    // 100 ms after the last update, not 100 ms after it was asked for.
+    void anEditInTheMiddleOfTheGapWaitsOnlyForWhatIsLeftOfIt()
+    {
+        Gapped g;
+        QTest::qWait(150);
+        QElapsedTimer clock;
+        clock.start();
+        g.change(1, 100);
+        QTest::qWait(50);
+        g.change(2, 101);
+        QCOMPARE(partials(g.f), 1); // 50 ms behind: still held
+        QVERIFY(waitForPartials(g.f, 2, 1000));
+        QVERIFY2(clock.elapsed() >= 95, qPrintable(QString::number(clock.elapsed())));
+        QVERIFY2(clock.elapsed() < 140, qPrintable(QString::number(clock.elapsed()))); // not 150, which is 100 after the edit
+    }
+    void aBurstDoesNotKeepPushingTheUpdateBack()
+    {
+        Gapped g;
+        QTest::qWait(150);
+        QElapsedTimer clock;
+        clock.start();
+        g.change(0, 100);
+        for (int i = 1; i <= 4; ++i) { // an edit every 20 ms for 80 ms
+            QTest::qWait(20);
+            g.change(i, 100 + i);
+        }
+        QVERIFY(waitForPartials(g.f, 2, 1000));
+        QVERIFY2(clock.elapsed() < 150, qPrintable(QString::number(clock.elapsed()))); // it goes at the end of the gap (100 ms after the first), not after the last edit (80 + 100)
+        QCOMPARE(uploadedKeys(g.f->written, Partial)[1].keys(), (QList<int>{1, 2, 3, 4}));
+    }
+    // The highlight of a pressed key is an update too, and an edit right behind it is as likely to be lost.
+    void anEditRightBehindAPressHighlightWaits()
+    {
+        Gapped g;
+        QTest::qWait(150);
+        g.f->inject(keyReport(4, true)); // the key lights up: an update
+        QCOMPARE(partials(g.f), 1);
+        g.change(1, 100);
+        QCOMPARE(partials(g.f), 1);
+        QTRY_COMPARE_WITH_TIMEOUT(partials(g.f), 2, 1000);
+        QCOMPARE(uploadedKeys(g.f->written, Partial)[1].keys().contains(1), true);
+    }
+    void editsThatWaitAreSentTogetherAsOneUpdateWithTheLatestOfEachKey()
+    {
+        Gapped g;
+        QTest::qWait(150);
+        g.change(0, 100);
+        QCOMPARE(partials(g.f), 1);
+        g.change(1, 101); // three more while the gap runs: one key changes twice
+        g.change(2, 102);
+        g.change(1, 103);
+        QTRY_COMPARE_WITH_TIMEOUT(partials(g.f), 2, 1000);
+        QTest::qWait(250);
+        QCOMPARE(partials(g.f), 2); // one update for all of it
+        const auto sent = uploadedKeys(g.f->written, Partial);
+        QCOMPARE(sent[1].keys(), (QList<int>{1, 2}));
+        QCOMPARE(sent[1][1], iconOf(g.s, 1)); // picture 103: the one in between was never drawn
+        QCOMPARE(sent[1][2], iconOf(g.s, 2));
+    }
+    void anEditAfterTheGapHasPassedIsSentAtOnce()
+    {
+        Gapped g;
+        QTest::qWait(150);
+        g.change(1, 100);
+        QTest::qWait(160);
+        g.change(2, 101);
+        QCOMPARE(partials(g.f), 2); // no wait
+    }
+    void whatChangesBackWhileWaitingIsNotSentAtAll()
+    {
+        Gapped g;
+        QTest::qWait(150);
+        const int original = 2; // key 2 shows picture 2
+        g.change(1, 100);
+        g.change(2, 150);     // held back...
+        g.change(2, original); // ...and put back: the deck already shows it
+        QTest::qWait(300);
+        QCOMPARE(partials(g.f), 1);
+    }
+    void theDeckEndsUpShowingTheLatestSettings()
+    {
+        Gapped g;
+        QTest::qWait(150);
+        for (int round = 0; round < 6; ++round) { // a burst of edits, as quick as a script can make them
+            g.change(round % 6, 200 + round);
+            QTest::qWait(round % 3 == 0 ? 0 : 20);
+        }
+        QTest::qWait(600);
+        const auto shown = deckShows(g.f->written);
+        for (int key = 0; key < 6; ++key)
+            QCOMPARE(shown[key], iconOf(g.s, key));
+        // and never two updates closer than the gap
+    }
+    void aNewPageRightBehindAnEditEndsUpShownWhole()
+    {
+        Gapped g;
+        QTest::qWait(150);
+        g.change(1, 100);
+        g.s = picturePage(50, 6); // a different page for the same keys, right behind that edit
+        g.m->setSettings(g.s, Nav::Navigation);
+        QTRY_VERIFY_WITH_TIMEOUT(deckShows(g.f->written)[3] == iconOf(g.s, 3), 1000);
+        QTest::qWait(250);
+        for (int key = 0; key < 6; ++key)
+            QCOMPARE(deckShows(g.f->written)[key], iconOf(g.s, key)); // the page, whole, and not the edit that came before it
+    }
+    void aStyleChangeRedrawsTheWholePageAtOnceEvenRightAfterAnEdit()
+    {
+        Gapped g;
+        QTest::qWait(150);
+        g.change(1, 100);
+        const int before = commands(g.f->written).count(D200::SetButtons);
+        g.s.labelStyle.size = g.s.labelStyle.size + 2;
+        g.m->setSettings(g.s);
+        QCOMPARE(commands(g.f->written).count(D200::SetButtons), before + 1); // a full upload, with no wait
+    }
+    void losingTheDeckWhileAnEditWaitsSendsNothingAndTheNextSessionStartsFull()
+    {
+        Gapped g;
+        QTest::qWait(150);
+        g.change(1, 100);
+        g.change(2, 101); // waiting
+        g.w.paths = {};
+        g.m->stop();
+        g.f->written.clear();
+        QTest::qWait(250);
+        QVERIFY(g.f->written.isEmpty());
+        g.w.paths = {"/dev/hidraw15"};
+        g.m->start();
+        auto *f2 = g.w.last();
+        QVERIFY(f2 != g.f);
+        QCOMPARE(commands(f2->written).count(D200::SetButtons), 1); // a full upload
+        for (int key = 0; key < 6; ++key)
+            QCOMPARE(deckShows(f2->written)[key], iconOf(g.s, key));
+        f2->written.clear();
+        QTest::qWait(250);
+        QVERIFY2(f2->written.isEmpty(), "the edit that was waiting is not sent again");
+    }
+    void withNoGapEveryEditGoesOutAtOnce()
+    {
+        Gapped g(0);
+        g.change(1, 100);
+        g.change(2, 101);
+        QCOMPARE(partials(g.f), 2);
     }
     void aQuickTapStaysLitLongEnoughToBeSeen()
     {

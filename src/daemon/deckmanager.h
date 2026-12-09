@@ -31,6 +31,9 @@ public:
         std::function<QStringList()> scan;                    // device node paths, best first
         std::function<D200Transport *(const QString &)> open; // nullptr or a closed transport = failed
         std::function<StatsSample()> stats;                   // for the large cell's stats mode; empty = zeros
+        // The least time between the end of one partial update and the start of the next. The real deck drops an update that comes too soon
+        // (measured: 34 ms lost it, 68 ms did not), so quicker edits wait and go out together as one update. 0 = no wait (tests).
+        int uploadGapMs = 100;
     };
 
     explicit DeckManager(Hooks hooks, QObject *parent = nullptr);
@@ -109,4 +112,11 @@ private:
     quint64 m_flashCount = 0;
     QList<QList<D200::PageKey>> m_wipe; // the columns still to come, the next one first
     QTimer m_wipeTimer;
+    // The deck drops a partial update that comes too soon after another (see Hooks::uploadGapMs): when the last update ended, and the
+    // timer that sends what has been waiting.
+    QElapsedTimer m_lastUpload;
+    QTimer m_uploadTimer;
+    bool sendPage(const QList<D200::PageKey> &keys, bool partial, QString *err); // every upload goes through here
+    bool holdBack();                // true when this edit must wait for the gap (and the timer is set to send it then)
+    void sendWaitingEdits();        // what the deck is missing, from the latest settings, in one update
 };

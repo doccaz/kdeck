@@ -30,6 +30,8 @@ DeckManager::DeckManager(Hooks hooks, QObject *parent)
     connect(&m_statsTimer, &QTimer::timeout, this, &DeckManager::sendLargeCell);
     m_wipeTimer.setSingleShot(true);
     connect(&m_wipeTimer, &QTimer::timeout, this, &DeckManager::nextWipeStep);
+    m_uploadTimer.setSingleShot(true);
+    connect(&m_uploadTimer, &QTimer::timeout, this, &DeckManager::sendWaitingEdits);
     connect(&m_client, &D200Client::buttonEvent, this, &DeckManager::onButton);
     connect(&m_client, &D200Client::deviceInfoReceived, this, &DeckManager::deviceInfoReceived);
     connect(&m_client, &D200Client::connectedChanged, this, &DeckManager::onClientConnected);
@@ -189,7 +191,7 @@ bool DeckManager::uploadKeys(const QList<D200::PageKey> &keys, bool full, QStrin
         if (toSend.isEmpty())
             return true; // the deck already shows all of it
     }
-    if (!m_client.uploadPage(toSend, diff, err)) {
+    if (!sendPage(toSend, diff, err)) {
         forgetShown(); // unknown now: the next upload is a full one
         return false;
     }
@@ -204,6 +206,41 @@ bool DeckManager::uploadKeys(const QList<D200::PageKey> &keys, bool full, QStrin
     return true;
 }
 
+bool DeckManager::sendPage(const QList<D200::PageKey> &keys, bool partial, QString *err)
+{
+    if (!m_client.uploadPage(keys, partial, err))
+        return false;
+    m_lastUpload.restart(); // the deck is busy with it from now
+    return true;
+}
+
+// The real deck loses a partial update that arrives while it is still drawing the one before (measured with a trace of the writes: a
+// second update 34 ms after the first was never drawn, one 68 ms after it was). An edit that would start inside the gap waits for it,
+// and everything that has changed by then goes out as one update, so a burst of edits costs one update and shows its last state.
+bool DeckManager::holdBack()
+{
+    if (m_hooks.uploadGapMs <= 0 || m_shown.isEmpty() || !m_lastUpload.isValid())
+        return false;
+    const qint64 waited = m_lastUpload.elapsed();
+    if (waited >= m_hooks.uploadGapMs)
+        return false;
+    if (!m_uploadTimer.isActive())
+        m_uploadTimer.start(int(m_hooks.uploadGapMs - waited));
+    return true;
+}
+
+void DeckManager::sendWaitingEdits()
+{
+    if (m_state != Connected)
+        return;
+    const auto page = DeckStore::toPageKeys(m_settings);
+    QString err;
+    if (!page.ok())
+        Q_EMIT errorOccurred(page.error);
+    else if (!uploadKeys(page.keys, false, &err))
+        Q_EMIT errorOccurred(QStringLiteral("page upload failed: %1").arg(err));
+}
+
 bool DeckManager::differs(const D200::PageKey &k) const
 {
     if (m_flashed.contains(k.index))
@@ -216,6 +253,7 @@ void DeckManager::forgetShown()
 {
     m_shown.clear();
     m_flashed.clear();
+    m_uploadTimer.stop(); // what was waiting is not on a deck any more; the next session starts with a full upload
     cancelWipe();
 }
 
@@ -252,7 +290,7 @@ void DeckManager::pressKey(int index)
     if (look.iconData.isEmpty())
         return;
     QString err;
-    if (!m_client.uploadPage({look}, true, &err)) {
+    if (!sendPage({look}, true, &err)) {
         forgetShown();
         Q_EMIT errorOccurred(QStringLiteral("page upload failed: %1").arg(err));
         return;
@@ -290,7 +328,7 @@ void DeckManager::restoreKey(int index)
     if (base == m_shown.constEnd() || m_state != Connected)
         return;
     QString err;
-    if (!m_client.uploadPage({*base}, true, &err)) {
+    if (!sendPage({*base}, true, &err)) {
         forgetShown();
         Q_EMIT errorOccurred(QStringLiteral("page upload failed: %1").arg(err));
     }
@@ -369,12 +407,15 @@ void DeckManager::setSettings(const DeckSettings &settings, Change how)
     // the style, including ViewParam.Font, matches what Studio sends. Firmware 5.3.1 still uses one face and one weight.
     if (styleChanged || !DeckStore::samePageContent(old, settings)) {
         cancelWipe(); // a newer page replaces the one that was still arriving
+        m_uploadTimer.stop(); // an edit that was waiting is part of this one (or waits again below, for what is left of the gap)
         const auto page = DeckStore::toPageKeys(settings);
         QString err;
         if (!page.ok())
             Q_EMIT errorOccurred(page.error);
         else if (how == Change::Navigation && !styleChanged && settings.feedback.transition == Feedback::TransitionWipe && startWipe(page.keys))
             return; // the columns are on their way
+        else if (!styleChanged && holdBack())
+            return; // too soon after the last update: sendWaitingEdits() sends it, with whatever else has changed by then
         else if (!uploadKeys(page.keys, styleChanged, &err))
             Q_EMIT errorOccurred(QStringLiteral("page upload failed: %1").arg(err));
     }
