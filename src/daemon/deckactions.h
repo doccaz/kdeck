@@ -29,6 +29,7 @@ private:
     void refreshBindings();
     void onKey(const D200::ButtonEvent &event);
     void onGesture(int key, KeyGestures::Gesture what);
+    bool cycles(int key) const; // does the key of the current page move to its next look when it is pressed?
 
     DeckService *m_service;
     KlipperClipboard m_clipboard; // for Text actions
@@ -39,4 +40,7 @@ private:
     // another page's.
     KeyGestures m_gestures;
     DeckStore::GestureLayout m_layout;
+    // A plain key that cycles advances its look when it comes UP (so the highlight of the press is not wiped away as the finger lands);
+    // this remembers, from the press, the page it was on (a page key has moved the deck by then).
+    QHash<int, QString> m_cycling;
 };

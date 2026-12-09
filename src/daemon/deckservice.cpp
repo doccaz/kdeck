@@ -151,22 +151,114 @@ bool DeckService::navigate(const NavAction &action)
 void DeckService::applyProfile(const DeckProfile &profile)
 {
     const QString pageBefore = m_nav.current();
-    const DeckSettings viewBefore = m_manager.settings();
+    const DeckSettings viewBefore = m_settings;
     m_profile = profile;
     m_nav.setProfile(m_profile);
+    pruneLooks();
     showCurrent();
     if (m_nav.current() != pageBefore)
         Q_EMIT currentPageChanged();
     Q_EMIT profileChanged();
     if (m_window && m_running)
         evaluateWindow(); // the rules may have changed under the window that is focused
-    if (!(m_manager.settings() == viewBefore))
+    if (!(m_settings == viewBefore))
         Q_EMIT settingsChanged();
 }
 
 void DeckService::showCurrent(DeckManager::Change how)
 {
-    m_manager.setSettings(m_profile.settingsFor(m_nav.current()), how);
+    m_settings = m_profile.settingsFor(m_nav.current());
+    m_manager.setSettings(resolved(m_nav.current(), m_settings), how);
+}
+
+QString DeckService::faceSignature(const DeckKeySpec &key)
+{
+    QString s = key.text + QLatin1Char('\x1f') + key.iconPath;
+    for (const KeyFace &f : key.looks)
+        s += QLatin1Char('\x1e') + f.text + QLatin1Char('\x1f') + f.iconPath;
+    return s;
+}
+
+// A state is only meaningful for the key it was chosen on: when that key's looks are edited, or another key stands at its place, it goes.
+void DeckService::pruneLooks()
+{
+    for (auto page = m_looks.begin(); page != m_looks.end();) {
+        const DeckPage *p = m_profile.page(page.key());
+        if (!p) {
+            page = m_looks.erase(page);
+            continue;
+        }
+        for (auto key = page->begin(); key != page->end();) {
+            const DeckKeySpec *spec = nullptr;
+            for (const DeckKeySpec &k : p->keys)
+                if (k.index == key.key())
+                    spec = &k;
+            if (!spec || spec->lookCount() <= key->look || faceSignature(*spec) != key->signature)
+                key = page->erase(key);
+            else
+                ++key;
+        }
+        ++page;
+    }
+}
+
+DeckSettings DeckService::resolved(const QString &page, const DeckSettings &settings)
+{
+    DeckSettings out = settings;
+    const auto pageLooks = m_looks.constFind(page);
+    for (DeckKeySpec &k : out.page)
+        if (k.lookCount() > 1) {
+            int look = 0;
+            if (pageLooks != m_looks.constEnd()) {
+                const auto st = pageLooks->constFind(k.index);
+                if (st != pageLooks->constEnd() && st->signature == faceSignature(k))
+                    look = st->look;
+            }
+            k = k.shownAs(look);
+        }
+    return out;
+}
+
+int DeckService::keyLook(const QString &page, int index) const
+{
+    return m_looks.value(page).value(index).look;
+}
+
+bool DeckService::setKeyLook(const QString &page, int index, int look)
+{
+    const DeckPage *p = m_profile.page(page);
+    if (!p)
+        return false;
+    const DeckKeySpec *spec = nullptr;
+    for (const DeckKeySpec &k : p->keys)
+        if (k.index == index)
+            spec = &k;
+    if (!spec || look < 0 || look >= spec->lookCount() || spec->lookCount() < 2)
+        return false;
+    if (keyLook(page, index) == look)
+        return true;
+    LookState st;
+    st.look = look;
+    st.signature = faceSignature(*spec);
+    if (look == 0)
+        m_looks[page].remove(index); // look 1 is the default: nothing to remember
+    else
+        m_looks[page][index] = st;
+    if (page == m_nav.current())
+        showCurrent(DeckManager::Change::Edit);
+    Q_EMIT keyLookChanged(page, index, look);
+    return true;
+}
+
+bool DeckService::advanceKeyLook(const QString &page, int index)
+{
+    const DeckPage *p = m_profile.page(page);
+    if (!p)
+        return false;
+    for (const DeckKeySpec &k : p->keys)
+        if (k.index == index && k.lookCount() > 1)
+            return setKeyLook(page, index, (keyLook(page, index) + 1) % k.lookCount());
+    return false;
 }
 
 void DeckService::setWindowDelay(int ms)

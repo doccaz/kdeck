@@ -133,6 +133,39 @@ DeckProfile pagesWithPictures(const QString &dir)
     p.feedback.transitionMs = 30;
     return p;
 }
+// pagesWithPictures with looks on keys 2 and 3 of page a: key 2 has two more (pictures 20 and 21), key 3 one more (picture 22).
+DeckProfile profileWithLooks(const QString &dir)
+{
+    DeckProfile p = pagesWithPictures(dir);
+    auto icon = [&](int n) {
+        const QString path = QStringLiteral("%1/l%2.png").arg(dir).arg(n);
+        if (!QFile::exists(path)) {
+            QImage img(196, 196, QImage::Format_RGB32);
+            img.fill(QColor::fromHsv((n * 67) % 360, 220, 150));
+            img.save(path);
+        }
+        return path;
+    };
+    p.pages[0].keys[2].looks = {{{}, icon(20)}, {{}, icon(21)}};
+    p.pages[0].keys[2].cycle = true;
+    p.pages[0].keys[3].looks = {{{}, icon(22)}};
+    // a key on page b too
+    p.pages[1].keys[2].looks = {{{}, icon(23)}};
+    return p;
+}
+// The picture file name key `index` of `page` has when it shows look `look`.
+QString nameOfLook(const DeckProfile &p, const QString &page, int index, int look)
+{
+    DeckSettings s = p.settingsFor(page);
+    for (DeckKeySpec &k : s.page)
+        if (k.index == index)
+            k = k.shownAs(look);
+    for (const auto &k : DeckStore::toPageKeys(s).keys)
+        if (k.index == index)
+            return k.iconName;
+    return {};
+}
+
 // The picture file name each of the first five keys has on the page the service shows now.
 QMap<int, QString> pictureNames(const DeckService &s)
 {
@@ -369,6 +402,195 @@ private Q_SLOTS:
         r.focus("org.kde.kate");
         QCOMPARE(r.s->currentPage(), QString("a"));
         QVERIFY(!r.s->navigate(navAction(NavAction::Back)));
+    }
+
+    // --- several looks on one key ---------------------------------------------------------------------------------
+    void aLookIsShownByRedrawingOnlyThatKey()
+    {
+        QTemporaryDir icons;
+        const DeckProfile prof = profileWithLooks(icons.path());
+        Rig r(prof);
+        r.w.paths = {"/dev/hidraw15"};
+        r.s->manager()->scanNow();
+        auto *f = r.w.last();
+        f->written.clear();
+        QSignalSpy spy(r.s.get(), &DeckService::keyLookChanged);
+        QVERIFY(r.s->setKeyLook("a", 2, 1));
+        const auto sent = uploadedKeys(f->written, D200::PartialUpdateButtons);
+        QCOMPARE(sent.size(), 1);
+        QCOMPARE(sent[0].keys(), (QList<int>{2}));
+        QCOMPARE(sent[0][2], nameOfLook(prof, "a", 2, 1));
+        QCOMPARE(r.s->keyLook("a", 2), 1);
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(spy[0][0].toString(), QString("a"));
+        QCOMPARE(spy[0][1].toInt(), 2);
+        QCOMPARE(spy[0][2].toInt(), 1);
+        QVERIFY(r.s->setKeyLook("a", 2, 2));
+        QCOMPARE(uploadedKeys(f->written, D200::PartialUpdateButtons).last()[2], nameOfLook(prof, "a", 2, 2));
+        QVERIFY(r.s->setKeyLook("a", 2, 0)); // back to its own look
+        QCOMPARE(uploadedKeys(f->written, D200::PartialUpdateButtons).last()[2], nameOfLook(prof, "a", 2, 0));
+        QCOMPARE(uploadedKeys(f->written, D200::PartialUpdateButtons).size(), 3); // nothing but those three redraws
+        QTest::qWait(200);
+        QCOMPARE(uploadedKeys(f->written, D200::PartialUpdateButtons).size(), 3); // and never a wipe
+    }
+    void sayingTheSameLookAgainDoesNothing()
+    {
+        QTemporaryDir icons;
+        Rig r(profileWithLooks(icons.path()));
+        r.w.paths = {"/dev/hidraw15"};
+        r.s->manager()->scanNow();
+        auto *f = r.w.last();
+        QVERIFY(r.s->setKeyLook("a", 2, 1));
+        f->written.clear();
+        QSignalSpy spy(r.s.get(), &DeckService::keyLookChanged);
+        QVERIFY(r.s->setKeyLook("a", 2, 1));
+        QVERIFY(f->written.isEmpty());
+        QCOMPARE(spy.count(), 0);
+    }
+    void aLookThatCannotExistIsRefusedAndChangesNothing()
+    {
+        QTemporaryDir icons;
+        Rig r(profileWithLooks(icons.path()));
+        r.w.paths = {"/dev/hidraw15"};
+        r.s->manager()->scanNow();
+        auto *f = r.w.last();
+        f->written.clear();
+        QSignalSpy spy(r.s.get(), &DeckService::keyLookChanged);
+        QVERIFY(!r.s->setKeyLook("nope", 2, 1));  // no such page
+        QVERIFY(!r.s->setKeyLook("a", 7, 1));     // no such key
+        QVERIFY(!r.s->setKeyLook("a", 0, 1));     // a key without looks
+        QVERIFY(!r.s->setKeyLook("a", 0, 0));     // not even to say it has its own look
+        QVERIFY(!r.s->setKeyLook("a", 2, 3));     // key 2 has looks 0..2
+        QVERIFY(!r.s->setKeyLook("a", 2, -1));
+        QVERIFY(!r.s->setKeyLook("a", 99, 0));
+        QVERIFY(f->written.isEmpty());
+        QCOMPARE(spy.count(), 0);
+        QCOMPARE(r.s->keyLook("a", 2), 0);
+        QCOMPARE(r.s->keyLook("nope", 2), 0); // asking about what is not there is look 1
+    }
+    void aKeyAdvancesThroughItsLooksAndWrapsRound()
+    {
+        QTemporaryDir icons;
+        Rig r(profileWithLooks(icons.path()));
+        QVERIFY(r.s->advanceKeyLook("a", 2)); // 0 -> 1
+        QVERIFY(r.s->advanceKeyLook("a", 2)); // 1 -> 2
+        QCOMPARE(r.s->keyLook("a", 2), 2);
+        QVERIFY(r.s->advanceKeyLook("a", 2)); // 2 -> 0
+        QCOMPARE(r.s->keyLook("a", 2), 0);
+        QVERIFY(!r.s->advanceKeyLook("a", 0)); // nothing to advance to
+        QVERIFY(r.s->advanceKeyLook("a", 3));
+        QVERIFY(r.s->advanceKeyLook("a", 3)); // two looks: back and forth
+        QCOMPARE(r.s->keyLook("a", 3), 0);
+    }
+    // What a script reads from the daemon and writes back must never carry a look as the key's own face.
+    void theSettingsAreTheKeysOwnLooksAndWritingThemBackKeepsEverything()
+    {
+        QTemporaryDir icons;
+        const DeckProfile prof = profileWithLooks(icons.path());
+        Rig r(prof);
+        QVERIFY(r.s->setKeyLook("a", 2, 2));
+        QVERIFY(r.s->setKeyLook("a", 3, 1));
+        const DeckSettings seen = r.s->settings(); // what D-Bus Settings serialises
+        QCOMPARE(seen.page[2].iconPath, prof.pages[0].keys[2].iconPath); // key 2's own picture, not look 3
+        QCOMPARE(seen.page[2].looks.size(), 2);
+        QVERIFY(seen.page[2].cycle);
+        DeckSettings changed = seen; // a script: read, change the brightness, write
+        changed.brightness = 33;
+        QVERIFY(r.s->updateSettings(changed));
+        const auto saved = DeckStore::loadProfile(r.dir.filePath("deck.json"));
+        QVERIFY(saved.ok());
+        QCOMPARE(saved.profile.brightness, 33);
+        QCOMPARE(saved.profile.pages[0].keys[2].iconPath, prof.pages[0].keys[2].iconPath);
+        QCOMPARE(saved.profile.pages[0].keys[2].looks.size(), 2);
+        QVERIFY(saved.profile.pages[0].keys[2].cycle);
+        QCOMPARE(saved.profile.pages[0].keys[3].iconPath, prof.pages[0].keys[3].iconPath);
+        // the looks are still the ones that were showing
+        QCOMPARE(r.s->keyLook("a", 2), 2);
+        QCOMPARE(r.s->keyLook("a", 3), 1);
+    }
+    void aLookIsNotWrittenToTheFile()
+    {
+        QTemporaryDir icons;
+        Rig r(profileWithLooks(icons.path()));
+        QVERIFY(r.s->setKeyLook("a", 2, 1));
+        QVERIFY(r.s->setBrightness(40)); // something that does write the file
+        const QByteArray file = readFile(r.dir.filePath("deck.json"));
+        QVERIFY(!file.contains("keyLook") && !file.contains("\"look\""));
+    }
+    void aLookOnAPageThatIsNotShowingIsKeptAndShownWhenThePageComes()
+    {
+        QTemporaryDir icons;
+        const DeckProfile prof = profileWithLooks(icons.path());
+        Rig r(prof);
+        r.w.paths = {"/dev/hidraw15"};
+        r.s->manager()->scanNow();
+        auto *f = r.w.last();
+        f->written.clear();
+        QVERIFY(r.s->setKeyLook("b", 2, 1)); // page b is not showing
+        QVERIFY(f->written.isEmpty());       // nothing to draw
+        QVERIFY(r.s->navigate(navAction(NavAction::Next)));
+        QTRY_COMPARE_WITH_TIMEOUT(uploads(f->written), 5, 3000);
+        QCOMPARE(deckShows(f->written)[2], nameOfLook(prof, "b", 2, 1));
+    }
+    void aLookIsKeptWhileTheKeyIsLeftAloneAndWhenAnotherThingIsEdited()
+    {
+        QTemporaryDir icons;
+        const DeckProfile prof = profileWithLooks(icons.path());
+        Rig r(prof);
+        QVERIFY(r.s->setKeyLook("a", 2, 2));
+        DeckProfile edited = prof;
+        edited.brightness = 20;
+        edited.pages[0].keys[0].iconPath = prof.pages[0].keys[1].iconPath; // another key of the page changes
+        QVERIFY(r.s->updateProfile(edited));
+        QCOMPARE(r.s->keyLook("a", 2), 2);
+        QVERIFY(r.s->navigate(navAction(NavAction::Next)));
+        QVERIFY(r.s->navigate(navAction(NavAction::Prev)));
+        QCOMPARE(r.s->keyLook("a", 2), 2); // and across a trip to another page
+    }
+    void aLookIsForgottenWhenItsKeyIsEditedOrIsNotThatKeyAnymore()
+    {
+        QTemporaryDir icons;
+        const DeckProfile prof = profileWithLooks(icons.path());
+        Rig r(prof);
+        r.w.paths = {"/dev/hidraw15"};
+        r.s->manager()->scanNow();
+        auto *f = r.w.last();
+        QVERIFY(r.s->setKeyLook("a", 2, 2));
+        // its looks are edited: the look number means something else now
+        DeckProfile edited = prof;
+        edited.pages[0].keys[2].looks = {{{}, edited.pages[0].keys[3].looks[0].iconPath}};
+        f->written.clear();
+        QVERIFY(r.s->updateProfile(edited));
+        QCOMPARE(r.s->keyLook("a", 2), 0);
+        QCOMPARE(deckShows(f->written)[2], nameOfLook(edited, "a", 2, 0)); // back on the key's own look, drawn
+        // only a look's picture is changed, the number of looks stays: look 2 is not the same look any more
+        QVERIFY(r.s->setKeyLook("a", 2, 1));
+        DeckProfile retouched = edited;
+        retouched.pages[0].keys[2].looks[0].iconPath = prof.pages[0].keys[2].looks[1].iconPath;
+        QVERIFY(r.s->updateProfile(retouched));
+        QCOMPARE(r.s->keyLook("a", 2), 0);
+        QVERIFY(r.s->updateProfile(edited));
+        // two keys swap places (a drag in the panel): the look does not follow to the key that is there now
+        QVERIFY(r.s->setKeyLook("a", 3, 1));
+        DeckProfile swapped = edited;
+        std::swap(swapped.pages[0].keys[2], swapped.pages[0].keys[3]);
+        swapped.pages[0].keys[2].index = 2;
+        swapped.pages[0].keys[3].index = 3;
+        QVERIFY(r.s->updateProfile(swapped));
+        QCOMPARE(r.s->keyLook("a", 3), 0); // key 3 is now the one that used to be key 2
+        QCOMPARE(r.s->keyLook("a", 2), 0);
+    }
+    void aLookIsForgottenWithItsPage()
+    {
+        QTemporaryDir icons;
+        const DeckProfile prof = profileWithLooks(icons.path());
+        Rig r(prof);
+        QVERIFY(r.s->setKeyLook("b", 2, 1));
+        DeckProfile without = prof;
+        without.pages.removeAt(1);
+        QVERIFY(r.s->updateProfile(without));
+        QVERIFY(r.s->updateProfile(prof)); // the page comes back, as a new page
+        QCOMPARE(r.s->keyLook("b", 2), 0);
     }
 
     // --- start -------------------------------------------------------------------

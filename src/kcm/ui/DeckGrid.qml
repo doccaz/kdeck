@@ -90,6 +90,9 @@ Item {
             doubleAmount: model.doubleAmount
             doubleTarget: model.doubleTarget
             hasGestures: model.hasGestures
+            lookCount: model.lookCount
+            looks: model.looks
+            cycle: model.cycle
             gestureSummary: model.gestureSummary
             hasContent: model.hasContent
             selected: grid.selectedIndex === model.keyIndex

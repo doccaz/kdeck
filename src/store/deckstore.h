@@ -30,6 +30,13 @@ struct KeyBinding {
     bool operator==(const KeyBinding &o) const { return action == o.action && nav == o.nav; }
 };
 
+// What a key looks like: its words and its picture. A key has one of its own and may have more (see DeckKeySpec::looks).
+struct KeyFace {
+    QString text;
+    QString iconPath;
+    bool operator==(const KeyFace &o) const { return text == o.text && iconPath == o.iconPath; }
+};
+
 struct DeckKeySpec {
     int index = 0;      // 0..12 = the keys, 13 = the large cell (its text is drawn into the picture; it still takes no icon)
     QString text;
@@ -40,10 +47,29 @@ struct DeckKeySpec {
     // A key that has either acts on a normal press when it comes UP (and, with a double press, after a short wait), see KeyGestures.
     KeyBinding longPress;
     KeyBinding doublePress;
+    // More looks than its own (text + iconPath is look 1): up to seven. Which one shows is runtime state, never written to the file
+    // (DeckService keeps it). With `cycle`, pressing the key moves on to the next look, round to the first again.
+    static constexpr int MaxExtraLooks = 7;
+    QList<KeyFace> looks;
+    bool cycle = false;
+    int lookCount() const { return 1 + int(looks.size()); }
+    // The key as the deck should show it for look `look` (0 = its own): that look's text and picture, everything else as it is. A look
+    // that does not exist is the first. The result is a plain key (no looks of its own), which is all the display and the manager know.
+    DeckKeySpec shownAs(int look) const
+    {
+        DeckKeySpec k = *this;
+        if (look > 0 && look <= int(looks.size())) {
+            k.text = looks[look - 1].text;
+            k.iconPath = looks[look - 1].iconPath;
+        }
+        k.looks.clear();
+        k.cycle = false;
+        return k;
+    }
     bool operator==(const DeckKeySpec &o) const
     {
         return index == o.index && text == o.text && iconPath == o.iconPath && action == o.action && nav == o.nav
-            && longPress == o.longPress && doublePress == o.doublePress;
+            && longPress == o.longPress && doublePress == o.doublePress && looks == o.looks && cycle == o.cycle;
     }
 };
 

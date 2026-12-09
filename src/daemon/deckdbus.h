@@ -51,12 +51,19 @@ public Q_SLOTS:
     // op: next, prev, back, goto, folder (the last two need a page id). True when the page changed.
     Q_SCRIPTABLE bool Navigate(const QString &op, const QString &page);
     Q_SCRIPTABLE void ApplyNow();
+    // Which look of a key shows (0 = its own; the file's "looks" are 1, 2, ...). Runtime only, nothing is saved. A key whose look
+    // follows something outside (OBS, a script) is told here. InvalidArgs for a page, key or look that does not exist and for a key
+    // without looks. KeyLook is 0 for anything that is not there.
+    Q_SCRIPTABLE bool SetKeyLook(const QString &page, int index, int look);
+    Q_SCRIPTABLE int KeyLook(const QString &page, int index);
     // Called by the KWin script (data/kdeck-tracker.js) whenever the focused window or its title changes.
     Q_SCRIPTABLE void ActiveWindowChanged(const QString &desktopFile, const QString &windowClass, const QString &caption);
 
 Q_SIGNALS:
     // A key of the device: 0..12 = row * 5 + column, 13 = the large cell.
     Q_SCRIPTABLE void KeyEvent(int index, bool pressed);
+    // A key's look changed (also on a page that is not showing): page id, key 0..12, look.
+    Q_SCRIPTABLE void KeyLookChanged(const QString &page, int index, int look);
 
 private:
     void notify(const QVariantMap &changed);

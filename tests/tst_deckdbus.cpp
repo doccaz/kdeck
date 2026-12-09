@@ -52,6 +52,14 @@ public Q_SLOTS:
     void onKey(int index, bool pressed) { got.append({index, pressed}); }
 };
 
+struct Looks : QObject {
+    Q_OBJECT
+public:
+    QList<std::tuple<QString, int, int>> got;
+public Q_SLOTS:
+    void onLook(const QString &page, int index, int look) { got.append({page, index, look}); }
+};
+
 DeckProfile threePages()
 {
     DeckProfile p = DeckStore::defaultProfile();
@@ -468,6 +476,74 @@ private Q_SLOTS:
         QVERIFY(m_svc->updateProfile(p));
         QTRY_VERIFY(m_changes.names.contains("Profile"));
         QVERIFY(!m_changes.names.contains("CurrentPage"));
+    }
+
+    // --- the looks of a key ---------------------------------------------------------------------------------------
+    DeckProfile withLooks()
+    {
+        DeckProfile p = threePages();
+        p.pages[0].keys[0].looks = {{"A2", {}}, {"A3", {}}};
+        p.pages[1].keys[0].looks = {{"B2", {}}};
+        return p;
+    }
+    void setKeyLookChangesWhatTheKeyShowsAndKeyLookReadsItBack()
+    {
+        QVERIFY(DeckStore::saveProfile(m_dir.filePath("dsetKeyLookChangesWhatTheKeyShowsAndKeyLookReadsItBack/deck.json"), withLooks()));
+        m_svc->start();
+        QCOMPARE(method("KeyLook", {QString("a"), 0}).arguments().value(0).toInt(), 0);
+        const auto r = method("SetKeyLook", {QString("a"), 0, 2});
+        QCOMPARE(r.type(), QDBusMessage::ReplyMessage);
+        QCOMPARE(r.arguments().value(0).toBool(), true);
+        QCOMPARE(m_svc->keyLook("a", 0), 2);
+        QCOMPARE(method("KeyLook", {QString("a"), 0}).arguments().value(0).toInt(), 2);
+        // the profile and the settings that a script reads are the key's own, never the look that shows
+        const auto prof = DeckStore::parseProfile(prop("Profile").toString().toUtf8());
+        QVERIFY(prof.ok());
+        QCOMPARE(prof.profile.pages[0].keys[0].text, QString("A"));
+        const auto seen = DeckStore::parse(prop("Settings").toString().toUtf8());
+        QVERIFY(seen.ok());
+        QCOMPARE(seen.settings.page[0].text, QString("A")); // its own look, with the list of looks beside it
+        QCOMPARE(seen.settings.page[0].looks.size(), 2);
+        QCOMPARE(m_svc->manager()->settings().page[0].text, QString("A3")); // that is what the deck is given
+    }
+    void aLookIsAnnouncedWithItsPageAndKey()
+    {
+        QVERIFY(DeckStore::saveProfile(m_dir.filePath("daLookIsAnnouncedWithItsPageAndKey/deck.json"), withLooks()));
+        m_svc->start();
+        Looks looks;
+        QVERIFY(m_client.connect(Service, Path, Iface, "KeyLookChanged", &looks, SLOT(onLook(QString, int, int))));
+        prop("Connected");
+        method("SetKeyLook", {QString("a"), 0, 1});
+        method("SetKeyLook", {QString("a"), 0, 1}); // the same: nothing to announce
+        method("SetKeyLook", {QString("b"), 0, 1}); // a page that is not showing is announced too
+        QTRY_COMPARE(looks.got.size(), 2);
+        QCOMPARE(looks.got[0], std::make_tuple(QString("a"), 0, 1));
+        QCOMPARE(looks.got[1], std::make_tuple(QString("b"), 0, 1));
+        m_client.disconnect(Service, Path, Iface, "KeyLookChanged", &looks, SLOT(onLook(QString, int, int)));
+    }
+    void aLookThatCannotBeSetIsRefusedWithAReason()
+    {
+        QVERIFY(DeckStore::saveProfile(m_dir.filePath("daLookThatCannotBeSetIsRefusedWithAReason/deck.json"), withLooks()));
+        m_svc->start();
+        struct Bad {
+            QString page;
+            int index, look;
+            const char *mentions;
+        };
+        for (const Bad &b : {Bad{"ghost", 0, 1, "ghost"}, Bad{"a", 9, 1, "key"}, Bad{"a", 0, 3, "look"}, Bad{"a", 0, -1, "look"}, Bad{"c", 0, 1, "has no looks"}}) {
+            const auto r = method("SetKeyLook", {b.page, b.index, b.look});
+            QVERIFY2(r.type() == QDBusMessage::ErrorMessage, qPrintable(b.page));
+            QCOMPARE(r.errorName(), QString("org.freedesktop.DBus.Error.InvalidArgs"));
+            QVERIFY2(r.errorMessage().contains(b.mentions), qPrintable(r.errorMessage()));
+        }
+        QCOMPARE(m_svc->keyLook("a", 0), 0);
+    }
+    void keyLookOfAnythingThatIsNotThereIsTheFirst()
+    {
+        m_svc->start();
+        const auto r = method("KeyLook", {QString("ghost"), 5});
+        QCOMPARE(r.type(), QDBusMessage::ReplyMessage);
+        QCOMPARE(r.arguments().value(0).toInt(), 0);
     }
 
     // --- key events -----------------------------------------------------------------------------

@@ -7,6 +7,7 @@
 #include "navigator.h"
 
 #include <QFileSystemWatcher>
+#include <QHash>
 #include <QObject>
 #include <QTimer>
 
@@ -23,8 +24,10 @@ public:
     explicit DeckService(DeckManager::Hooks hooks, const QString &path = DeckStore::defaultPath(), QObject *parent = nullptr);
 
     DeckManager *manager() { return &m_manager; }
-    // What the device shows now: the shared values plus the keys of the current page.
-    const DeckSettings &settings() const { return m_manager.settings(); }
+    // The shared values plus the keys of the current page, as they are in the profile: a key's own look, its list of looks. What the device
+    // shows is this with each key's current look put in (done only when handing it to the manager), so that whatever reads this and
+    // writes it back (D-Bus SetSettings) never saves a look as the key's own.
+    const DeckSettings &settings() const { return m_settings; }
     const DeckProfile &profile() const { return m_profile; }
     QString currentPage() const { return m_nav.current(); }
     QString path() const { return m_path; }
@@ -46,6 +49,14 @@ public:
     bool navigate(const NavAction &action);
     bool setBrightness(int percent);
 
+    // Which look a key shows (0 = its own). Runtime state: never written to the file, forgotten when the daemon restarts, and kept only
+    // while the key's own look and its list of looks stay as they were (an edit of those, or another key at that place, starts at 0).
+    // setKeyLook is false for a page or key that does not exist, a key without looks and a look that is not there; a look on a page
+    // that is not showing is kept and shown when the page comes. A change is an edit of the current page: one key is redrawn, no wipe.
+    int keyLook(const QString &page, int index) const;
+    bool setKeyLook(const QString &page, int index, int look);
+    bool advanceKeyLook(const QString &page, int index); // the next look, round to 0 again; false when the key has no other look
+
     // The focused window changed (reported by the KWin script). When a rule of the profile's `apps` fits it, the deck goes to that
     // rule's page; when none fits and a rule was in force, the deck goes back to the page the person had chosen. Only a change of
     // the matching rule acts, so title changes inside one application do not undo a page picked by hand. A window that reports
@@ -61,6 +72,7 @@ Q_SIGNALS:
     void settingsChanged();       // what the device shows (or what its keys do) changed
     void profileChanged();        // the pages themselves changed (saved or edited on disk)
     void currentPageChanged();
+    void keyLookChanged(const QString &page, int index, int look);
     void lastErrorChanged(); // set or cleared
     void errorOccurred(const QString &message);
     void stateChanged(DeckManager::State state);
@@ -77,8 +89,18 @@ private:
     void report(const QString &message);
     void setLastError(const QString &message);
 
+    DeckSettings resolved(const QString &page, const DeckSettings &settings); // each key as its current look shows it
+    void pruneLooks();
+    static QString faceSignature(const DeckKeySpec &key); // its own look and its list of looks, as one string
+
     DeckManager m_manager;
     DeckProfile m_profile;
+    DeckSettings m_settings; // see settings()
+    struct LookState {
+        int look = 0;
+        QString signature; // of the key when the look was chosen
+    };
+    QHash<QString, QHash<int, LookState>> m_looks; // page id -> key index -> look
     std::optional<DeckProfile> m_firstRun;
     Navigator m_nav;
     QString m_path;

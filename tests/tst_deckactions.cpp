@@ -399,6 +399,142 @@ private Q_SLOTS:
         up(5);
     }
 
+    // --- keys that cycle through their looks -----------------------------------------------------------------------
+    // Page a: key 5 cycles through three looks and types F1; key 6 has looks but does not cycle; key 7 cycles and has a long press
+    // (F2) and a double press (F3); key 8 is a page key (to b) that cycles; key 9 cycles with no action at all. Page b: key 8 is back.
+    DeckProfile cyclingProfile()
+    {
+        DeckProfile p = DeckStore::defaultProfile();
+        DeckPage a, b;
+        a.id = "a";
+        b.id = "b";
+        auto looky = [](DeckKeySpec k, bool cycle) {
+            k.text = "one";
+            k.looks = {{"two", {}}, {"three", {}}};
+            k.cycle = cycle;
+            return k;
+        };
+        a.keys = {looky(gestureKey(5, KEY_F1), true), looky(gestureKey(6, KEY_F4), false), looky(gestureKey(7, KEY_F5, KEY_F2, KEY_F3), true),
+                  looky(navKey(8, NavAction::Goto, "b"), true), looky(DeckKeySpec{9}, true)};
+        b.keys = {navKey(8, NavAction::Goto, "a")};
+        p.pages = {a, b};
+        p.start = "a";
+        return p;
+    }
+    void startCycling()
+    {
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), cyclingProfile()));
+        connectDevice();
+        actions->gestures()->setTimings({LongMs, DoubleMs});
+    }
+    void aKeyThatCyclesActsOnThePressAndMovesToTheNextLookWhenItComesUp()
+    {
+        startCycling();
+        down(5);
+        QCOMPARE(pressedCodes(sender.events), (QList<int>{KEY_F1})); // the action at once, as for any plain key
+        QCOMPARE(svc->keyLook("a", 5), 0);                          // the look waits for the release, so the key stays lit while held
+        up(5);
+        QCOMPARE(svc->keyLook("a", 5), 1);
+        tap(5);
+        QCOMPARE(svc->keyLook("a", 5), 2);
+        tap(5);
+        QCOMPARE(svc->keyLook("a", 5), 0); // round to the first
+    }
+    void aKeyWithAnActionlessCycleStillMoves()
+    {
+        startCycling();
+        tap(9);
+        QCOMPARE(svc->keyLook("a", 9), 1);
+        QVERIFY(sender.events.isEmpty());
+    }
+    void aKeyWithLooksThatDoesNotCycleStaysPut()
+    {
+        startCycling();
+        tap(6);
+        QCOMPARE(svc->keyLook("a", 6), 0);
+        QCOMPARE(pressedCodes(sender.events), (QList<int>{KEY_F4}));
+    }
+    void aReleaseWithoutAPressDoesNotMoveALook()
+    {
+        startCycling();
+        up(5);
+        QCOMPARE(svc->keyLook("a", 5), 0);
+    }
+    void aKeyWithALongAndADoublePressCyclesOnItsTapOnly()
+    {
+        startCycling();
+        down(7); // a long press
+        QTRY_COMPARE_WITH_TIMEOUT(pressedCodes(sender.events), (QList<int>{KEY_F2}), LongMs + 500);
+        up(7);
+        QCOMPARE(svc->keyLook("a", 7), 0);
+        tap(7); // a double press
+        down(7);
+        up(7);
+        QTest::qWait(DoubleMs + Slack);
+        QCOMPARE(svc->keyLook("a", 7), 0);
+        sender.events.clear();
+        tap(7); // a tap, which comes after the wait
+        QCOMPARE(svc->keyLook("a", 7), 0);
+        QTRY_COMPARE_WITH_TIMEOUT(svc->keyLook("a", 7), 1, DoubleMs + 500);
+        QCOMPARE(pressedCodes(sender.events), (QList<int>{KEY_F5})); // the action first, then the look
+    }
+    // The page key moves the deck on the press; the look that moves is the one of the key that was pressed, on the page it was on.
+    void aPageKeyThatCyclesMovesTheLookOfItsOwnPage()
+    {
+        startCycling();
+        down(8);
+        QCOMPARE(svc->currentPage(), QString("b"));
+        up(8);
+        QCOMPARE(svc->keyLook("a", 8), 1);
+        QCOMPARE(svc->keyLook("b", 8), 0); // not the key of the same number on the page that is showing now
+    }
+    void theDeviceGoingAwayBetweenPressAndReleaseMovesNothing()
+    {
+        startCycling();
+        down(5);
+        world.last()->unplug();
+        world.paths = {"/dev/hidraw15"};
+        svc->manager()->scanNow();
+        up(5); // a release that belongs to a press made before: a stray one now
+        QCOMPARE(svc->keyLook("a", 5), 0);
+    }
+    void theLookIsOnTheDeckAfterTheReleaseAndTheHeldKeyWasLit()
+    {
+        QTemporaryDir icons;
+        DeckProfile p = cyclingProfile();
+        for (int i = 0; i < 3; ++i) {
+            const QString path = icons.filePath(QString("p%1.png").arg(i));
+            QImage img(196, 196, QImage::Format_RGB32);
+            img.fill(QColor::fromHsv(i * 90, 200, 150));
+            img.save(path);
+            if (i == 0)
+                p.pages[0].keys[0].iconPath = path;
+            else
+                p.pages[0].keys[0].looks[i - 1].iconPath = path;
+        }
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), p));
+        connectDevice();
+        auto *f = world.last();
+        auto resolvedName = [&](int look) {
+            DeckSettings s = p.settingsFor("a");
+            for (auto &k : s.page)
+                if (k.index == 5)
+                    k = k.shownAs(look);
+            for (const auto &k : DeckStore::toPageKeys(s).keys)
+                if (k.index == 5)
+                    return k.iconName;
+            return QString();
+        };
+        f->written.clear();
+        down(5);
+        const auto lit = uploadedKeys(f->written, D200::PartialUpdateButtons);
+        QVERIFY(!lit.isEmpty() && lit.first().contains(5));
+        QVERIFY(lit.first()[5] != resolvedName(0)); // the highlight of the key
+        up(5);
+        QTest::qWait(250); // past the highlight's minimum time
+        QCOMPARE(deckShows(f->written)[5], resolvedName(1)); // and then its next look, not the old one put back
+    }
+
     // The two times can be set from the environment (for trying them out on a real deck, and for tests): KDECK_LONG_PRESS_MS and
     // KDECK_DOUBLE_PRESS_MS. Anything that is not a sensible number is ignored.
     KeyGestures::Timings timesFor(const char *longMs, const char *doubleMs)

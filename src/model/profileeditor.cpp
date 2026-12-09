@@ -19,7 +19,9 @@ enum KeyRole {
     TargetRole, IsLargeRole, HasContentRole,
     // the long press and the double press, each described like the normal one
     LongKindRole, LongTextRole, LongAmountRole, LongTargetRole, DoubleKindRole, DoubleTextRole, DoubleAmountRole, DoubleTargetRole,
-    HasGesturesRole, GestureSummaryRole
+    HasGesturesRole, GestureSummaryRole,
+    // the key's looks: how many in all, the extra ones as a list of {text, iconPath}, and whether pressing the key cycles through them
+    LookCountRole, LooksRole, CycleRole
 };
 // The ways of pressing a key, as the editor numbers them.
 constexpr int NormalPress = 0, LongPress = 1, DoublePress = 2;
@@ -101,7 +103,7 @@ QString targetOf(const KeyBinding &b) { return b.nav ? b.nav->page : QString(); 
 // A key shows or does something: words, a picture, an action or a page move for any way of pressing it.
 bool isBlankKey(const DeckKeySpec &k)
 {
-    return k.text.isEmpty() && k.iconPath.isEmpty() && !k.action && !k.nav && k.longPress.isEmpty() && k.doublePress.isEmpty();
+    return k.text.isEmpty() && k.iconPath.isEmpty() && !k.action && !k.nav && k.longPress.isEmpty() && k.doublePress.isEmpty() && k.looks.isEmpty();
 }
 
 } // namespace
@@ -199,7 +201,7 @@ QHash<int, QByteArray> KeysModel::roleNames() const
             {HasContentRole, "hasContent"}, {LongKindRole, "longKind"}, {LongTextRole, "longText"}, {LongAmountRole, "longAmount"},
             {LongTargetRole, "longTarget"}, {DoubleKindRole, "doubleKind"}, {DoubleTextRole, "doubleText"},
             {DoubleAmountRole, "doubleAmount"}, {DoubleTargetRole, "doubleTarget"}, {HasGesturesRole, "hasGestures"},
-            {GestureSummaryRole, "gestureSummary"}};
+            {GestureSummaryRole, "gestureSummary"}, {LookCountRole, "lookCount"}, {LooksRole, "looks"}, {CycleRole, "cycle"}};
 }
 QVariant KeysModel::data(const QModelIndex &index, int role) const
 {
@@ -227,6 +229,15 @@ QVariant KeysModel::data(const QModelIndex &index, int role) const
     case DoubleTextRole: return actionTextOfBinding(bindingOfSlot(k, DoublePress));
     case DoubleAmountRole: return amountOf(bindingOfSlot(k, DoublePress));
     case DoubleTargetRole: return targetOf(bindingOfSlot(k, DoublePress));
+    case LookCountRole: return k ? k->lookCount() : 1;
+    case LooksRole: {
+        QVariantList faces;
+        if (k)
+            for (const KeyFace &f : k->looks)
+                faces.append(QVariantMap{{QStringLiteral("text"), f.text}, {QStringLiteral("iconPath"), f.iconPath}});
+        return faces;
+    }
+    case CycleRole: return k && k->cycle;
     case HasGesturesRole: return k && (!k->longPress.isEmpty() || !k->doublePress.isEmpty());
     case GestureSummaryRole: {
         QStringList parts;
@@ -584,29 +595,96 @@ QVariantMap ProfileEditor::appInfo(const QString &id) const
     return m_appInfo->value(id.trimmed().toLower());
 }
 
-QString ProfileEditor::setKeyText(int index, const QString &text)
+// The reason a look of this key cannot be edited, or nothing. Look 0 is always there; the others only once added, and never on the large cell.
+QString ProfileEditor::lookProblem(int index, int look) const
 {
     if (index < 0 || index > DeckStore::MaxKeyIndex)
         return QStringLiteral("There is no key %1").arg(index);
+    if (look == 0)
+        return {};
+    if (index == DeckStore::MaxKeyIndex)
+        return QStringLiteral("The large cell takes no looks");
+    const DeckKeySpec *k = keySpec(index);
+    if (look < 0 || !k || look > k->looks.size())
+        return QStringLiteral("This key has no look %1").arg(look + 1);
+    return {};
+}
+
+QString ProfileEditor::setKeyText(int index, const QString &text, int look)
+{
+    if (const QString why = lookProblem(index, look); !why.isEmpty())
+        return why;
     if (DeckKeySpec *k = keyForEdit(index))
-        k->text = text;
+        (look == 0 ? k->text : k->looks[look - 1].text) = text;
     edited(index);
     return {};
 }
 
-QString ProfileEditor::setKeyIcon(int index, const QString &path)
+int ProfileEditor::addKeyLook(int index)
+{
+    if (index < 0 || index >= DeckStore::MaxKeyIndex) // the large cell has none
+        return -1;
+    const DeckKeySpec *now = keySpec(index);
+    if (now && now->looks.size() >= DeckKeySpec::MaxExtraLooks)
+        return -1;
+    DeckKeySpec *k = keyForEdit(index);
+    if (!k)
+        return -1;
+    k->looks.append(KeyFace());
+    const int look = int(k->looks.size());
+    edited(index);
+    return look;
+}
+
+QString ProfileEditor::removeKeyLook(int index, int look)
+{
+    const DeckKeySpec *now = keySpec(index);
+    if (index < 0 || index > DeckStore::MaxKeyIndex || !now || now->looks.isEmpty())
+        return QStringLiteral("This key has only one look");
+    if (look < 0 || look > now->looks.size())
+        return QStringLiteral("This key has no look %1").arg(look + 1);
+    DeckKeySpec *k = keyForEdit(index);
+    if (look == 0) {
+        k->text = k->looks.first().text; // the next look takes its place
+        k->iconPath = k->looks.first().iconPath;
+        k->looks.removeFirst();
+    } else {
+        k->looks.removeAt(look - 1);
+    }
+    if (k->looks.isEmpty())
+        k->cycle = false; // nothing to move on to
+    edited(index);
+    return {};
+}
+
+QString ProfileEditor::setKeyCycle(int index, bool cycle)
+{
+    if (index < 0 || index > DeckStore::MaxKeyIndex)
+        return QStringLiteral("There is no key %1").arg(index);
+    const DeckKeySpec *now = keySpec(index);
+    if (cycle && (!now || now->looks.isEmpty()))
+        return QStringLiteral("Add another look first: there is nothing to move on to");
+    if (DeckKeySpec *k = keyForEdit(index))
+        k->cycle = cycle;
+    edited(index);
+    return {};
+}
+
+QString ProfileEditor::setKeyIcon(int index, const QString &path, int look)
 {
     if (index < 0 || index > DeckStore::MaxKeyIndex)
         return QStringLiteral("There is no key %1").arg(index);
     if (index == DeckStore::MaxKeyIndex)
         return QStringLiteral("The large cell's picture is set on the cell itself");
+    if (const QString why = lookProblem(index, look); !why.isEmpty())
+        return why;
     if (DeckKeySpec *k = keyForEdit(index))
-        k->iconPath = path;
+        (look == 0 ? k->iconPath : k->looks[look - 1].iconPath) = path;
     edited(index);
     return {};
 }
 
-QString ProfileEditor::setKeyIconFromFile(int index, const QUrl &source)
+QString ProfileEditor::setKeyIconFromFile(int index, const QUrl &source, int look)
 {
     if (index < 0 || index > DeckStore::MaxKeyIndex)
         return QStringLiteral("There is no key %1").arg(index);
@@ -618,7 +696,7 @@ QString ProfileEditor::setKeyIconFromFile(int index, const QUrl &source)
     const QString path = m_icons.import(source.isLocalFile() ? source.toLocalFile() : source.toString(), &err);
     if (path.isEmpty())
         return err;
-    return setKeyIcon(index, path);
+    return setKeyIcon(index, path, look);
 }
 
 void ProfileEditor::setLargeCellPicture(const QString &path)
@@ -734,7 +812,7 @@ QVariantMap ProfileEditor::importStudioProfile(const QUrl &file)
     return out;
 }
 
-QString ProfileEditor::setKeyThemeIcon(int index, const QString &spec)
+QString ProfileEditor::setKeyThemeIcon(int index, const QString &spec, int look)
 {
     QStringList names;
     for (const QString &n : spec.split(QLatin1Char('|')))
@@ -745,7 +823,7 @@ QString ProfileEditor::setKeyThemeIcon(int index, const QString &spec)
     for (const QString &n : std::as_const(names))
         if (!isIconName(n))
             return QStringLiteral("\"%1\" is not an icon name").arg(n);
-    return setKeyIcon(index, QStringLiteral("theme:") + names.join(QLatin1Char('|')));
+    return setKeyIcon(index, QStringLiteral("theme:") + names.join(QLatin1Char('|')), look);
 }
 
 int ProfileEditor::pageReferences(const QString &id) const

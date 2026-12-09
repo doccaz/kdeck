@@ -21,6 +21,12 @@ ColumnLayout {
     // Which way of pressing the key the form edits: 0 pressed, 1 held for a while, 2 pressed twice. Read the slot's values through
     // these functions and not through bound properties: sync() runs from the cell's change signals and must see the new values.
     readonly property int slot: slotBar.currentIndex
+    // Which look of the key the label and picture controls edit: 0 its own, then the ones added with the + button.
+    readonly property int look: lookBar.currentIndex
+    // The role lists change a moment apart, so a look may be asked for that the list does not have yet: that is an empty one.
+    function faceOfLook(c) { return c && look >= 1 && look <= c.looks.length ? c.looks[look - 1] : null }
+    function labelOfLook(c) { return !c ? "" : (look === 0 ? c.label : (faceOfLook(c) ? faceOfLook(c).text : "")) }
+    function iconOfLook(c) { return !c ? "" : (look === 0 ? c.iconPath : (faceOfLook(c) ? faceOfLook(c).iconPath : "")) }
     readonly property string kindLabel: slot === 1 ? i18n("When held:") : (slot === 2 ? i18n("When pressed twice:") : i18n("When pressed:"))
     function kindOfSlot(c) { return !c ? "none" : (slot === 1 ? c.longKind : (slot === 2 ? c.doubleKind : c.kind)) }
     function textOfSlot(c) { return !c ? "" : (slot === 1 ? c.longText : (slot === 2 ? c.doubleText : c.actionText)) }
@@ -80,7 +86,9 @@ ColumnLayout {
         const text = textOfSlot(c)
         draftKind = k
         kindBox.currentIndex = kindBox.indexOfValue(draftKind)
-        labelField.text = c ? c.label : ""
+        if (c && look >= c.lookCount)
+            lookBar.currentIndex = 0 // the look that was chosen is gone
+        labelField.text = labelOfLook(c)
         keysField.text = k === "keys" ? text : ""
         runField.text = k === "run" ? text : ""
         macroField.text = k === "macro" ? text : ""
@@ -131,18 +139,20 @@ ColumnLayout {
     }
 
     function useThemeIcon(name) {
-        iconProblem = ed.cell && ed.cell.isLarge ? editor.setLargeCellThemeIcon(name) : editor.setKeyThemeIcon(keyIndex, name)
+        iconProblem = ed.cell && ed.cell.isLarge ? editor.setLargeCellThemeIcon(name) : editor.setKeyThemeIcon(keyIndex, name, look)
     }
 
     function useIcon(url) {
-        iconProblem = ed.cell && ed.cell.isLarge ? editor.setLargeCellPictureFromFile(url) : editor.setKeyIconFromFile(keyIndex, url)
+        iconProblem = ed.cell && ed.cell.isLarge ? editor.setLargeCellPictureFromFile(url) : editor.setKeyIconFromFile(keyIndex, url, look)
     }
 
     onCellChanged: {
         if (cell && cell.isLarge)
             slotBar.currentIndex = 0 // the large cell has only the normal press
+        lookBar.currentIndex = 0     // and every key starts on its first look
         sync()
     }
+    onLookChanged: sync()
     onSlotChanged: sync()
     Connections {
         target: ed.cell
@@ -153,6 +163,9 @@ ColumnLayout {
         function onHoldChanged() { ed.sync() }
         function onTargetChanged() { ed.sync() }
         function onAmountChanged() { ed.sync() }
+        function onLookCountChanged() { ed.sync() }
+        function onLooksChanged() { ed.sync() }
+        function onCycleChanged() { ed.sync() }
         function onLongKindChanged() { ed.sync() }
         function onLongTextChanged() { ed.sync() }
         function onLongAmountChanged() { ed.sync() }
@@ -258,6 +271,55 @@ ColumnLayout {
 
     Kirigami.FormLayout {
         Layout.fillWidth: true
+        // The looks of the key: its own and the ones added here. The label and the picture below belong to the chosen one; the deck
+        // shows one at a time (the key's first until something changes it).
+        RowLayout {
+            Kirigami.FormData.label: i18n("Look:")
+            visible: ed.cell !== null && !ed.cell.isLarge
+            QQC2.TabBar {
+                id: lookBar
+                objectName: "lookBar"
+                Repeater {
+                    model: ed.cell ? ed.cell.lookCount : 1
+                    QQC2.TabButton {
+                        objectName: "lookTab"
+                        required property int index
+                        text: i18n("Look %1", index + 1)
+                    }
+                }
+            }
+            QQC2.ToolButton {
+                objectName: "addLookButton"
+                icon.name: "list-add"
+                enabled: ed.cell !== null && ed.cell.lookCount < 8
+                onClicked: {
+                    const n = ed.editor.addKeyLook(ed.keyIndex)
+                    if (n > 0)
+                        lookBar.currentIndex = n
+                }
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.text: i18n("Add another look to this key")
+            }
+            QQC2.ToolButton {
+                objectName: "removeLookButton"
+                icon.name: "list-remove"
+                visible: ed.cell !== null && ed.cell.lookCount >= 2
+                onClicked: {
+                    const was = lookBar.currentIndex
+                    ed.error = ed.editor.removeKeyLook(ed.keyIndex, was)
+                    lookBar.currentIndex = Math.max(0, Math.min(was, ed.cell.lookCount - 1))
+                }
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.text: i18n("Remove this look")
+            }
+        }
+        QQC2.CheckBox {
+            objectName: "cycleBox"
+            visible: ed.cell !== null && !ed.cell.isLarge && ed.cell.lookCount >= 2
+            text: i18n("Pressing the key shows its next look")
+            checked: ed.cell ? ed.cell.cycle : false
+            onClicked: ed.error = ed.editor.setKeyCycle(ed.keyIndex, checked)
+        }
         QQC2.TextField {
             id: labelField
             objectName: "labelField"
@@ -265,7 +327,7 @@ ColumnLayout {
             Layout.fillWidth: true
             enabled: ed.cell !== null
             placeholderText: ed.cell && ed.cell.isLarge ? i18n("Shown at the bottom right") : i18n("Shown on the key")
-            onEditingFinished: ed.editor.setKeyText(ed.keyIndex, text)
+            onEditingFinished: ed.editor.setKeyText(ed.keyIndex, text, ed.look)
         }
         RowLayout {
             Kirigami.FormData.label: i18n("Picture:")
@@ -291,8 +353,8 @@ ColumnLayout {
                 objectName: "removeIconButton"
                 text: i18n("Remove")
                 icon.name: "edit-delete"
-                enabled: ed.cell !== null && (ed.cell.isLarge ? ed.editor.largeCellPicture !== "" : ed.cell.iconPath !== "")
-                onClicked: ed.cell.isLarge ? ed.editor.setLargeCellPicture("") : ed.editor.setKeyIcon(ed.keyIndex, "")
+                enabled: ed.cell !== null && (ed.cell.isLarge ? ed.editor.largeCellPicture !== "" : ed.iconOfLook(ed.cell) !== "")
+                onClicked: ed.cell.isLarge ? ed.editor.setLargeCellPicture("") : ed.editor.setKeyIcon(ed.keyIndex, "", ed.look)
             }
         }
         QQC2.Label {

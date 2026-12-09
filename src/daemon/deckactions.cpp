@@ -22,6 +22,7 @@ DeckActions::DeckActions(DeckService *service, InputSender *sender, QObject *par
         } else {
             m_engine.releaseAll(); // the device went away: nothing may stay held
             m_gestures.reset();    // and no press may be half way to something
+            m_cycling.clear();
         }
     });
     connect(&m_gestures, &KeyGestures::gesture, this, &DeckActions::onGesture);
@@ -49,6 +50,14 @@ void DeckActions::onKey(const D200::ButtonEvent &e)
         m_gestures.onKey(e.index, e.pressed);
         return;
     }
+    // A plain key that cycles through its looks: remember the page at the press, move on at the release.
+    if (e.pressed && cycles(e.index))
+        m_cycling.insert(e.index, m_service->currentPage());
+    if (!e.pressed) {
+        const QString page = m_cycling.take(e.index);
+        if (!page.isEmpty())
+            m_service->advanceKeyLook(page, e.index);
+    }
     // Only a press moves the deck. The release of a page key needs no care: by then the page may have changed,
     // but the engine ignores a release for a key it never saw pressed.
     if (e.pressed) {
@@ -67,12 +76,25 @@ void DeckActions::onGesture(int key, KeyGestures::Gesture what)
     const auto it = m_layout.constFind(key);
     if (it == m_layout.constEnd())
         return;
+    // The page the key is on, taken before running anything: a page key moves the deck.
+    const QString page = m_service->currentPage();
+    const bool cycle = what == KeyGestures::Tap && cycles(key);
     // A copy: running it may move the deck, which replaces the layout under the iterator.
     const KeyBinding binding = what == KeyGestures::Tap ? it->normal : what == KeyGestures::Long ? it->longPress : it->doublePress;
     if (binding.nav)
         m_service->navigate(*binding.nav);
     else if (binding.action)
         m_engine.trigger(*binding.action);
+    if (cycle) // a key with a long or a double press moves its look on a tap, after what the tap does
+        m_service->advanceKeyLook(page, key);
+}
+
+bool DeckActions::cycles(int key) const
+{
+    for (const DeckKeySpec &k : m_service->settings().page)
+        if (k.index == key)
+            return k.cycle;
+    return false;
 }
 
 void DeckActions::refreshBindings()

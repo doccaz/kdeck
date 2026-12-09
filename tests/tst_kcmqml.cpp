@@ -863,6 +863,171 @@ private Q_SLOTS:
         QCOMPARE(item("captionField")->property("text").toString(), QString("Set before the panel opened"));
     }
 
+    // --- several looks on one key ----------------------------------------------------------------------------------
+    QList<QQuickItem *> lookTabs() { return all("lookTab"); }
+    int lookOf() { return item("lookBar")->property("currentIndex").toInt(); }
+    void aKeyHasLookOneAndAButtonToAddMore()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        QVERIFY(item("lookBar")->isVisible());
+        QCOMPARE(lookTabs().size(), 1);
+        QCOMPARE(lookTabs()[0]->property("text").toString(), QString("Look 1"));
+        QVERIFY(!item("removeLookButton")->isVisible()); // one look: nothing to remove
+        QVERIFY(!item("cycleBox")->isVisible());         // and nothing to move on to
+        click(item("addLookButton"));
+        QTRY_COMPARE(lookTabs().size(), 2);
+        QCOMPARE(keyOn("a", 3)->looks.size(), 1);
+        QCOMPARE(lookOf(), 1); // the new look is the one that is being edited
+        click(item("addLookButton"));
+        QTRY_COMPARE(lookTabs().size(), 3);
+        QCOMPARE(lookOf(), 2);
+        QVERIFY(item("removeLookButton")->isVisible());
+        QVERIFY(item("cycleBox")->isVisible());
+        for (int i = 3; i < 8; ++i) {
+            QVERIFY(item("addLookButton")->isEnabled());
+            click(item("addLookButton"));
+        }
+        QTRY_COMPARE(lookTabs().size(), 8);
+        QVERIFY(!item("addLookButton")->isEnabled()); // eight at most
+    }
+    void theLargeCellHasNoLooks()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(13);
+        QVERIFY(!item("lookBar")->isVisible());
+        QVERIFY(!item("addLookButton")->isVisible());
+    }
+    void theLabelAndPictureControlsEditTheChosenLook()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "Mic on");
+        click(item("addLookButton"));
+        QTRY_COMPARE(lookTabs().size(), 2);
+        click(lookTabs()[1]);
+        QCOMPARE(lookOf(), 1);
+        QCOMPARE(item("labelField")->property("text").toString(), QString()); // its own, still empty: not look 1's
+        edit(item("labelField"), "Mic off");
+        QVERIFY(QMetaObject::invokeMethod(item("keyEditor"), "useThemeIcon", Q_ARG(QVariant, QString("microphone-sensitivity-muted"))));
+        QCOMPARE(keyOn("a", 3)->text, QString("Mic on"));
+        QCOMPARE(keyOn("a", 3)->looks[0].text, QString("Mic off"));
+        QCOMPARE(keyOn("a", 3)->looks[0].iconPath, QString("theme:microphone-sensitivity-muted"));
+        QVERIFY(keyOn("a", 3)->iconPath.isEmpty());
+        // the picture's Remove button is for this look
+        QTRY_VERIFY(item("removeIconButton")->isEnabled());
+        click(item("removeIconButton"));
+        QVERIFY(keyOn("a", 3)->looks[0].iconPath.isEmpty());
+        // back on look 1 its own words show
+        click(lookTabs()[0]);
+        QCOMPARE(item("labelField")->property("text").toString(), QString("Mic on"));
+        QVERIFY(!item("removeIconButton")->isEnabled()); // look 1 has no picture
+    }
+    void aPickedPictureGoesToTheChosenLook()
+    {
+        QTemporaryDir src, store;
+        QImage img(120, 60, QImage::Format_RGB32);
+        img.fill(Qt::cyan);
+        QVERIFY(img.save(src.filePath("p.png")));
+        m_editor->setIconStore(IconStore(store.path()));
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "x");
+        click(item("addLookButton"));
+        QTRY_COMPARE(lookTabs().size(), 2);
+        click(lookTabs()[1]);
+        QVERIFY(QMetaObject::invokeMethod(item("keyEditor"), "useIcon", Q_ARG(QVariant, QUrl::fromLocalFile(src.filePath("p.png")))));
+        QVERIFY(keyOn("a", 3)->iconPath.isEmpty());
+        QVERIFY(keyOn("a", 3)->looks[0].iconPath.startsWith(store.path()));
+    }
+    void aLookIsRemovedFromItsTab()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "one");
+        click(item("addLookButton"));
+        click(item("addLookButton"));
+        QTRY_COMPARE(lookTabs().size(), 3);
+        click(lookTabs()[1]);
+        edit(item("labelField"), "two");
+        click(lookTabs()[2]);
+        edit(item("labelField"), "three");
+        QCOMPARE(lookOf(), 2);
+        click(item("removeLookButton")); // the one that is chosen, "three"
+        QTRY_COMPARE(lookTabs().size(), 2);
+        QVERIFY2(lookOf() < 2, "the chosen tab must still exist");
+        QCOMPARE(keyOn("a", 3)->looks.size(), 1);
+        QCOMPARE(keyOn("a", 3)->looks[0].text, QString("two"));
+        QCOMPARE(item("labelField")->property("text").toString(), lookOf() == 0 ? QString("one") : QString("two"));
+        click(lookTabs()[0]);
+        click(item("removeLookButton")); // the first one: the next takes its place
+        QTRY_COMPARE(lookTabs().size(), 1);
+        QCOMPARE(keyOn("a", 3)->text, QString("two"));
+        QVERIFY(keyOn("a", 3)->looks.isEmpty());
+        QVERIFY(!item("removeLookButton")->isVisible());
+    }
+    void thePressCanMoveOnToTheNextLook()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "x"); // a key with nothing on it at all is not kept
+        click(item("addLookButton"));
+        QTRY_VERIFY(item("cycleBox")->isVisible());
+        QVERIFY(!item("cycleBox")->property("checked").toBool());
+        click(item("cycleBox"));
+        QVERIFY(keyOn("a", 3)->cycle);
+        click(item("cycleBox"));
+        QVERIFY(!keyOn("a", 3)->cycle);
+        click(item("cycleBox"));
+        QTRY_VERIFY(keyOn("a", 3)->cycle);
+        // taking the last extra look away turns it off, and the box goes with the second look
+        click(item("removeLookButton"));
+        QTRY_VERIFY(!item("cycleBox")->isVisible());
+        QVERIFY(!keyOn("a", 3)->cycle);
+        // a key that cycles shows the state when it is selected again
+        click(item("addLookButton"));
+        QTRY_VERIFY(item("cycleBox")->isVisible());
+        QVERIFY(!item("cycleBox")->property("checked").toBool());
+        click(item("cycleBox"));
+        selectKey(4);
+        QTRY_VERIFY(!item("cycleBox")->isVisible());
+        selectKey(3);
+        QTRY_VERIFY(item("cycleBox")->property("checked").toBool());
+    }
+    void anotherKeyStartsOnItsFirstLook()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        click(item("addLookButton"));
+        QTRY_COMPARE(lookTabs().size(), 2);
+        click(lookTabs()[1]);
+        QCOMPARE(lookOf(), 1);
+        selectKey(4);
+        QCOMPARE(lookOf(), 0);
+        QCOMPARE(lookTabs().size(), 1);
+        // a key that has looks of its own starts on its first too, not on the number the last key was left on
+        selectKey(5);
+        edit(item("labelField"), "five");
+        click(item("addLookButton"));
+        QTRY_COMPARE(lookTabs().size(), 2);
+        click(lookTabs()[1]);
+        QCOMPARE(lookOf(), 1);
+        selectKey(3); // the same number of looks: only a reset can put the tab back on the first
+        QTRY_COMPARE(lookTabs().size(), 2);
+        QCOMPARE(lookOf(), 0);
+        selectKey(4);
+        selectKey(3); // and back: the tabs are as they were, on the first look
+        QCOMPARE(lookTabs().size(), 2);
+        QCOMPARE(lookOf(), 0);
+    }
+
     void thePageChoiceShowsForGotoAndFolder()
     {
         m_view = makeView();

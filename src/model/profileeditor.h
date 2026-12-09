@@ -173,16 +173,25 @@ public:
     // What the catalog knows an id as ({name, icon}); empty for an unknown one. Read once, on first use.
     QVariantMap appInfo(const QString &id) const;
 
-    Q_INVOKABLE QString setKeyText(int index, const QString &text);
-    Q_INVOKABLE QString setKeyIcon(int index, const QString &path);
+    // `look` is which look of the key the setter edits: 0 its own (the default), 1.. the ones added with addKeyLook. A key shows one look
+    // at a time on the deck (see DeckKeySpec::looks); at most eight, none on the large cell.
+    Q_INVOKABLE QString setKeyText(int index, const QString &text, int look = 0);
+    Q_INVOKABLE QString setKeyIcon(int index, const QString &path, int look = 0);
     // Imports a picture the user chose (any format Qt reads) as a 196x196 PNG in the icon store and uses it.
-    Q_INVOKABLE QString setKeyIconFromFile(int index, const QUrl &source);
+    Q_INVOKABLE QString setKeyIconFromFile(int index, const QUrl &source, int look = 0);
     // The large cell's background, shared by every page: a stored 458x196 PNG, a theme icon ("theme:name"), or empty.
     Q_INVOKABLE void setLargeCellPicture(const QString &path);
     Q_INVOKABLE QString setLargeCellPictureFromFile(const QUrl &source);
     Q_INVOKABLE QString setLargeCellThemeIcon(const QString &spec);
     // An icon from the desktop's theme (written theme:name); fallbacks are separated by |, as in theme:chromium|internet-web-browser.
-    Q_INVOKABLE QString setKeyThemeIcon(int index, const QString &spec);
+    Q_INVOKABLE QString setKeyThemeIcon(int index, const QString &spec, int look = 0);
+    // Adds an empty look to the key and returns its number (1..7), or -1 when there is no room or the key cannot have looks.
+    Q_INVOKABLE int addKeyLook(int index);
+    // Removes a look; the ones after it close up, and removing the key's own look (0) lets the next one take its place. Taking the last
+    // extra look away also turns the cycling off. The reason when it cannot be done.
+    Q_INVOKABLE QString removeKeyLook(int index, int look);
+    // Pressing the key moves on to its next look. Needs another look to move to.
+    Q_INVOKABLE QString setKeyCycle(int index, bool cycle);
     void setIconStore(const IconStore &store) { m_icons = store; }
 
     // Ready-made profiles: a list of {id, name, description}, and loading one. Loading replaces the pages, the start
@@ -245,6 +254,7 @@ Q_SIGNALS:
 private:
     DeckPage *selectedPageData();
     DeckKeySpec *keyForEdit(int index); // creates an empty entry when there is none
+    QString lookProblem(int index, int look) const;
     QString storeBinding(int index, int slot, const KeyBinding &binding); // checks the rules of the ways of pressing, then stores
     void tidy();
     // After a change: models and signals. keyIndex: >= 0 one cell changed; -1 the cells of the selected page changed;

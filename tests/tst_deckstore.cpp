@@ -779,6 +779,139 @@ private Q_SLOTS:
         QVERIFY(DeckStore::gestureLayoutFrom(DeckSettings()).isEmpty());
     }
 
+    // --- several looks on one key ------------------------------------------------------------------------------------
+    void aKeyCanHaveMoreLooksAndAskToCycleThroughThem()
+    {
+        const auto r = parseKey(J("{'index':3,'text':'Mic on','icon':'/a.png','looks':[{'text':'Mic off','icon':'/b.png'},{'text':'Muted'}],'cycle':true}"));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        const DeckKeySpec &k = r.settings.page[0];
+        QCOMPARE(k.looks.size(), 2);
+        QCOMPARE(k.looks[0].text, QString("Mic off"));
+        QCOMPARE(k.looks[0].iconPath, QString("/b.png"));
+        QCOMPARE(k.looks[1].text, QString("Muted"));
+        QVERIFY(k.looks[1].iconPath.isEmpty());
+        QVERIFY(k.cycle);
+        QCOMPARE(k.lookCount(), 3); // its own look and the two
+    }
+    void looksAreWrittenOnlyWhenSetAndReadBack()
+    {
+        DeckSettings s;
+        DeckKeySpec plain, many;
+        plain.index = 1;
+        plain.text = "x";
+        many.index = 2;
+        many.text = "a";
+        many.looks = {{"b", "/b.png"}, {"c", {}}};
+        many.cycle = true;
+        s.page = {plain, many};
+        const QJsonArray page = QJsonDocument::fromJson(DeckStore::serialize(s)).object()["page"].toArray();
+        QVERIFY(!page[0].toObject().contains("looks"));
+        QVERIFY(!page[0].toObject().contains("cycle"));
+        QCOMPARE(page[1].toObject()["looks"].toArray().size(), 2);
+        QCOMPARE(page[1].toObject()["cycle"].toBool(), true);
+        const auto back = DeckStore::parse(DeckStore::serialize(s));
+        QVERIFY2(back.ok(), qPrintable(back.error));
+        QVERIFY(back.settings == s);
+        // a look that is empty is kept as an empty look, written as {} and not as empty strings
+        s.page[1].looks = {{{}, {}}};
+        s.page[1].cycle = false;
+        QVERIFY(DeckStore::parse(DeckStore::serialize(s)).settings == s);
+        const QJsonObject empty = QJsonDocument::fromJson(DeckStore::serialize(s)).object()["page"].toArray()[1].toObject()["looks"].toArray()[0].toObject();
+        QVERIFY(empty.isEmpty());
+    }
+    void looksCountInEqualityButNotInWhatAPageShows()
+    {
+        DeckSettings a, b;
+        DeckKeySpec k;
+        k.index = 4;
+        k.text = "Go";
+        a.page = {k};
+        k.looks = {{"Other", {}}};
+        b.page = {k};
+        QVERIFY(!(a == b));
+        QVERIFY(DeckStore::samePageContent(a, b)); // only the key's current look is drawn
+        DeckSettings c = b;
+        c.page[0].cycle = true; // the same looks, but pressing now moves on
+        QVERIFY(!(b == c));
+    }
+    void badLooksAreRefusedWithAReason()
+    {
+        for (const char *bad : {"5", "'x'", "[5]", "[{'text':5}]", "[{'icon':[]}]", "{}", "null"}) {
+            const auto r = parseKey(J("{'index':3,'looks':") + J(bad) + "}");
+            QVERIFY2(!r.ok(), bad);
+            QVERIFY2(r.error.contains("key 3") && r.error.contains("look"), qPrintable(r.error));
+        }
+        // at most eight looks in all: the key's own and seven more
+        QByteArray many = "[";
+        for (int i = 0; i < 8; ++i)
+            many += J(i ? ",{'text':'x'}" : "{'text':'x'}");
+        many += "]";
+        const auto r = parseKey(J("{'index':3,'looks':") + many + "}");
+        QVERIFY(!r.ok());
+        QVERIFY2(r.error.contains("seven") || r.error.contains("7"), qPrintable(r.error));
+        QByteArray seven = "[";
+        for (int i = 0; i < 7; ++i)
+            seven += J(i ? ",{'text':'x'}" : "{'text':'x'}");
+        seven += "]";
+        QVERIFY(parseKey(J("{'index':3,'looks':") + seven + "}").ok());
+    }
+    void cycleNeedsAnotherLookAndIsABoolean()
+    {
+        QVERIFY(!parseKey(J("{'index':3,'text':'x','cycle':true}")).ok()); // nothing to cycle to
+        QVERIFY(parseKey(J("{'index':3,'text':'x','cycle':false}")).ok());
+        QVERIFY(!parseKey(J("{'index':3,'looks':[{'text':'y'}],'cycle':'yes'}")).ok());
+        const auto r = parseKey(J("{'index':3,'cycle':true}"));
+        QVERIFY2(!r.ok() && r.error.contains("cycle") && r.error.contains("key 3"), qPrintable(r.error));
+    }
+    void theLargeCellTakesNoLooks()
+    {
+        const auto r = parseKey(J("{'index':13,'looks':[{'text':'y'}]}"));
+        QVERIFY(!r.ok());
+        QVERIFY2(r.error.contains("large cell"), qPrintable(r.error));
+    }
+    void looksAreReadInProfilesToo()
+    {
+        const auto r = DeckStore::parseProfile(DeckStore::serializeProfile([] {
+            DeckProfile p;
+            DeckPage page;
+            page.id = "a";
+            DeckKeySpec k;
+            k.index = 2;
+            k.text = "one";
+            k.looks = {{"two", {}}};
+            k.cycle = true;
+            page.keys = {k};
+            p.pages = {page};
+            p.start = "a";
+            return p;
+        }()));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY(r.profile.pages[0].keys[0].cycle);
+        QCOMPARE(r.profile.pages[0].keys[0].looks.size(), 1);
+    }
+    void aKeyShowsTheLookItIsGivenAndKeepsItsActions()
+    {
+        DeckKeySpec k;
+        k.index = 5;
+        k.text = "Mic on";
+        k.iconPath = "/on.png";
+        k.looks = {{"Mic off", "/off.png"}, {"Muted", {}}};
+        k.action = *Action::fromCommandText("true");
+        k.longPress.action = *Action::fromCommandText("false");
+        QCOMPARE(k.lookCount(), 3);
+        const DeckKeySpec l0 = k.shownAs(0);
+        QCOMPARE(l0.text, QString("Mic on"));
+        const DeckKeySpec l1 = k.shownAs(1);
+        QCOMPARE(l1.text, QString("Mic off"));
+        QCOMPARE(l1.iconPath, QString("/off.png"));
+        QCOMPARE(k.shownAs(2).text, QString("Muted"));
+        QVERIFY(k.shownAs(2).iconPath.isEmpty()); // a look is the whole face: nothing is borrowed from look 1
+        QVERIFY(l1.action == k.action && l1.longPress == k.longPress); // what the key does does not change
+        QCOMPARE(k.shownAs(9).text, QString("Mic on")); // a look that is not there is look 1
+        QCOMPARE(k.shownAs(-1).text, QString("Mic on"));
+        QVERIFY(l1.looks.isEmpty() && !l1.cycle); // and the result is a plain key
+    }
+
     // --- the picture of a held key -------------------------------------------------------------------
     void aKeyWithAPictureHasAHighlightedLookOfTheSameSize()
     {

@@ -35,6 +35,11 @@ Rectangle {
     property int doubleAmount: 1
     property string doubleTarget: ""
     property bool hasGestures: false
+    // the key's looks: how many in all, the extra ones ({text, iconPath}) and whether pressing the key moves on to the next. The cell
+    // itself always shows look 1.
+    property int lookCount: 1
+    property var looks: []
+    property bool cycle: false
     property string gestureSummary: ""
     property bool hasContent: false
     property bool selected: false

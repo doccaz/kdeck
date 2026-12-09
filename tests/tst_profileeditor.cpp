@@ -642,6 +642,163 @@ private Q_SLOTS:
         QCOMPARE(e.largeCellText(), QString("mine")); // a personal setting, like the picture and the mode
     }
 
+    // --- several looks on one key -----------------------------------------------------------------------------------
+    void aKeyGetsMoreLooksAndEachHasItsOwnWordsAndPicture()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyText(3, "Mic on").isEmpty());
+        QVERIFY(e.setKeyIcon(3, "/on.png").isEmpty());
+        QCOMPARE(e.addKeyLook(3), 1);
+        QCOMPARE(e.addKeyLook(3), 2);
+        QVERIFY(e.setKeyText(3, "Mic off", 1).isEmpty());
+        QVERIFY(e.setKeyIcon(3, "/off.png", 1).isEmpty());
+        QVERIFY(e.setKeyThemeIcon(3, "microphone-sensitivity-muted", 2).isEmpty());
+        const DeckKeySpec *k = keyOf(e.profile(), "a", 3);
+        QVERIFY(k);
+        QCOMPARE(k->text, QString("Mic on")); // its own look is untouched
+        QCOMPARE(k->iconPath, QString("/on.png"));
+        QCOMPARE(k->looks.size(), 2);
+        QCOMPARE(k->looks[0].text, QString("Mic off"));
+        QCOMPARE(k->looks[0].iconPath, QString("/off.png"));
+        QVERIFY(k->looks[1].text.isEmpty());
+        QCOMPARE(k->looks[1].iconPath, QString("theme:microphone-sensitivity-muted"));
+        // the model, for the panel
+        QCOMPARE(role(e.keys(), 3, "lookCount").toInt(), 3);
+        const QVariantList looks = role(e.keys(), 3, "looks").toList();
+        QCOMPARE(looks.size(), 2);
+        QCOMPARE(looks[0].toMap()["text"].toString(), QString("Mic off"));
+        QCOMPARE(looks[1].toMap()["iconPath"].toString(), QString("theme:microphone-sensitivity-muted"));
+        QCOMPARE(role(e.keys(), 4, "lookCount").toInt(), 1);
+        QVERIFY(e.dirty());
+        QVERIFY(DeckStore::parseProfile(DeckStore::serializeProfile(e.profile())).ok());
+    }
+    void aKeyHasAtMostEightLooksAndTheLargeCellNone()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        for (int i = 1; i <= 7; ++i)
+            QCOMPARE(e.addKeyLook(2), i);
+        QCOMPARE(e.addKeyLook(2), -1); // an eighth
+        QCOMPARE(keyOf(e.profile(), "a", 2)->looks.size(), 7);
+        QCOMPARE(e.addKeyLook(13), -1);
+        QVERIFY(e.setKeyText(13, "x", 1).contains("large cell"));
+        QCOMPARE(e.addKeyLook(14), -1);
+        QCOMPARE(e.addKeyLook(-1), -1);
+        QVERIFY(DeckStore::parseProfile(DeckStore::serializeProfile(e.profile())).ok());
+    }
+    void aLookThatIsNotThereCannotBeEdited()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyText(3, "x").isEmpty());
+        QVERIFY(!e.setKeyText(3, "y", 1).isEmpty()); // no look 2 yet
+        QVERIFY(!e.setKeyIcon(3, "/y.png", 2).isEmpty());
+        QVERIFY(!e.setKeyText(3, "y", -1).isEmpty());
+        QCOMPARE(e.addKeyLook(3), 1);
+        QVERIFY(e.setKeyText(3, "y", 1).isEmpty());
+        QVERIFY(!e.setKeyText(3, "z", 2).isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 3)->text, QString("x"));
+    }
+    void aKeyThatOnlyHasAnExtraLookIsNotBlank()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QCOMPARE(e.addKeyLook(6), 1); // an empty own look and an empty second one
+        QVERIFY(e.setKeyText(6, "second", 1).isEmpty());
+        const DeckKeySpec *k = keyOf(e.profile(), "a", 6);
+        QVERIFY2(k != nullptr, "tidy() threw the key away");
+        QCOMPARE(role(e.keys(), 6, "hasContent").toBool(), true);
+        // and a swap with an empty place moves it whole
+        e.moveKey(6, 8);
+        QVERIFY(keyOf(e.profile(), "a", 8) && keyOf(e.profile(), "a", 8)->looks.size() == 1);
+        QVERIFY(keyOf(e.profile(), "a", 6) == nullptr);
+    }
+    void aKeyCyclesOnlyWhileItHasAnotherLook()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyText(3, "x").isEmpty());
+        QVERIFY(e.setKeyCycle(3, true).contains("look")); // nothing to cycle to: the reason
+        QVERIFY(!keyOf(e.profile(), "a", 3)->cycle);
+        QCOMPARE(e.addKeyLook(3), 1);
+        QVERIFY(e.setKeyCycle(3, true).isEmpty());
+        QCOMPARE(role(e.keys(), 3, "cycle").toBool(), true);
+        QVERIFY(e.setKeyCycle(3, false).isEmpty());
+        QVERIFY(e.setKeyCycle(3, true).isEmpty());
+        // taking the last extra look away takes the cycling with it: otherwise the profile would not be valid
+        QVERIFY(e.removeKeyLook(3, 1).isEmpty());
+        QVERIFY(!keyOf(e.profile(), "a", 3)->cycle);
+        QVERIFY(DeckStore::parseProfile(DeckStore::serializeProfile(e.profile())).ok());
+        QVERIFY(!e.setKeyCycle(13, true).isEmpty());
+        QVERIFY(!e.setKeyCycle(99, true).isEmpty());
+    }
+    void aLookIsRemovedAndTheOthersCloseUp()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyText(3, "one").isEmpty());
+        e.addKeyLook(3);
+        e.addKeyLook(3);
+        QVERIFY(e.setKeyText(3, "two", 1).isEmpty());
+        QVERIFY(e.setKeyText(3, "three", 2).isEmpty());
+        QVERIFY(e.setKeyCycle(3, true).isEmpty());
+        QVERIFY(e.removeKeyLook(3, 1).isEmpty()); // "two" goes
+        QCOMPARE(keyOf(e.profile(), "a", 3)->looks.size(), 1);
+        QCOMPARE(keyOf(e.profile(), "a", 3)->looks[0].text, QString("three"));
+        QVERIFY(keyOf(e.profile(), "a", 3)->cycle); // one extra look is left: still cycles
+        // the key's own look can go too: the next one takes its place, words and picture
+        e.addKeyLook(3);
+        QVERIFY(e.setKeyText(3, "four", 2).isEmpty());
+        QVERIFY(e.setKeyIcon(3, "/three.png", 1).isEmpty());
+        QVERIFY(e.setKeyIcon(3, "/four.png", 2).isEmpty());
+        QVERIFY(e.setKeyIcon(3, "/own.png").isEmpty());
+        QVERIFY(e.removeKeyLook(3, 0).isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 3)->text, QString("three"));
+        QCOMPARE(keyOf(e.profile(), "a", 3)->iconPath, QString("/three.png"));
+        QCOMPARE(keyOf(e.profile(), "a", 3)->looks.size(), 1);
+        QCOMPARE(keyOf(e.profile(), "a", 3)->looks[0].text, QString("four"));
+        QCOMPARE(keyOf(e.profile(), "a", 3)->looks[0].iconPath, QString("/four.png"));
+        // a look that is not there cannot be removed, on a key that has looks
+        QVERIFY(!e.removeKeyLook(3, 5).isEmpty());
+        QVERIFY(!e.removeKeyLook(3, -1).isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 3)->looks.size(), 1);
+        // a middle look goes and the ones around it stay in order
+        e.addKeyLook(3);
+        e.addKeyLook(3);
+        QVERIFY(e.setKeyText(3, "five", 2).isEmpty());
+        QVERIFY(e.setKeyText(3, "six", 3).isEmpty());
+        QVERIFY(e.removeKeyLook(3, 2).isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 3)->looks.size(), 2);
+        QCOMPARE(keyOf(e.profile(), "a", 3)->looks[0].text, QString("four"));
+        QCOMPARE(keyOf(e.profile(), "a", 3)->looks[1].text, QString("six"));
+        QVERIFY(e.removeKeyLook(3, 2).isEmpty());
+        // a key with one look has nothing to remove
+        QVERIFY(e.removeKeyLook(3, 1).isEmpty());
+        QVERIFY(!e.removeKeyLook(3, 0).isEmpty());
+        QVERIFY(!e.removeKeyLook(3, 5).isEmpty());
+        QVERIFY(!e.removeKeyLook(99, 1).isEmpty());
+    }
+    void clearingAKeyTakesItsLooksWithIt()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.addKeyLook(3);
+        QVERIFY(e.setKeyText(3, "x", 1).isEmpty());
+        e.clearKey(3);
+        QVERIFY(keyOf(e.profile(), "a", 3) == nullptr);
+        QVERIFY(!e.dirty());
+    }
+    void editingALookTellsThePanelAboutThatKeyOnly()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QSignalSpy rows(e.keys(), &QAbstractItemModel::dataChanged);
+        e.addKeyLook(5);
+        QVERIFY(rows.count() >= 1);
+        QCOMPARE(rows.last()[0].toModelIndex().row(), 5);
+    }
+
     void outOfRangeSettingsAreClamped()
     {
         ProfileEditor e;

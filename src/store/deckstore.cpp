@@ -165,6 +165,45 @@ bool parseKeys(const QJsonArray &array, QList<DeckKeySpec> *out, QString *err)
             return false;
         if (k.contains(QLatin1String("double")) && !parseBinding(k[QLatin1String("double")], &spec.doublePress, err, spec.index, QStringLiteral("double press action")))
             return false;
+        if (k.contains(QLatin1String("looks"))) {
+            const QJsonValue lv = k[QLatin1String("looks")];
+            if (!lv.isArray()) {
+                *err = QStringLiteral("key %1: looks must be a list of {text, icon}").arg(spec.index);
+                return false;
+            }
+            if (lv.toArray().size() > DeckKeySpec::MaxExtraLooks) {
+                *err = QStringLiteral("key %1: at most seven more looks").arg(spec.index);
+                return false;
+            }
+            for (const QJsonValue &fv : lv.toArray()) {
+                const QJsonObject fo = fv.toObject();
+                KeyFace face;
+                const bool textOk = !fo.contains(QLatin1String("text")) || fo[QLatin1String("text")].isString();
+                const bool iconOk = !fo.contains(QLatin1String("icon")) || fo[QLatin1String("icon")].isString();
+                if (!fv.isObject() || !textOk || !iconOk) {
+                    *err = QStringLiteral("key %1: every look must be {text, icon} with strings").arg(spec.index);
+                    return false;
+                }
+                face.text = fo[QLatin1String("text")].toString();
+                face.iconPath = fo[QLatin1String("icon")].toString();
+                spec.looks.append(face);
+            }
+            if (!spec.looks.isEmpty() && spec.index == D200::LargeCellIndex) {
+                *err = QStringLiteral("key %1 is the large cell: it takes no looks").arg(spec.index);
+                return false;
+            }
+        }
+        if (k.contains(QLatin1String("cycle"))) {
+            if (!k[QLatin1String("cycle")].isBool()) {
+                *err = QStringLiteral("key %1: cycle must be true or false").arg(spec.index);
+                return false;
+            }
+            spec.cycle = k[QLatin1String("cycle")].toBool();
+            if (spec.cycle && spec.looks.isEmpty()) {
+                *err = QStringLiteral("key %1: cycle needs at least one more look").arg(spec.index);
+                return false;
+            }
+        }
         if (!spec.longPress.isEmpty() || !spec.doublePress.isEmpty()) {
             // A key that waits to find out how it was pressed acts when it comes up, so there is nothing left to hold
             if (spec.index == D200::LargeCellIndex) {
@@ -380,6 +419,20 @@ QJsonArray keysToJson(const QList<DeckKeySpec> &keys)
         normal.nav = k.nav;
         if (!normal.isEmpty())
             o.insert(QStringLiteral("action"), bindingToJson(normal));
+        if (!k.looks.isEmpty()) {
+            QJsonArray faces;
+            for (const KeyFace &f : k.looks) {
+                QJsonObject fo;
+                if (!f.text.isEmpty())
+                    fo.insert(QStringLiteral("text"), f.text);
+                if (!f.iconPath.isEmpty())
+                    fo.insert(QStringLiteral("icon"), f.iconPath);
+                faces.append(fo);
+            }
+            o.insert(QStringLiteral("looks"), faces);
+        }
+        if (k.cycle)
+            o.insert(QStringLiteral("cycle"), true);
         if (!k.longPress.isEmpty())
             o.insert(QStringLiteral("long"), bindingToJson(k.longPress));
         if (!k.doublePress.isEmpty())

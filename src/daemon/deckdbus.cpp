@@ -28,6 +28,7 @@ DeckDBus::DeckDBus(DeckService *service, QObject *parent)
     connect(service, &DeckService::currentPageChanged, this, [this] { notify({{QStringLiteral("CurrentPage"), currentPage()}}); });
     connect(service, &DeckService::lastErrorChanged, this, [this] { notify({{QStringLiteral("LastError"), lastError()}}); });
     connect(service, &DeckService::buttonEvent, this, [this](const D200::ButtonEvent &e) { Q_EMIT KeyEvent(e.index, e.pressed); });
+    connect(service, &DeckService::keyLookChanged, this, &DeckDBus::KeyLookChanged);
 }
 
 bool DeckDBus::exportObject(const QDBusConnection &bus)
@@ -123,6 +124,37 @@ bool DeckDBus::SetProfile(const QString &json)
 void DeckDBus::ActiveWindowChanged(const QString &desktopFile, const QString &windowClass, const QString &caption)
 {
     m_service->windowChanged(desktopFile, windowClass, caption);
+}
+
+bool DeckDBus::SetKeyLook(const QString &page, int index, int look)
+{
+    const DeckPage *p = m_service->profile().page(page);
+    if (!p) {
+        sendErrorReply(QDBusError::InvalidArgs, QStringLiteral("there is no page \"%1\"").arg(page));
+        return false;
+    }
+    const DeckKeySpec *key = nullptr;
+    for (const DeckKeySpec &k : p->keys)
+        if (k.index == index)
+            key = &k;
+    if (!key) {
+        sendErrorReply(QDBusError::InvalidArgs, QStringLiteral("page \"%1\" has no key %2").arg(page).arg(index));
+        return false;
+    }
+    if (key->lookCount() < 2) {
+        sendErrorReply(QDBusError::InvalidArgs, QStringLiteral("key %1 of page \"%2\" has no looks").arg(index).arg(page));
+        return false;
+    }
+    if (look < 0 || look >= key->lookCount()) {
+        sendErrorReply(QDBusError::InvalidArgs, QStringLiteral("key %1 has looks 0..%2, not %3 (that look does not exist)").arg(index).arg(key->lookCount() - 1).arg(look));
+        return false;
+    }
+    return m_service->setKeyLook(page, index, look);
+}
+
+int DeckDBus::KeyLook(const QString &page, int index)
+{
+    return m_service->keyLook(page, index);
 }
 
 bool DeckDBus::GoToPage(const QString &id)
