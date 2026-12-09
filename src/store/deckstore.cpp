@@ -488,9 +488,14 @@ bool showsSomething(const DeckKeySpec &k)
     return k.index < D200::ButtonCount && (!k.text.isEmpty() || !k.iconPath.isEmpty());
 }
 
-QString contentName(const QByteArray &png)
+// The file a key's picture is sent in: made from the picture AND the key's number, so no two keys ever share a file. On the real deck
+// a partial update in which one key started using a file that another key stopped using left the first key black (seen 2026-12-08:
+// the same Prev picture moving from key 10 to key 0), as if the deck took a key's old file away when it replaced that key's picture.
+// A file nobody else uses cannot be taken from under anyone.
+QString contentName(const QByteArray &png, int index)
 {
-    return QString::fromLatin1(QCryptographicHash::hash(png, QCryptographicHash::Sha1).toHex().left(16)) + QStringLiteral(".png");
+    return QString::fromLatin1(QCryptographicHash::hash(png, QCryptographicHash::Sha1).toHex().left(16)) + QLatin1Char('_')
+        + QString::number(index) + QStringLiteral(".png");
 }
 
 // Solid black, the size of a key; built once.
@@ -544,7 +549,7 @@ D200::PageKey DeckStore::pressedLook(const D200::PageKey &key)
     out.index = key.index;
     out.text = key.text; // the deck draws it over the picture, as it does for the key itself
     out.iconData = png;
-    out.iconName = contentName(png);
+    out.iconName = contentName(png, key.index);
     return out;
 }
 
@@ -561,7 +566,7 @@ DeckStore::PageResult DeckStore::toPageKeys(const DeckSettings &s)
         const DeckKeySpec *k = byIndex[i];
         if (!k) {
             key.iconData = blankIcon();
-            key.iconName = contentName(key.iconData);
+            key.iconName = contentName(key.iconData, i);
         } else {
             key.text = k->text;
             if (isThemeIcon(k->iconPath)) {
@@ -569,7 +574,7 @@ DeckStore::PageResult DeckStore::toPageKeys(const DeckSettings &s)
                 const QByteArray png = renderThemeIcon(k->iconPath, !k->text.isEmpty());
                 if (!png.isEmpty()) {
                     key.iconData = png;
-                    key.iconName = contentName(png);
+                    key.iconName = contentName(png, i);
                 }
             } else if (!k->iconPath.isEmpty()) {
                 QFile f(k->iconPath);
@@ -579,7 +584,7 @@ DeckStore::PageResult DeckStore::toPageKeys(const DeckSettings &s)
                 if (!data.startsWith(PngMagic))
                     return {{}, QStringLiteral("icon %1 is not a PNG file").arg(k->iconPath)};
                 key.iconData = data;
-                key.iconName = contentName(data);
+                key.iconName = contentName(data, i);
             }
             // The deck draws Text on the bottom edge and has no spacing field. Draw the words into the picture
             // instead, and leave Text empty so it does not draw a second line on the edge. Size 10 of the deck's
@@ -590,7 +595,7 @@ DeckStore::PageResult DeckStore::toPageKeys(const DeckSettings &s)
                 const QByteArray painted = paintKeyLabel(key.iconData, key.text, pixels, s.labelStyle.color, s.labelInset);
                 if (!painted.isEmpty() && painted != key.iconData) {
                     key.iconData = painted;
-                    key.iconName = contentName(painted);
+                    key.iconName = contentName(painted, i);
                     key.text.clear();
                 }
             }
@@ -609,7 +614,7 @@ DeckStore::PageResult DeckStore::toPageKeys(const DeckSettings &s)
         if (k.index == D200::LargeCellIndex)
             corner = k.text;
     big.iconData = paintLargeCellLabel(big.iconData, corner, s.largeCellLabelSize, s.labelStyle.color, s.labelInset);
-    big.iconName = contentName(big.iconData);
+    big.iconName = contentName(big.iconData, D200::LargeCellIndex);
     r.keys.append(big);
     return r;
 }

@@ -449,9 +449,10 @@ private Q_SLOTS:
         QCOMPARE(img.size(), QSize(196, 196));
         QCOMPARE(img.pixelColor(0, 0), QColor(Qt::black));
         QCOMPARE(img.pixelColor(100, 100), QColor(Qt::black));
-        for (int i = 0; i < D200::ButtonCount; ++i) // every blank is the same zip entry
+        for (int i = 0; i < D200::ButtonCount; ++i) // every blank is the same picture, but each key has its own file
             if (i != 3) {
-                QCOMPARE(r.keys[i].iconName, blank.iconName);
+                if (i != 4)
+                    QVERIFY(r.keys[i].iconName != blank.iconName);
                 QCOMPARE(r.keys[i].iconData, blank.iconData);
             }
         QVERIFY(D200::buildPageZip(r.keys).error.isEmpty());
@@ -490,9 +491,12 @@ private Q_SLOTS:
         QVERIFY2(r.ok(), qPrintable(r.error));
         QCOMPARE(r.keys[0].iconData, png);
         QVERIFY(r.keys[0].iconName.endsWith(".png"));
-        QCOMPARE(r.keys[0].iconName, QString(QCryptographicHash::hash(png, QCryptographicHash::Sha1).toHex().left(16)) + ".png");
+        // made from the picture's content and the key's number
+        QCOMPARE(r.keys[0].iconName, QString(QCryptographicHash::hash(png, QCryptographicHash::Sha1).toHex().left(16)) + "_0.png");
     }
-    void identicalFilesShareANameAndDifferentOnesDoNot()
+    // The deck was seen to leave a key black when one key started using a picture file that another key stopped using in the same
+    // update (2026-12-08, user watching). So no two keys ever share a file: the name holds the key's number.
+    void identicalPicturesOnDifferentKeysGetTheirOwnFiles()
     {
         QTemporaryDir d;
         writeFile(d.filePath("a.png"), fakePng("same"));
@@ -502,9 +506,40 @@ private Q_SLOTS:
         s.page = {{0, {}, d.filePath("a.png")}, {1, {}, d.filePath("b.png")}, {2, {}, d.filePath("c.png")}};
         const auto r = DeckStore::toPageKeys(s);
         QVERIFY2(r.ok(), qPrintable(r.error));
-        QCOMPARE(r.keys[0].iconName, r.keys[1].iconName);
+        QCOMPARE(r.keys[0].iconData, r.keys[1].iconData); // the same picture ...
+        QVERIFY(r.keys[0].iconName != r.keys[1].iconName); // ... in two files
         QVERIFY(r.keys[0].iconName != r.keys[2].iconName);
         QVERIFY(D200::buildPageZip(r.keys).error.isEmpty()); // the zip builder accepts the result
+    }
+    void noTwoKeysOfAPageShareAFileNameEvenWhenAllLookAlike()
+    {
+        // thirteen empty keys and the large cell: fourteen files, none shared
+        const auto r = DeckStore::toPageKeys(DeckSettings());
+        QVERIFY(r.ok());
+        QSet<QString> names;
+        for (const auto &k : r.keys) {
+            QVERIFY2(!names.contains(k.iconName), qPrintable(k.iconName));
+            names.insert(k.iconName);
+        }
+        QCOMPARE(names.size(), D200::ButtonCount + 1);
+        // the file made for a key is the same every time, and differs from the one made for another key
+        QCOMPARE(DeckStore::toPageKeys(DeckSettings()).keys[5].iconName, r.keys[5].iconName);
+    }
+    void aKeysLitPictureHasItsOwnFileToo()
+    {
+        QTemporaryDir d;
+        QImage img(196, 196, QImage::Format_RGB32);
+        img.fill(QColor(30, 60, 160));
+        QVERIFY(img.save(d.filePath("a.png")));
+        DeckSettings s;
+        s.page = {{2, {}, d.filePath("a.png")}, {7, {}, d.filePath("a.png")}};
+        const auto keys = DeckStore::toPageKeys(s).keys;
+        const auto look2 = DeckStore::pressedLook(keys[2]);
+        const auto look7 = DeckStore::pressedLook(keys[7]);
+        QCOMPARE(look2.iconData, look7.iconData);
+        QVERIFY(look2.iconName != look7.iconName);
+        QVERIFY(look2.iconName != keys[2].iconName);
+        QVERIFY(look2.iconName != keys[7].iconName);
     }
     // "theme:name" icons come from the desktop's icon theme. Without a graphical application (this test binary has none)
     // there is no theme to ask, so the key simply shows its label: never an error, never a crash.

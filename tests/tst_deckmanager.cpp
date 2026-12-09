@@ -331,9 +331,9 @@ private Q_SLOTS:
         int icons = 0;
         for (const QString &e : entries)
             icons += e.startsWith("icons/");
-        // With a graphical application (this test has one) each labelled key's text is painted into its own picture, so the two
-        // labelled keys ("Mute", "Cam"), the blank shared by the other eleven keys and the large cell's picture make four.
-        QCOMPARE(icons, 4);
+        // With a graphical application (this test has one) each labelled key's text is painted into its own picture. Every key has its
+        // own file, also the eleven blank ones, which share no file (see DeckStore::toPageKeys), and so does the large cell: fourteen.
+        QCOMPARE(icons, 14);
         const QString bigName = DeckStore::toPageKeys(withPage()).keys.last().iconName;
         QVERIFY2(entries.contains("icons/" + bigName), qPrintable(entries.join(",")));
     }
@@ -682,8 +682,10 @@ private Q_SLOTS:
         s.page.clear(); // nothing left to draw
         m.setSettings(s);
         QCOMPARE(commands(f->written), (QList<quint16>{D200::PartialUpdateButtons}));
-        // both keys that showed something go back to the shared blank
-        QCOMPARE(uploadedIcons(f->written, D200::PartialUpdateButtons), (QStringList{iconOf(s, 0)}));
+        // both keys that showed something go back to a blank, each in its own file
+        QStringList blanks{iconOf(s, 0), iconOf(s, 1)};
+        blanks.sort();
+        QCOMPARE(uploadedIcons(f->written, D200::PartialUpdateButtons), blanks);
         f->written.clear();
         m.setSettings(s); // and then it stays quiet
         QVERIFY(f->written.isEmpty());
@@ -1417,6 +1419,71 @@ private Q_SLOTS:
         f->inject(keyReport(9, false));
         QCOMPARE(uploadedKeys(f->written, Partial).size(), 2); // the highlight and column 0, nothing else yet
         QTRY_VERIFY_WITH_TIMEOUT(deckShows(f->written).value(4) == iconOf(next, 4), 3000);
+    }
+    // What the deck was seen to do wrong (2026-12-08): page one shows picture P on key 10, page two shows P on key 0 and something
+    // else on key 10. Going to page two leaves key 0 black on the real deck when both keys use one picture file in one update.
+    void aPictureThatMovesToAnotherKeyIsNeverSharedWithTheKeyThatLetsGoOfIt()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        DeckSettings one = picturePage();
+        one.page[10].iconPath = iconFile(200); // key 10 shows picture 200
+        one.feedback.transitionMs = 30;
+        m.setSettings(one);
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        auto *f = w.last();
+        f->written.clear();
+        DeckSettings two = one;
+        two.page[0].iconPath = iconFile(200); // key 0 now shows the picture key 10 showed
+        two.page[10].iconPath = iconFile(201);
+        m.setSettings(two, Nav::Navigation);
+        QTRY_VERIFY_WITH_TIMEOUT(deckShows(f->written).value(10) == iconOf(two, 10), 3000);
+        const auto sent = uploadedKeys(f->written, Partial);
+        QVERIFY(!sent.isEmpty());
+        // the file key 10 had before is not the file key 0 gets now: nothing for the deck to take away from under it
+        QVERIFY(iconOf(one, 10) != iconOf(two, 0));
+        for (const auto &upload : sent)
+            if (upload.contains(0))
+                QCOMPARE(upload[0], iconOf(two, 0));
+        QCOMPARE(deckShows(f->written)[0], iconOf(two, 0));
+    }
+    void noTwoKeysEverShowTheSameFileOnTheDeckWhateverIsDone()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        DeckSettings s = picturePage(0, 3);
+        for (int i = 0; i < 3; ++i)
+            s.page[i].iconPath = iconFile(300); // three keys with one picture
+        s.feedback.transitionMs = 30;
+        m.setSettings(s);
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        auto *f = w.last();
+        auto unique = [&] {
+            const QMap<int, QString> shown = deckShows(f->written);
+            QSet<QString> names;
+            for (auto it = shown.cbegin(); it != shown.cend(); ++it) {
+                if (names.contains(it.value()))
+                    return false;
+                names.insert(it.value());
+            }
+            return true;
+        };
+        QVERIFY(unique());
+        s.page[1].iconPath = iconFile(301); // one of the three changes
+        m.setSettings(s);
+        QVERIFY(unique());
+        f->inject(keyReport(0, true)); // a lit key
+        QVERIFY(unique());
+        f->inject(keyReport(0, false));
+        QTest::qWait(150);
+        QVERIFY(unique());
+        s.page[2].iconPath = iconFile(302);
+        m.setSettings(s, Nav::Navigation);
+        QTest::qWait(300);
+        QVERIFY(unique());
+        QCOMPARE(deckShows(f->written)[0], iconOf(s, 0));
     }
     void aKeyLitWhenTheWipeStartsIsDrawnWithItsColumnAndNotPutBackAfterwards()
     {

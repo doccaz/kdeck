@@ -72,6 +72,29 @@ private Q_SLOTS:
         QVERIFY(themeIconNames("theme:").isEmpty());
         QVERIFY(themeIconNames("/x.png").isEmpty());
     }
+    // Every key has a file of its own, also when two keys show the same theme icon or the same words (the deck left a key black
+    // when one key took over a file another one let go of; see DeckStore::toPageKeys).
+    void twoKeysWithTheSameThemeIconOrTheSameLabelGetTheirOwnFiles()
+    {
+        DeckSettings s;
+        DeckKeySpec a, b, c, d;
+        a.index = 3;
+        a.iconPath = "theme:color-icon";
+        b.index = 8;
+        b.iconPath = "theme:color-icon";
+        c.index = 4;
+        c.text = "Same"; // a label painted into a black picture, with no icon at all
+        d.index = 9;
+        d.text = "Same";
+        s.page = {a, b, c, d};
+        const auto keys = DeckStore::toPageKeys(s).keys;
+        QVERIFY(!keys[3].iconData.isEmpty());
+        QCOMPARE(keys[3].iconData, keys[8].iconData); // the same picture ...
+        QVERIFY(keys[3].iconName != keys[8].iconName); // ... in two files
+        QVERIFY(!keys[4].iconData.isEmpty()); // this binary has a graphical application, so the label is painted
+        QCOMPARE(keys[4].iconData, keys[9].iconData);
+        QVERIFY(keys[4].iconName != keys[9].iconName);
+    }
     void anIconIsDrawnOnABlackKeyPicture()
     {
         const QImage img = decode(renderThemeIcon("theme:color-icon", false));
