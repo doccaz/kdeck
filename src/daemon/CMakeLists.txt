@@ -13,6 +13,16 @@ find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Widgets)
 find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS CoreAddons DBusAddons I18n Notifications StatusNotifierItem)
 # Compiles and installs every po/<language>/kdeck.po (nothing happens until a translation is added). See docs/translating.md.
 ki18n_install(${CMAKE_SOURCE_DIR}/po)
+# The QML text of the control panel is looked up by KCMUtils in a catalogue named after the plugin (kcm_kdeck), not after the program
+# (kdeck, which the daemon and the C++ text use). There is one template, so every compiled catalogue is installed a second time under
+# that name. (A new language is noticed when CMake runs again.) Checked by tst_kcmdomain and by the install_layout test.
+file(GLOB KDECK_LANGUAGE_CATALOGUES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/po/*/kdeck.po)
+foreach(po ${KDECK_LANGUAGE_CATALOGUES})
+    get_filename_component(language_dir ${po} DIRECTORY)
+    get_filename_component(language ${language_dir} NAME)
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/locale/${language}/LC_MESSAGES/kdeck.mo
+            DESTINATION ${KDE_INSTALL_LOCALEDIR}/${language}/LC_MESSAGES RENAME kcm_kdeck.mo)
+endforeach()
 
 add_executable(kdeck-daemon main.cpp)
 target_compile_definitions(kdeck-daemon PRIVATE KDECK_VERSION="${PROJECT_VERSION}"
@@ -26,6 +36,7 @@ install(TARGETS kdeck-daemon ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 install(FILES ${CMAKE_SOURCE_DIR}/data/kdeck-tracker.js DESTINATION ${KDE_INSTALL_DATADIR}/kdeck)
 install(FILES ${CMAKE_SOURCE_DIR}/data/kdeck.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})
 install(FILES ${CMAKE_SOURCE_DIR}/data/org.kde.kdeck.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+install(FILES ${CMAKE_SOURCE_DIR}/data/org.kde.kdeck.metainfo.xml DESTINATION ${KDE_INSTALL_METAINFODIR})
 configure_file(${CMAKE_SOURCE_DIR}/data/kdeck-daemon.service.in ${CMAKE_BINARY_DIR}/kdeck-daemon.service @ONLY)
 install(FILES ${CMAKE_BINARY_DIR}/kdeck-daemon.service DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR})
 install(FILES ${CMAKE_SOURCE_DIR}/data/icons/kdeck.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps)

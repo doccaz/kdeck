@@ -17,6 +17,20 @@ msgmerge -U po/pt_BR/kdeck.po po/kdeck.pot                # an existing one, aft
 KDE one). Some messages have a context (`msgctxt`), a note for the translator that says where the text appears; the `%1`, `%2` in a
 message are filled in with values at run time and must be kept.
 
+## Two names for one catalogue
+
+The program's own text (the daemon, and all C++ code, including the reasons the panel shows when an edit is refused) is looked up in the
+catalogue **`kdeck`**. The QML text of the control panel is looked up by System Settings in a catalogue named after the plugin,
+**`kcm_kdeck`**, and in no other: a catalogue installed only as `kdeck.mo` never reaches it, and nothing says so. There is one template and one
+`po/<language>/kdeck.po` per language; the build installs the compiled file twice, as `kdeck.mo` and as `kcm_kdeck.mo` (`src/daemon/CMakeLists.txt`).
+`tst_kcmdomain` (which loads the real panel plugin) and the `install_layout` test guard this.
+
+## Languages
+
+Brazilian Portuguese (`po/pt_BR/kdeck.po`) is complete (all of the template). Its terms: *tecla* for a key, *página*, *aparência* for a look,
+*rótulo* for a label, *célula grande* for the large cell, *cena* and *entrada* for an OBS scene and input; "o deck" is the device. The
+words of the macro and key syntax stay in English because they are typed and parsed (`wait`, `click`, `left`, `ctrl+z`).
+
 ## Trying it
 
 ```sh

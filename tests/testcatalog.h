@@ -15,10 +15,26 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <QString>
+#include <clocale>
+#include <cstring>
 
 namespace TestCatalog {
 
 inline bool available() { return !QStandardPaths::findExecutable(QStringLiteral("msgfmt")).isEmpty(); }
+
+// Why a test of the translations cannot run here, or nothing when it can. gettext ignores the language list (LANGUAGE, and so
+// KLocalizedString::setLanguages) when the process's locale is C or POSIX, which is what a package build or a bare container has: the
+// program then shows English, which is right, but a test that expects another language cannot see it. Run with a real locale
+// (LC_ALL=en_US.UTF-8) to run these tests.
+inline QString cannotRun()
+{
+    if (!available())
+        return QStringLiteral("msgfmt is needed");
+    const char *now = std::setlocale(LC_MESSAGES, "");
+    if (!now || std::strcmp(now, "C") == 0 || std::strcmp(now, "POSIX") == 0)
+        return QStringLiteral("the process has the C locale, where gettext ignores the language list (run with LC_ALL=en_US.UTF-8)");
+    return {};
+}
 
 // Returns false and says why in *why when the catalog could not be made.
 inline bool use(const QString &dir, const QString &language, const QList<QPair<QString, QString>> &pairs, QString *why)

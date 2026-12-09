@@ -1,0 +1,36 @@
+version = 1
+SPDX-PackageName = "kdeck"
+
+# Desktop, service and metadata files, the presets and the project's notes and documents are CC0 (KDE's convention for non-code data).
+[[annotations]]
+path = [
+    "data/org.kde.kdeck.desktop",
+    "data/org.kde.kdeck.metainfo.xml",
+    "data/kdeck.notifyrc",
+    "data/kdeck-daemon.service.in",
+    "data/70-ulanzi-d200.rules",
+    "data/presets/*.json",
+    "src/kcm/kcm_kdeck.json",
+    ".gitignore",
+    "CLAUDE.md",
+    "PLAN.md",
+    "README.md",
+    "docs/**",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 KDeck contributors"
+SPDX-License-Identifier = "CC0-1.0"
+
+# The packaging files are the packager's own.
+[[annotations]]
+path = ["packaging/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Erico Mendonca"
+SPDX-License-Identifier = "CC0-1.0"
+
+# Translations carry the licence of the program they translate.
+[[annotations]]
+path = ["po/**/*.po"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 KDeck contributors"
+SPDX-License-Identifier = "GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL"

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 KDeck contributors
+SPDX-License-Identifier: CC0-1.0
+-->
+<component type="addon">
+  <id>org.kde.kdeck</id>
+  <extends>org.kde.systemsettings</extends>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL</project_license>
+  <name>KDeck</name>
+  <summary>Pages of keys, actions and OBS Studio control for the Ulanzi Stream Deck D200</summary>
+  <description>
+    <p>KDeck adds a "Streamdeck" page to System Settings and a tray daemon that drives the Ulanzi D200 stream controller on Linux. It is an independent project, not affiliated with Ulanzi.</p>
+    <ul>
+      <li>Pages of keys with your own labels and pictures, page keys and folders, and pages that follow the focused application</li>
+      <li>Key actions: key combinations, mouse clicks and scrolling, commands, macros, typed text, web addresses, applications, notifications</li>
+      <li>A key can mean three things: pressed, held, or pressed twice</li>
+      <li>Several pictures on one key, shown by pressing it or by a script</li>
+      <li>Control of OBS Studio: record, stream, virtual camera, Studio Mode, scenes and muting, with the state shown on the keys</li>
+      <li>Ready-made profiles, and import of profiles made with Ulanzi's own software</li>
+    </ul>
+  </description>
+  <icon type="stock">kdeck</icon>
+  <url type="homepage">https://github.com/doccaz/kdeck</url>
+  <url type="bugtracker">https://github.com/doccaz/kdeck/issues</url>
+  <categories><category>Settings</category><category>HardwareSettings</category></categories>
+  <provides><id>kcm_kdeck.desktop</id></provides>
+  <releases>
+    <release version="0.0.1" date="2026-12-09"/>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

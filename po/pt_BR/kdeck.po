@@ -1,0 +1,1725 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: kdeck\n"
+"Report-Msgid-Bugs-To: https://github.com/doccaz/kdeck/issues\n"
+"POT-Creation-Date: 2026-12-09 16:42-0300\n"
+"PO-Revision-Date: 2026-12-09 20:54+0000\n"
+"Last-Translator: KDeck contributors\n"
+"Language-Team: Brazilian Portuguese\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#: src/actions/action.cpp:429 src/actions/action.cpp:433
+msgid "Type a command, for example firefox --new-window"
+msgstr "Digite um comando, por exemplo firefox --new-window"
+
+#: src/actions/action.cpp:430
+msgid "That command is too long"
+msgstr "Esse comando é longo demais"
+
+#: src/actions/action.cpp:432
+msgid "A quote is not closed"
+msgstr "Faltou fechar uma aspa"
+
+#: src/actions/action.cpp:434
+msgid "At most 32 arguments"
+msgstr "No máximo 32 argumentos"
+
+#: src/actions/action.cpp:460
+msgid "Type a title, for example Build done | All tests passed"
+msgstr ""
+"Digite um título, por exemplo Compilação concluída | Todos os testes "
+"passaram"
+
+#: src/actions/action.cpp:461
+msgid "The text contains an invalid character"
+msgstr "O texto contém um caractere inválido"
+
+#: src/actions/action.cpp:465
+msgid "A notification needs a title before the |"
+msgstr "Uma notificação precisa de um título antes do |"
+
+#: src/actions/action.cpp:466
+msgid "The title is too long (at most 100 characters)"
+msgstr "O título é longo demais (no máximo 100 caracteres)"
+
+#: src/actions/action.cpp:467
+msgid "The text is too long (at most 500 characters)"
+msgstr "O texto é longo demais (no máximo 500 caracteres)"
+
+#: src/actions/action.cpp:501
+msgid "Type a web address or the path of a file"
+msgstr "Digite um endereço da web ou o caminho de um arquivo"
+
+#: src/actions/action.cpp:502
+msgid "That is too long (at most %1 characters)"
+msgstr "Isso é longo demais (no máximo %1 caracteres)"
+
+#: src/actions/action.cpp:505
+msgid "Only http, https and mailto addresses can be opened"
+msgstr "Só é possível abrir endereços http, https e mailto"
+
+#: src/actions/action.cpp:507
+msgid "Type a web address (%1) or a full path that starts with / or ~/"
+msgstr ""
+"Digite um endereço da web (%1) ou um caminho completo que comece com / ou ~/"
+
+#: src/actions/action.cpp:509
+msgid "The path contains an invalid character"
+msgstr "O caminho contém um caractere inválido"
+
+#: src/actions/action.cpp:545
+msgid "Type the name of the scene"
+msgstr "Digite o nome da cena"
+
+#: src/actions/action.cpp:545
+msgid "Type the name of the audio input"
+msgstr "Digite o nome da entrada de áudio"
+
+#: src/actions/action.cpp:546
+msgid "That name is too long (at most %1 characters)"
+msgstr "Esse nome é longo demais (no máximo %1 caracteres)"
+
+#: src/actions/action.cpp:548
+msgid "The name contains an invalid character"
+msgstr "O nome contém um caractere inválido"
+
+#: src/actions/action.cpp:566
+msgid "Choose an application"
+msgstr "Escolha um aplicativo"
+
+#: src/actions/action.cpp:568
+msgid "That is not an application id"
+msgstr "Isso não é um identificador de aplicativo"
+
+#: src/actions/action.cpp:589
+msgid "Type the text to send"
+msgstr "Digite o texto a enviar"
+
+#: src/actions/action.cpp:590
+msgid "The text is too long (at most %1 characters)"
+msgstr "O texto é longo demais (no máximo %1 caracteres)"
+
+#: src/actions/action.cpp:595
+msgid "The text contains a control character that cannot be typed"
+msgstr "O texto contém um caractere de controle que não pode ser digitado"
+
+#: src/actions/action.cpp:596 src/actions/action.cpp:597
+msgid "The text contains an invisible direction override"
+msgstr "O texto contém uma inversão invisível de direção"
+
+#: src/actions/action.cpp:599 src/actions/action.cpp:602
+msgid "The text contains a broken character"
+msgstr "O texto contém um caractere quebrado"
+
+#: src/actions/action.cpp:639
+msgid "A step is empty"
+msgstr "Há um passo vazio"
+
+#: src/actions/action.cpp:644
+msgid "wait needs a number of milliseconds, for example wait 200"
+msgstr "wait precisa de um número de milissegundos, por exemplo wait 200"
+
+#: src/actions/action.cpp:645
+msgid "A wait is between 1 and %1 ms"
+msgstr "Uma espera fica entre 1 e %1 ms"
+
+#: src/actions/action.cpp:652
+msgid "Unknown mouse button: %1 (use left, middle or right)"
+msgstr "Botão do mouse desconhecido: %1 (use left, middle ou right)"
+
+#: src/actions/action.cpp:658
+msgid "scroll needs a direction, for example scroll down 2"
+msgstr "scroll precisa de uma direção, por exemplo scroll down 2"
+
+#: src/actions/action.cpp:660
+msgid "Unknown scroll direction: %1 (use up, down, left or right)"
+msgstr "Direção de rolagem desconhecida: %1 (use up, down, left ou right)"
+
+#: src/actions/action.cpp:665
+msgid "Scroll by 1 to %1 notches, not %2"
+msgstr "Role de 1 a %1 cliques, não %2"
+
+#: src/actions/action.cpp:682
+msgid ""
+"Type a macro: steps separated by ;, for example ctrl+a; wait 100; ctrl+c"
+msgstr ""
+"Digite uma macro: passos separados por ;, por exemplo ctrl+a; wait 100; "
+"ctrl+c"
+
+#: src/actions/action.cpp:684
+msgid "At most %1 steps"
+msgstr "No máximo %1 passos"
+
+#: src/actions/action.cpp:692
+msgid "The waits add up to too long (at most %1 ms in total)"
+msgstr "As esperas somam tempo demais (no máximo %1 ms no total)"
+
+#: src/actions/action.cpp:733
+msgid "Type a key combination, for example ctrl+z"
+msgstr "Digite uma combinação de teclas, por exemplo ctrl+z"
+
+#: src/actions/action.cpp:738
+msgid "Keys are joined with +, for example ctrl+shift+z"
+msgstr "As teclas se juntam com +, por exemplo ctrl+shift+z"
+
+#: src/actions/action.cpp:740
+msgid "Unknown key: %1"
+msgstr "Tecla desconhecida: %1"
+
+#: src/actions/action.cpp:741
+msgid "The key %1 is there twice"
+msgstr "A tecla %1 aparece duas vezes"
+
+#: src/actions/action.cpp:744
+msgid "At most %1 keys at once"
+msgstr "No máximo %1 teclas ao mesmo tempo"
+
+#: src/actions/action.cpp:772
+msgid "%1 click"
+msgstr "Clique %1"
+
+#: src/actions/action.cpp:776
+msgid "Scroll %1 x%2"
+msgstr "Rolar %1 x%2"
+
+#: src/actions/action.cpp:777
+msgid "Scroll %1"
+msgstr "Rolar %1"
+
+#: src/actions/action.cpp:779
+msgid "Run %1"
+msgstr "Executar %1"
+
+#: src/actions/action.cpp:782
+msgid "OBS: record"
+msgstr "OBS: gravar"
+
+#: src/actions/action.cpp:783
+msgid "OBS: stream"
+msgstr "OBS: transmitir"
+
+#: src/actions/action.cpp:784
+msgid "OBS: virtual camera"
+msgstr "OBS: câmera virtual"
+
+#: src/actions/action.cpp:785
+msgid "OBS: Studio Mode"
+msgstr "OBS: Modo Studio"
+
+#: src/actions/action.cpp:786
+msgid "OBS: scene %1"
+msgstr "OBS: cena %1"
+
+#: src/actions/action.cpp:787
+msgid "OBS: toggle mute of %1"
+msgstr "OBS: alternar o mudo de %1"
+
+#: src/actions/action.cpp:790
+msgid "Macro: %1"
+msgstr "Macro: %1"
+
+#: src/actions/action.cpp:791
+msgid "Notify: %1"
+msgstr "Notificar: %1"
+
+#: src/actions/action.cpp:792 src/model/profileeditor.cpp:268
+msgid "Open %1"
+msgstr "Abrir %1"
+
+#: src/actions/action.cpp:793
+msgid "Start %1"
+msgstr "Iniciar %1"
+
+#: src/actions/action.cpp:797
+msgid "Type: %1 + Enter"
+msgstr "Digitar: %1 + Enter"
+
+#: src/actions/action.cpp:797
+msgid "Type: %1"
+msgstr "Digitar: %1"
+
+#: src/actions/action.cpp:806
+msgid "Hold %1"
+msgstr "Manter %1"
+
+#: src/actions/actionengine.cpp:28
+msgid "The clipboard service did not answer"
+msgstr "O serviço da área de transferência não respondeu"
+
+#: src/actions/actionengine.cpp:126
+msgid "Could not run %1"
+msgstr "Não foi possível executar %1"
+
+#: src/actions/actionengine.cpp:136
+msgid "Could not open %1"
+msgstr "Não foi possível abrir %1"
+
+#: src/actions/actionengine.cpp:142
+msgid "%1 is not installed"
+msgstr "%1 não está instalado"
+
+#: src/actions/actionengine.cpp:150
+msgid "Could not start %1"
+msgstr "Não foi possível iniciar %1"
+
+#: src/actions/actionengine.cpp:155
+msgid "OBS control is not set up"
+msgstr "O controle do OBS não está configurado"
+
+#: src/actions/actionengine.cpp:169
+msgid "Could not show the notification"
+msgstr "Não foi possível mostrar a notificação"
+
+#: src/actions/actionengine.cpp:220
+msgid ""
+"Sending text needs the clipboard service (Klipper in KDE), which is not "
+"available"
+msgstr ""
+"Enviar texto precisa do serviço da área de transferência (o Klipper, no "
+"KDE), que não está disponível"
+
+#: src/actions/actionengine.cpp:227
+msgid "Too many texts are waiting to be sent"
+msgstr "Há textos demais esperando para serem enviados"
+
+#: src/actions/actionengine.cpp:252
+msgid "Could not read the clipboard"
+msgstr "Não foi possível ler a área de transferência"
+
+#: src/actions/actionengine.cpp:271
+msgid "Could not put the text on the clipboard"
+msgstr "Não foi possível colocar o texto na área de transferência"
+
+#: src/actions/actionengine.cpp:358
+msgid "Could not put your clipboard back"
+msgstr "Não foi possível devolver o conteúdo da sua área de transferência"
+
+#: src/actions/uinputsender.cpp:38
+msgid "Cannot open /dev/uinput: %1"
+msgstr "Não foi possível abrir /dev/uinput: %1"
+
+#: src/actions/uinputsender.cpp:42
+msgid "uinput setup failed (%1): %2"
+msgstr "Falha ao preparar o uinput (%1): %2"
+
+#: src/actions/uinputsender.cpp:77 src/actions/uinputsender.cpp:91
+msgid "Cannot send input: %1"
+msgstr "Não foi possível enviar a entrada: %1"
+
+#: src/daemon/deckactions.cpp:22
+msgid "OBS control is not available"
+msgstr "O controle do OBS não está disponível"
+
+#: src/daemon/main.cpp:46 src/kcm/ui/PageControls.qml:51
+#: src/model/profileeditor.cpp:436 src/model/studioimport.cpp:439
+msgid "Page %1"
+msgstr "Página %1"
+
+#: src/daemon/main.cpp:53
+msgid "Ulanzi D200 connected"
+msgstr "Ulanzi D200 conectado"
+
+#: src/daemon/main.cpp:53
+msgid "No Ulanzi device"
+msgstr "Nenhum dispositivo Ulanzi"
+
+#: src/daemon/main.cpp:56
+msgctxt "device status, then the page shown on it"
+msgid "%1 · Page: %2"
+msgstr "%1 · Página: %2"
+
+#: src/daemon/main.cpp:58 src/daemon/main.cpp:99 src/daemon/main.cpp:145
+msgid "KDeck"
+msgstr "KDeck"
+
+#: src/daemon/main.cpp:100
+msgid "Background service for the Ulanzi D200 stream controller"
+msgstr ""
+"Serviço em segundo plano para o controlador de transmissão Ulanzi D200"
+
+#: src/daemon/main.cpp:106
+msgid "settings file (default: ~/.config/kdeck/deck.json)"
+msgstr "arquivo de configurações (padrão: ~/.config/kdeck/deck.json)"
+
+#: src/daemon/main.cpp:109
+msgid "do not look for a device (for tests)"
+msgstr "não procurar um dispositivo (para testes)"
+
+#: src/daemon/main.cpp:156
+msgid "Configure…"
+msgstr "Configurar…"
+
+#: src/daemon/main.cpp:160
+msgid "Brightness"
+msgstr "Brilho"
+
+#: src/daemon/main.cpp:162
+msgctxt "brightness preset"
+msgid "%1%"
+msgstr "%1%"
+
+#: src/daemon/main.cpp:165
+msgid "Send the settings to the device again"
+msgstr "Enviar as configurações ao dispositivo de novo"
+
+#: src/daemon/main.cpp:168
+msgid "Quit"
+msgstr "Sair"
+
+#: src/daemon/main.cpp:176 src/daemon/main.cpp:178 src/daemon/main.cpp:183
+msgid "Ulanzi D200"
+msgstr "Ulanzi D200"
+
+#: src/daemon/main.cpp:176
+msgid "The device is connected."
+msgstr "O dispositivo está conectado."
+
+#: src/daemon/main.cpp:178
+msgid "The device was removed."
+msgstr "O dispositivo foi removido."
+
+#: src/daemon/obsactions.cpp:218 src/daemon/obsclient.cpp:104
+#: src/daemon/obsclient.cpp:256
+msgid "OBS is not connected"
+msgstr "O OBS não está conectado"
+
+#: src/daemon/obsclient.cpp:37
+msgid ""
+"OBS did not answer. Is the WebSocket server in OBS (Tools > WebSocket Server"
+" Settings) the one at this address?"
+msgstr ""
+"O OBS não respondeu. O servidor WebSocket do OBS (Ferramentas > "
+"Configurações do servidor WebSocket) é o deste endereço?"
+
+#: src/daemon/obsclient.cpp:73
+msgid "The connection to OBS was changed"
+msgstr "A conexão com o OBS foi alterada"
+
+#: src/daemon/obsclient.cpp:142 src/daemon/obsclient.cpp:155
+msgid "Could not reach OBS at %1:%2: %3"
+msgstr "Não foi possível alcançar o OBS em %1:%2: %3"
+
+#: src/daemon/obsclient.cpp:148
+msgid ""
+"OBS needs a password: enter the one set in its WebSocket Server Settings"
+msgstr ""
+"O OBS precisa de uma senha: digite a definida nas configurações do servidor "
+"WebSocket dele"
+
+#: src/daemon/obsclient.cpp:149 src/kcm/ui/SettingsPage.qml:203
+msgid "OBS did not accept the password"
+msgstr "O OBS não aceitou a senha"
+
+#: src/daemon/obsclient.cpp:154
+msgid "The connection to OBS was closed"
+msgstr "A conexão com o OBS foi encerrada"
+
+#: src/daemon/obsclient.cpp:171
+msgid "The connection to OBS was lost"
+msgstr "A conexão com o OBS foi perdida"
+
+#: src/daemon/obsclient.cpp:218
+msgid "OBS refused the request (code %1)"
+msgstr "O OBS recusou o pedido (código %1)"
+
+#: src/daemon/obsclient.cpp:270
+msgid "OBS did not answer"
+msgstr "O OBS não respondeu"
+
+#: src/daemon/obssettings.cpp:27
+msgid "The host must be a name or an address, with no spaces or slashes"
+msgstr "O endereço deve ser um nome ou um número, sem espaços nem barras"
+
+#: src/daemon/obssettings.cpp:36
+msgid "The port must be between 1 and 65535"
+msgstr "A porta deve estar entre 1 e 65535"
+
+#: src/daemon/obssettings.cpp:38
+msgid "The password is too long (at most %1 characters)"
+msgstr "A senha é longa demais (no máximo %1 caracteres)"
+
+#: src/daemon/obssettings.cpp:59
+msgid "Cannot read %1: %2"
+msgstr "Não foi possível ler %1: %2"
+
+#: src/daemon/obssettings.cpp:63
+msgid "%1 is not valid JSON: %2"
+msgstr "%1 não é um JSON válido: %2"
+
+#: src/daemon/obssettings.cpp:65
+msgid "%1 must hold a JSON object"
+msgstr "%1 deve conter um objeto JSON"
+
+#: src/daemon/obssettings.cpp:70
+msgid "The host in %1 must be text"
+msgstr "O endereço em %1 deve ser um texto"
+
+#: src/daemon/obssettings.cpp:77
+msgid "The port in %1 must be a whole number between 1 and 65535"
+msgstr "A porta em %1 deve ser um número inteiro entre 1 e 65535"
+
+#: src/daemon/obssettings.cpp:82
+msgid "The password in %1 must be text"
+msgstr "A senha em %1 deve ser um texto"
+
+#: src/daemon/obssettings.cpp:104 src/daemon/obssettings.cpp:109
+msgid "Cannot write %1: %2"
+msgstr "Não foi possível gravar %1: %2"
+
+#: src/kcm/ui/AppsPage.qml:39
+msgid ""
+"Show a page when an application is in front. The deck goes back to the page "
+"you chose when none of the rules fit. The first rule that fits wins, so put "
+"the more specific ones (with a title) above the general ones. Rules take "
+"effect when you press Apply."
+msgstr ""
+"Mostra uma página quando um aplicativo está à frente. O deck volta à página "
+"que você escolheu quando nenhuma regra serve. Vale a primeira regra que "
+"serve, então ponha as mais específicas (com título) acima das gerais. As "
+"regras passam a valer quando você pressiona Aplicar."
+
+#: src/kcm/ui/AppsPage.qml:47
+msgid "There are no rules yet: the deck always shows the page you chose."
+msgstr "Ainda não há regras: o deck sempre mostra a página que você escolheu."
+
+#: src/kcm/ui/AppsPage.qml:85
+msgid "Application"
+msgstr "Aplicativo"
+
+#: src/kcm/ui/AppsPage.qml:96
+msgid "Choose from the installed applications"
+msgstr "Escolher entre os aplicativos instalados"
+
+#: src/kcm/ui/AppsPage.qml:103
+msgid "Title contains (optional)"
+msgstr "O título contém (opcional)"
+
+#: src/kcm/ui/AppsPage.qml:127
+msgid "Try this rule earlier"
+msgstr "Tentar esta regra antes"
+
+#: src/kcm/ui/AppsPage.qml:135
+msgid "Try this rule later"
+msgstr "Tentar esta regra depois"
+
+#: src/kcm/ui/AppsPage.qml:142
+msgid "Remove this rule"
+msgstr "Remover esta regra"
+
+#: src/kcm/ui/AppsPage.qml:150
+msgid "Add a rule…"
+msgstr "Adicionar uma regra…"
+
+#: src/kcm/ui/AppsPage.qml:167
+msgid ""
+"The application is the name of its desktop file (for example "
+"org.kde.dolphin) or its window class. To tell apart pages of a web app that "
+"runs in a browser, leave the application empty or choose the browser and "
+"fill in part of the window's title. KDeck only watches which window is in "
+"front while at least one rule exists."
+msgstr ""
+"O aplicativo é o nome do seu arquivo .desktop (por exemplo org.kde.dolphin) "
+"ou a classe da sua janela. Para distinguir páginas de um aplicativo da web "
+"que roda num navegador, deixe o aplicativo vazio ou escolha o navegador e "
+"preencha parte do título da janela. O KDeck só observa qual janela está à "
+"frente enquanto existir pelo menos uma regra."
+
+#: src/kcm/ui/AppsPage.qml:195
+msgid "Search applications"
+msgstr "Procurar aplicativos"
+
+#: src/kcm/ui/AppsPage.qml:203
+msgid "Use “%1” as the application"
+msgstr "Usar “%1” como o aplicativo"
+
+#: src/kcm/ui/AppsPage.qml:227
+msgid "No installed application matches."
+msgstr "Nenhum aplicativo instalado corresponde."
+
+#: src/kcm/ui/DeckPage.qml:66
+msgid ""
+"Select a key to change what it shows and does. Drag a key onto another to "
+"swap them."
+msgstr ""
+"Selecione uma tecla para mudar o que ela mostra e faz. Arraste uma tecla "
+"sobre outra para trocá-las."
+
+#: src/kcm/ui/KeyCell.qml:257 src/kcm/ui/KeyEditor.qml:216
+msgid "Large cell"
+msgstr "Célula grande"
+
+#: src/kcm/ui/KeyEditor.qml:30
+msgid "When held:"
+msgstr "Quando mantida pressionada:"
+
+#: src/kcm/ui/KeyEditor.qml:30
+msgid "When pressed twice:"
+msgstr "Quando pressionada duas vezes:"
+
+#: src/kcm/ui/KeyEditor.qml:30
+msgid "When pressed:"
+msgstr "Quando pressionada:"
+
+#: src/kcm/ui/KeyEditor.qml:40 src/kcm/ui/KeyEditor.qml:229
+msgid "Does nothing"
+msgstr "Não faz nada"
+
+#: src/kcm/ui/KeyEditor.qml:41
+msgid "Press keys"
+msgstr "Pressionar teclas"
+
+#: src/kcm/ui/KeyEditor.qml:42
+msgid "Mouse click"
+msgstr "Clique do mouse"
+
+#: src/kcm/ui/KeyEditor.qml:43
+msgid "Scroll"
+msgstr "Rolar"
+
+#: src/kcm/ui/KeyEditor.qml:44
+msgid "Run a command"
+msgstr "Executar um comando"
+
+#: src/kcm/ui/KeyEditor.qml:45
+msgid "Macro"
+msgstr "Macro"
+
+#: src/kcm/ui/KeyEditor.qml:46
+msgid "Show a notification"
+msgstr "Mostrar uma notificação"
+
+#: src/kcm/ui/KeyEditor.qml:47
+msgid "Type some text"
+msgstr "Digitar um texto"
+
+#: src/kcm/ui/KeyEditor.qml:48
+msgid "Open a web address or a file"
+msgstr "Abrir um endereço da web ou um arquivo"
+
+#: src/kcm/ui/KeyEditor.qml:49
+msgid "Start an application"
+msgstr "Iniciar um aplicativo"
+
+#: src/kcm/ui/KeyEditor.qml:50
+msgid "OBS: start or stop recording"
+msgstr "OBS: iniciar ou parar a gravação"
+
+#: src/kcm/ui/KeyEditor.qml:51
+msgid "OBS: start or stop streaming"
+msgstr "OBS: iniciar ou parar a transmissão"
+
+#: src/kcm/ui/KeyEditor.qml:52
+msgid "OBS: turn the virtual camera on or off"
+msgstr "OBS: ligar ou desligar a câmera virtual"
+
+#: src/kcm/ui/KeyEditor.qml:53
+msgid "OBS: turn Studio Mode on or off"
+msgstr "OBS: ligar ou desligar o Modo Studio"
+
+#: src/kcm/ui/KeyEditor.qml:54
+msgid "OBS: switch to a scene"
+msgstr "OBS: mudar para uma cena"
+
+#: src/kcm/ui/KeyEditor.qml:55
+msgid "OBS: mute or unmute an input"
+msgstr "OBS: silenciar ou reativar uma entrada"
+
+#: src/kcm/ui/KeyEditor.qml:56 src/model/profileeditor.cpp:264
+msgid "Next page"
+msgstr "Próxima página"
+
+#: src/kcm/ui/KeyEditor.qml:57 src/model/profileeditor.cpp:265
+msgid "Previous page"
+msgstr "Página anterior"
+
+#: src/kcm/ui/KeyEditor.qml:58
+msgid "Back (leave a folder)"
+msgstr "Voltar (sair de uma pasta)"
+
+#: src/kcm/ui/KeyEditor.qml:59
+msgid "Go to a page"
+msgstr "Ir para uma página"
+
+#: src/kcm/ui/KeyEditor.qml:60
+msgid "Open a page as a folder"
+msgstr "Abrir uma página como pasta"
+
+#: src/kcm/ui/KeyEditor.qml:65
+msgid "Ctrl+V (most programs)"
+msgstr "Ctrl+V (a maioria dos programas)"
+
+#: src/kcm/ui/KeyEditor.qml:66
+msgid "Ctrl+Shift+V (terminals)"
+msgstr "Ctrl+Shift+V (terminais)"
+
+#: src/kcm/ui/KeyEditor.qml:67
+msgid "Shift+Insert"
+msgstr "Shift+Insert"
+
+#: src/kcm/ui/KeyEditor.qml:73 src/kcm/ui/KeyEditor.qml:77
+msgid "Choose an application…"
+msgstr "Escolha um aplicativo…"
+
+#: src/kcm/ui/KeyEditor.qml:82
+msgid "%1 (not installed)"
+msgstr "%1 (não instalado)"
+
+#: src/kcm/ui/KeyEditor.qml:197
+msgid "Choose a file to open"
+msgstr "Escolha um arquivo para abrir"
+
+#: src/kcm/ui/KeyEditor.qml:205
+msgid "Choose a picture for the key"
+msgstr "Escolha uma imagem para a tecla"
+
+#: src/kcm/ui/KeyEditor.qml:206
+msgid "Pictures (*.png *.jpg *.jpeg *.svg *.bmp *.gif *.webp)"
+msgstr "Imagens (*.png *.jpg *.jpeg *.svg *.bmp *.gif *.webp)"
+
+#: src/kcm/ui/KeyEditor.qml:206 src/kcm/ui/StudioImportBar.qml:41
+msgid "All files (*)"
+msgstr "Todos os arquivos (*)"
+
+#: src/kcm/ui/KeyEditor.qml:216
+msgid "Key %1"
+msgstr "Tecla %1"
+
+#: src/kcm/ui/KeyEditor.qml:220
+msgid "Clear"
+msgstr "Limpar"
+
+#: src/kcm/ui/KeyEditor.qml:245
+msgid ""
+"The label is drawn at the bottom right. The clock or the load is drawn over "
+"the picture by the deck. The picture is the background of this cell on every"
+" page."
+msgstr ""
+"O rótulo é desenhado no canto inferior direito. O relógio ou a carga são "
+"desenhados sobre a imagem pelo deck. A imagem é o fundo desta célula em "
+"todas as páginas."
+
+#: src/kcm/ui/KeyEditor.qml:256
+msgid "Pressed"
+msgstr "Pressionada"
+
+#: src/kcm/ui/KeyEditor.qml:261
+msgid "Held"
+msgstr "Mantida"
+
+#: src/kcm/ui/KeyEditor.qml:263
+msgid "What the key does when it is held for about a second"
+msgstr ""
+"O que a tecla faz quando é mantida pressionada por cerca de um segundo"
+
+#: src/kcm/ui/KeyEditor.qml:268
+msgid "Pressed twice"
+msgstr "Pressionada duas vezes"
+
+#: src/kcm/ui/KeyEditor.qml:270
+msgid "What the key does when it is pressed twice in a row"
+msgstr "O que a tecla faz quando é pressionada duas vezes seguidas"
+
+#: src/kcm/ui/KeyEditor.qml:278
+msgid ""
+"A key with a held or a twice-pressed action acts when it comes up, and waits"
+" a moment for a second press if it has a twice-pressed one."
+msgstr ""
+"Uma tecla com uma ação para quando é mantida ou pressionada duas vezes age "
+"quando é solta, e espera um instante por uma segunda pressão se tiver uma "
+"ação para pressionada duas vezes."
+
+#: src/kcm/ui/KeyEditor.qml:287
+msgid "Look:"
+msgstr "Aparência:"
+
+#: src/kcm/ui/KeyEditor.qml:297
+msgid "Look %1"
+msgstr "Aparência %1"
+
+#: src/kcm/ui/KeyEditor.qml:311
+msgid "Add another look to this key"
+msgstr "Adicionar outra aparência a esta tecla"
+
+#: src/kcm/ui/KeyEditor.qml:323
+msgid "Remove this look"
+msgstr "Remover esta aparência"
+
+#: src/kcm/ui/KeyEditor.qml:329
+msgid "Pressing the key shows its next look"
+msgstr "Pressionar a tecla mostra a aparência seguinte"
+
+#: src/kcm/ui/KeyEditor.qml:336
+msgid "Label:"
+msgstr "Rótulo:"
+
+#: src/kcm/ui/KeyEditor.qml:339
+msgid "Shown at the bottom right"
+msgstr "Mostrado no canto inferior direito"
+
+#: src/kcm/ui/KeyEditor.qml:339
+msgid "Shown on the key"
+msgstr "Mostrado na tecla"
+
+#: src/kcm/ui/KeyEditor.qml:343
+msgid "Picture:"
+msgstr "Imagem:"
+
+#: src/kcm/ui/KeyEditor.qml:346
+msgid "Icon…"
+msgstr "Ícone…"
+
+#: src/kcm/ui/KeyEditor.qml:351
+msgid "Choose an icon from your desktop's icon theme"
+msgstr "Escolha um ícone do tema de ícones da sua área de trabalho"
+
+#: src/kcm/ui/KeyEditor.qml:355
+msgid "Picture…"
+msgstr "Imagem…"
+
+#: src/kcm/ui/KeyEditor.qml:360
+msgid "Use a picture as the large cell's background"
+msgstr "Usar uma imagem como fundo da célula grande"
+
+#: src/kcm/ui/KeyEditor.qml:360
+msgid "Use a picture from a file"
+msgstr "Usar uma imagem de um arquivo"
+
+#: src/kcm/ui/KeyEditor.qml:364
+msgid "Remove"
+msgstr "Remover"
+
+#: src/kcm/ui/KeyEditor.qml:382
+msgid "Large cell shows:"
+msgstr "A célula grande mostra:"
+
+#: src/kcm/ui/KeyEditor.qml:387
+msgid "Nothing"
+msgstr "Nada"
+
+#: src/kcm/ui/KeyEditor.qml:388
+msgid "Analog clock"
+msgstr "Relógio analógico"
+
+#: src/kcm/ui/KeyEditor.qml:389
+msgid "Digital time"
+msgstr "Hora digital"
+
+#: src/kcm/ui/KeyEditor.qml:390
+msgid "Digital time and weekday"
+msgstr "Hora digital e dia da semana"
+
+#: src/kcm/ui/KeyEditor.qml:391
+msgid "Digital time and date"
+msgstr "Hora digital e data"
+
+#: src/kcm/ui/KeyEditor.qml:392
+msgid "Digital date, time and weekday"
+msgstr "Data, hora e dia da semana digitais"
+
+#: src/kcm/ui/KeyEditor.qml:393
+msgid "CPU, memory and GPU load"
+msgstr "Carga de CPU, memória e GPU"
+
+#: src/kcm/ui/KeyEditor.qml:410
+msgid ""
+"The deck draws this over the large cell's picture. With no picture chosen, "
+"the background is black so it stays readable."
+msgstr ""
+"O deck desenha isto sobre a imagem da célula grande. Sem imagem escolhida, o"
+" fundo é preto para que fique legível."
+
+#: src/kcm/ui/KeyEditor.qml:415
+msgid "Caption:"
+msgstr "Legenda:"
+
+#: src/kcm/ui/KeyEditor.qml:420
+msgid "A few words drawn on the picture"
+msgstr "Poucas palavras desenhadas sobre a imagem"
+
+#: src/kcm/ui/KeyEditor.qml:436
+msgid ""
+"Drawn near the bottom of the picture, in white with a dark outline. Choose a"
+" picture above, or leave it black."
+msgstr ""
+"Desenhada perto da parte de baixo da imagem, em branco com contorno escuro. "
+"Escolha uma imagem acima, ou deixe preto."
+
+#: src/kcm/ui/KeyEditor.qml:441
+msgid "12-hour clock"
+msgstr "Relógio de 12 horas"
+
+#: src/kcm/ui/KeyEditor.qml:467
+msgid "Keys:"
+msgstr "Teclas:"
+
+#: src/kcm/ui/KeyEditor.qml:470
+msgid "for example ctrl+shift+z"
+msgstr "por exemplo ctrl+shift+z"
+
+#: src/kcm/ui/KeyEditor.qml:476
+msgid "Button:"
+msgstr "Botão:"
+
+#: src/kcm/ui/KeyEditor.qml:480 src/kcm/ui/KeyEditor.qml:490
+msgid "Left"
+msgstr "Esquerdo"
+
+#: src/kcm/ui/KeyEditor.qml:480
+msgid "Middle"
+msgstr "Do meio"
+
+#: src/kcm/ui/KeyEditor.qml:480 src/kcm/ui/KeyEditor.qml:490
+msgid "Right"
+msgstr "Direito"
+
+#: src/kcm/ui/KeyEditor.qml:486
+msgid "Direction:"
+msgstr "Direção:"
+
+#: src/kcm/ui/KeyEditor.qml:490
+msgid "Up"
+msgstr "Para cima"
+
+#: src/kcm/ui/KeyEditor.qml:490
+msgid "Down"
+msgstr "Para baixo"
+
+#: src/kcm/ui/KeyEditor.qml:496
+msgid "Notches:"
+msgstr "Cliques:"
+
+#: src/kcm/ui/KeyEditor.qml:505
+msgid "Command:"
+msgstr "Comando:"
+
+#: src/kcm/ui/KeyEditor.qml:508
+msgid "for example firefox --new-window"
+msgstr "por exemplo firefox --new-window"
+
+#: src/kcm/ui/KeyEditor.qml:514
+msgid "Steps:"
+msgstr "Passos:"
+
+#: src/kcm/ui/KeyEditor.qml:517
+msgid "ctrl+a; wait 100; click left; scroll down 2"
+msgstr "ctrl+a; wait 100; click left; scroll down 2"
+
+#: src/kcm/ui/KeyEditor.qml:523
+msgid "Notification:"
+msgstr "Notificação:"
+
+#: src/kcm/ui/KeyEditor.qml:526
+msgid "Title | text (the text is optional)"
+msgstr "Título | texto (o texto é opcional)"
+
+#: src/kcm/ui/KeyEditor.qml:532
+msgid "Scene:"
+msgstr "Cena:"
+
+#: src/kcm/ui/KeyEditor.qml:532
+msgid "Input:"
+msgstr "Entrada:"
+
+#: src/kcm/ui/KeyEditor.qml:535
+msgid "The scene's name, exactly as in OBS"
+msgstr "O nome da cena, exatamente como no OBS"
+
+#: src/kcm/ui/KeyEditor.qml:535
+msgid "The audio input's name, exactly as in OBS"
+msgstr "O nome da entrada de áudio, exatamente como no OBS"
+
+#: src/kcm/ui/KeyEditor.qml:546
+msgid ""
+"KDeck reaches OBS through its WebSocket server: enable it in OBS under Tools"
+" ▸ WebSocket Server Settings, then enter its address and password on the "
+"Settings tab."
+msgstr ""
+"O KDeck alcança o OBS pelo servidor WebSocket dele: ative-o no OBS em "
+"Ferramentas ▸ Configurações do servidor WebSocket e digite o endereço e a "
+"senha na aba Configurações."
+
+#: src/kcm/ui/KeyEditor.qml:547
+msgid ""
+"KDeck reaches OBS through its WebSocket server: enable it in OBS under Tools"
+" ▸ WebSocket Server Settings, then enter its address and password on the "
+"Settings tab. To show what OBS is doing on this key, give it a second look: "
+"it is shown while recording, streaming, on, live or muted, and the first "
+"look otherwise."
+msgstr ""
+"O KDeck alcança o OBS pelo servidor WebSocket dele: ative-o no OBS em "
+"Ferramentas ▸ Configurações do servidor WebSocket e digite o endereço e a "
+"senha na aba Configurações. Para mostrar o que o OBS está fazendo nesta "
+"tecla, dê a ela uma segunda aparência: ela é mostrada enquanto grava, "
+"transmite, está ligado, ao vivo ou silenciado, e a primeira aparência nos "
+"outros casos."
+
+#: src/kcm/ui/KeyEditor.qml:550
+msgid "Text:"
+msgstr "Texto:"
+
+#: src/kcm/ui/KeyEditor.qml:558
+msgid "The text to send, for example Thanks, received! 👍"
+msgstr "O texto a enviar, por exemplo Obrigado, recebido! 👍"
+
+#: src/kcm/ui/KeyEditor.qml:567
+msgid "Press Enter afterwards (for example to send a chat message)"
+msgstr ""
+"Pressionar Enter depois (por exemplo para enviar uma mensagem de chat)"
+
+#: src/kcm/ui/KeyEditor.qml:573
+msgid "Paste with:"
+msgstr "Colar com:"
+
+#: src/kcm/ui/KeyEditor.qml:586
+msgid ""
+"The text is pasted through the clipboard (Klipper), so emoji and every "
+"keyboard layout work. Your clipboard is put back afterwards, but only if it "
+"held text: a copied picture is lost. Klipper's history will show the text. "
+"Terminals paste with Ctrl+Shift+V."
+msgstr ""
+"O texto é colado pela área de transferência (Klipper), então emoji e "
+"qualquer layout de teclado funcionam. O conteúdo da sua área de "
+"transferência é devolvido depois, mas só se era texto: uma imagem copiada se"
+" perde. O histórico do Klipper vai mostrar o texto. Terminais colam com "
+"Ctrl+Shift+V."
+
+#: src/kcm/ui/KeyEditor.qml:589
+msgid "Address or file:"
+msgstr "Endereço ou arquivo:"
+
+#: src/kcm/ui/KeyEditor.qml:596
+msgid "https://example.com or /home/you/file.pdf"
+msgstr "https://exemplo.com ou /home/voce/arquivo.pdf"
+
+#: src/kcm/ui/KeyEditor.qml:604
+msgid "Choose a file"
+msgstr "Escolha um arquivo"
+
+#: src/kcm/ui/KeyEditor.qml:613
+msgid ""
+"Opened with your desktop's own program for it. Only http, https and mailto "
+"addresses, or a full path to a file or folder (it may start with ~/)."
+msgstr ""
+"Aberto com o programa da sua área de trabalho para isso. Só endereços http, "
+"https e mailto, ou um caminho completo para um arquivo ou pasta (pode "
+"começar com ~/)."
+
+#: src/kcm/ui/KeyEditor.qml:618
+msgid "Application:"
+msgstr "Aplicativo:"
+
+#: src/kcm/ui/KeyEditor.qml:630
+msgid "Page:"
+msgstr "Página:"
+
+#: src/kcm/ui/KeyEditor.qml:644
+msgid "Keep it held while the key is held"
+msgstr "Manter pressionada enquanto a tecla é mantida"
+
+#: src/kcm/ui/KeyEditor.qml:652 src/model/profileeditor.cpp:1029
+msgid ""
+"A key with a long or double press acts when it comes up, so it cannot be "
+"held. Take those away first."
+msgstr ""
+"Uma tecla com pressão longa ou dupla age quando é solta, então não pode ser "
+"mantida. Retire essas ações primeiro."
+
+#: src/kcm/ui/PageControls.qml:35
+msgid "Delete this page?"
+msgstr "Excluir esta página?"
+
+#: src/kcm/ui/PageControls.qml:36
+msgid ""
+"%1 key(s) on it will be lost, and %2 key(s) that open it will stop doing so."
+msgstr ""
+"%1 tecla(s) nela serão perdidas, e %2 tecla(s) que a abrem deixarão de fazê-"
+"lo."
+
+#: src/kcm/ui/PageControls.qml:58
+msgid "Showing on the deck now"
+msgstr "Mostrada no deck agora"
+
+#: src/kcm/ui/PageControls.qml:59 src/kcm/ui/PageControls.qml:81
+msgid "Shown first"
+msgstr "Mostrada primeiro"
+
+#: src/kcm/ui/PageControls.qml:59
+msgid "A folder: the page keys skip it"
+msgstr "Uma pasta: as teclas de página passam por cima dela"
+
+#: src/kcm/ui/PageControls.qml:65
+msgid "Add page"
+msgstr "Adicionar página"
+
+#: src/kcm/ui/PageControls.qml:76
+msgid "Page name"
+msgstr "Nome da página"
+
+#: src/kcm/ui/PageControls.qml:88
+msgid "Folder"
+msgstr "Pasta"
+
+#: src/kcm/ui/PageControls.qml:92
+msgid ""
+"A folder is opened by a key and left with Back. The keys that go to the next"
+" and the previous page step over it."
+msgstr ""
+"Uma pasta é aberta por uma tecla e deixada com Voltar. As teclas que vão "
+"para a página seguinte e a anterior passam por cima dela."
+
+#: src/kcm/ui/PageControls.qml:100
+msgid "Move the page earlier"
+msgstr "Mover a página para antes"
+
+#: src/kcm/ui/PageControls.qml:108
+msgid "Move the page later"
+msgstr "Mover a página para depois"
+
+#: src/kcm/ui/PageControls.qml:121
+msgid "Delete the page"
+msgstr "Excluir a página"
+
+#: src/kcm/ui/PresetPicker.qml:26
+msgid "Ready-made profile:"
+msgstr "Perfil pronto:"
+
+#: src/kcm/ui/PresetPicker.qml:37
+msgid "Load"
+msgstr "Carregar"
+
+#: src/kcm/ui/PresetPicker.qml:42
+msgid ""
+"Replaces your pages with this profile. Nothing is sent to the deck until you"
+" press Apply, and Reset takes it back. Brightness, label style and the large"
+" cell stay as they are."
+msgstr ""
+"Substitui as suas páginas por este perfil. Nada é enviado ao deck até você "
+"pressionar Aplicar, e Restaurar desfaz. O brilho, o estilo dos rótulos e a "
+"célula grande continuam como estão."
+
+#: src/kcm/ui/SettingsPage.qml:22
+msgid "Label colour"
+msgstr "Cor do rótulo"
+
+#: src/kcm/ui/SettingsPage.qml:27
+msgid "Brightness:"
+msgstr "Brilho:"
+
+#: src/kcm/ui/SettingsPage.qml:41
+msgid "Page keys:"
+msgstr "Teclas de página:"
+
+#: src/kcm/ui/SettingsPage.qml:42
+msgid "Go round from the last page to the first"
+msgstr "Voltar da última página para a primeira"
+
+#: src/kcm/ui/SettingsPage.qml:47
+msgid "Feedback"
+msgstr "Retorno visual"
+
+#: src/kcm/ui/SettingsPage.qml:51
+msgid "Key press:"
+msgstr "Pressionar a tecla:"
+
+#: src/kcm/ui/SettingsPage.qml:52
+msgid "Light up a key while it is held"
+msgstr "Acender uma tecla enquanto ela é mantida pressionada"
+
+#: src/kcm/ui/SettingsPage.qml:56
+msgid ""
+"The deck's keys move under your finger, but the screen under the key does "
+"not change. This draws a lighter picture with a bright border while the key "
+"is down."
+msgstr ""
+"As teclas do deck se movem sob o seu dedo, mas a tela sob a tecla não muda. "
+"Isto desenha uma imagem mais clara com uma borda brilhante enquanto a tecla "
+"está pressionada."
+
+#: src/kcm/ui/SettingsPage.qml:60
+msgid "Page change:"
+msgstr "Troca de página:"
+
+#: src/kcm/ui/SettingsPage.qml:61
+msgid "Bring the new page in column by column"
+msgstr "Trazer a nova página coluna por coluna"
+
+#: src/kcm/ui/SettingsPage.qml:65
+msgid ""
+"Applies to page keys and to the page an application switches to. Saving a "
+"change in this panel always shows at once."
+msgstr ""
+"Vale para as teclas de página e para a página para a qual um aplicativo "
+"muda. Salvar uma alteração neste painel sempre mostra de uma vez."
+
+#: src/kcm/ui/SettingsPage.qml:69
+msgid "Step time:"
+msgstr "Tempo do passo:"
+
+#: src/kcm/ui/SettingsPage.qml:75
+msgid "%1 ms"
+msgstr "%1 ms"
+
+#: src/kcm/ui/SettingsPage.qml:79
+msgid ""
+"Time between one column and the next. The deck draws about 30 pictures a "
+"second, so a column with three pictures never arrives faster than about a "
+"tenth of a second, whatever is set here."
+msgstr ""
+"Tempo entre uma coluna e a seguinte. O deck desenha cerca de 30 imagens por "
+"segundo, então uma coluna com três imagens nunca chega mais rápido que cerca"
+" de um décimo de segundo, seja qual for o valor definido aqui."
+
+#: src/kcm/ui/SettingsPage.qml:82
+msgid "Labels"
+msgstr "Rótulos"
+
+#: src/kcm/ui/SettingsPage.qml:86
+msgid "Titles:"
+msgstr "Títulos:"
+
+#: src/kcm/ui/SettingsPage.qml:87
+msgid "Show the label on each key"
+msgstr "Mostrar o rótulo em cada tecla"
+
+#: src/kcm/ui/SettingsPage.qml:94
+msgid "Font:"
+msgstr "Fonte:"
+
+#: src/kcm/ui/SettingsPage.qml:133
+msgid ""
+"Size, color and spacing are drawn into the key pictures, so the words sit "
+"above the edge. The font name and the weight are still sent, but this deck "
+"draws one face at one weight."
+msgstr ""
+"O tamanho, a cor e o espaçamento são desenhados nas imagens das teclas, "
+"então as palavras ficam acima da borda. O nome da fonte e o peso ainda são "
+"enviados, mas este deck desenha uma única fonte com um único peso."
+
+#: src/kcm/ui/SettingsPage.qml:137
+msgid "Key size:"
+msgstr "Tamanho na tecla:"
+
+#: src/kcm/ui/SettingsPage.qml:145
+msgid "Spacing:"
+msgstr "Espaçamento:"
+
+#: src/kcm/ui/SettingsPage.qml:151
+msgid ""
+"Pixels between the label and the bottom edge. 16 is the gap the large cell "
+"already uses, so the words stay off the curved edge."
+msgstr ""
+"Pixels entre o rótulo e a borda de baixo. 16 é o espaço que a célula grande "
+"já usa, então as palavras ficam longe da borda curva."
+
+#: src/kcm/ui/SettingsPage.qml:155
+msgid "Large cell size:"
+msgstr "Tamanho na célula grande:"
+
+#: src/kcm/ui/SettingsPage.qml:161
+msgid ""
+"Pixel size of the label drawn on the large cell. Key size is the deck's own "
+"scale, which is much smaller."
+msgstr ""
+"Tamanho em pixels do rótulo desenhado na célula grande. O tamanho na tecla é"
+" a escala própria do deck, que é bem menor."
+
+#: src/kcm/ui/SettingsPage.qml:165
+msgid "Weight:"
+msgstr "Peso:"
+
+#: src/kcm/ui/SettingsPage.qml:171
+msgid "80 is what the Windows app sends. This deck draws one weight anyway."
+msgstr ""
+"80 é o que o aplicativo do Windows envia. Este deck desenha um único peso de"
+" qualquer forma."
+
+#: src/kcm/ui/SettingsPage.qml:174
+msgid "Colour:"
+msgstr "Cor:"
+
+#: src/kcm/ui/SettingsPage.qml:177
+msgid "Choose…"
+msgstr "Escolher…"
+
+#: src/kcm/ui/SettingsPage.qml:194
+msgid "OBS Studio"
+msgstr "OBS Studio"
+
+#: src/kcm/ui/SettingsPage.qml:199
+msgid "Connected to OBS"
+msgstr "Conectado ao OBS"
+
+#: src/kcm/ui/SettingsPage.qml:201
+msgid "Connecting to OBS…"
+msgstr "Conectando ao OBS…"
+
+#: src/kcm/ui/SettingsPage.qml:205
+msgid "OBS is not reachable"
+msgstr "O OBS não pode ser alcançado"
+
+#: src/kcm/ui/SettingsPage.qml:206
+msgid ""
+"Not connected. It connects when a key controls OBS, or once you save a "
+"connection here."
+msgstr ""
+"Não conectado. Conecta quando uma tecla controla o OBS, ou quando você "
+"salvar uma conexão aqui."
+
+#: src/kcm/ui/SettingsPage.qml:238
+msgid "Status:"
+msgstr "Estado:"
+
+#: src/kcm/ui/SettingsPage.qml:249
+msgid "Address:"
+msgstr "Endereço:"
+
+#: src/kcm/ui/SettingsPage.qml:256
+msgid "Port:"
+msgstr "Porta:"
+
+#: src/kcm/ui/SettingsPage.qml:267
+msgid "Password:"
+msgstr "Senha:"
+
+#: src/kcm/ui/SettingsPage.qml:270
+msgid "(saved: leave empty to keep it)"
+msgstr "(salva: deixe vazio para mantê-la)"
+
+#: src/kcm/ui/SettingsPage.qml:270
+msgid "(none)"
+msgstr "(nenhuma)"
+
+#: src/kcm/ui/SettingsPage.qml:275
+msgid "Save and connect"
+msgstr "Salvar e conectar"
+
+#: src/kcm/ui/SettingsPage.qml:286
+msgid "Remove the saved password"
+msgstr "Remover a senha salva"
+
+#: src/kcm/ui/SettingsPage.qml:313
+msgid ""
+"In OBS, enable the server under Tools ▸ WebSocket Server Settings. The "
+"password is sent to OBS as it asks and kept in a file only you can read, "
+"never in the deck's profile. Use an address on this computer: the connection"
+" is not encrypted."
+msgstr ""
+"No OBS, ative o servidor em Ferramentas ▸ Configurações do servidor "
+"WebSocket. A senha é enviada ao OBS quando ele a pede e fica guardada num "
+"arquivo que só você pode ler, nunca no perfil do deck. Use um endereço deste"
+" computador: a conexão não é criptografada."
+
+#: src/kcm/ui/StudioImportBar.qml:32
+msgid ""
+"Imported “%1”: %2 pages with %3 keys. Nothing is sent to the deck until you "
+"press Apply, and Reset takes it back."
+msgstr ""
+"“%1” importado: %2 páginas com %3 teclas. Nada é enviado ao deck até você "
+"pressionar Aplicar, e Restaurar desfaz."
+
+#: src/kcm/ui/StudioImportBar.qml:33
+msgid ""
+"Imported %1 pages with %2 keys. Nothing is sent to the deck until you press "
+"Apply, and Reset takes it back."
+msgstr ""
+"%1 páginas importadas com %2 teclas. Nada é enviado ao deck até você "
+"pressionar Aplicar, e Restaurar desfaz."
+
+#: src/kcm/ui/StudioImportBar.qml:40
+msgid "Choose a profile exported from Ulanzi Studio"
+msgstr "Escolha um perfil exportado do Ulanzi Studio"
+
+#: src/kcm/ui/StudioImportBar.qml:41
+msgid "Ulanzi Studio profiles (*.ulanziDeckProfile *.ulanziProfile *.zip)"
+msgstr "Perfis do Ulanzi Studio (*.ulanziDeckProfile *.ulanziProfile *.zip)"
+
+#: src/kcm/ui/StudioImportBar.qml:49
+msgid "Import from Ulanzi Studio…"
+msgstr "Importar do Ulanzi Studio…"
+
+#: src/kcm/ui/StudioImportBar.qml:53
+msgid ""
+"Replaces your pages with the layout in a profile exported from Ulanzi Studio"
+" (a .ulanziDeckProfile file). Nothing is sent to the deck until you press "
+"Apply, and Reset takes it back. Brightness, label style and the large cell "
+"stay as they are."
+msgstr ""
+"Substitui as suas páginas pelo layout de um perfil exportado do Ulanzi "
+"Studio (um arquivo .ulanziDeckProfile). Nada é enviado ao deck até você "
+"pressionar Aplicar, e Restaurar desfaz. O brilho, o estilo dos rótulos e a "
+"célula grande continuam como estão."
+
+#: src/kcm/ui/main.qml:24
+msgid ""
+"The KDeck daemon is not running, so the deck cannot be changed. Start it "
+"from the application menu, or run kdeck-daemon."
+msgstr ""
+"O serviço do KDeck não está em execução, então o deck não pode ser alterado."
+" Inicie-o pelo menu de aplicativos, ou execute kdeck-daemon."
+
+#: src/kcm/ui/main.qml:31
+msgid ""
+"No Ulanzi D200 is connected. Your changes are kept and will be sent when it "
+"is plugged in."
+msgstr ""
+"Nenhum Ulanzi D200 está conectado. Suas alterações são mantidas e serão "
+"enviadas quando ele for conectado."
+
+#: src/kcm/ui/main.qml:45
+msgid "Key actions cannot run: %1"
+msgstr "As ações das teclas não podem ser executadas: %1"
+
+#: src/kcm/ui/main.qml:52
+msgid "Could not apply: %1"
+msgstr "Não foi possível aplicar: %1"
+
+#: src/kcm/ui/main.qml:59
+msgid ""
+"The deck was changed by something else while you had unsaved edits. Applying"
+" will replace that change."
+msgstr ""
+"O deck foi alterado por outra coisa enquanto você tinha edições não salvas. "
+"Aplicar vai substituir essa alteração."
+
+#: src/kcm/ui/main.qml:62
+msgid "Discard my changes"
+msgstr "Descartar minhas alterações"
+
+#: src/kcm/ui/main.qml:73
+msgid "Connected: %1"
+msgstr "Conectado: %1"
+
+#: src/kcm/ui/main.qml:80
+msgid "Deck"
+msgstr "Deck"
+
+#: src/kcm/ui/main.qml:81
+msgid "Applications"
+msgstr "Aplicativos"
+
+#: src/kcm/ui/main.qml:82
+msgid "Settings"
+msgstr "Configurações"
+
+#: src/model/daemonlink.cpp:161 src/model/daemonlink.cpp:177
+msgid "The KDeck daemon is not running"
+msgstr "O serviço do KDeck não está em execução"
+
+#: src/model/iconstore.cpp:33
+msgid "the stored picture needs a real size"
+msgstr "a imagem armazenada precisa de um tamanho real"
+
+#: src/model/iconstore.cpp:36
+msgid "%1 is not a picture that can be read"
+msgstr "%1 não é uma imagem que possa ser lida"
+
+#: src/model/iconstore.cpp:49
+msgid "could not encode %1"
+msgstr "não foi possível codificar %1"
+
+#: src/model/iconstore.cpp:52
+msgid "cannot create %1"
+msgstr "não foi possível criar %1"
+
+#: src/model/profileeditor.cpp:248
+msgid "Held: %1"
+msgstr "Mantida: %1"
+
+#: src/model/profileeditor.cpp:250
+msgid "Twice: %1"
+msgstr "Duas vezes: %1"
+
+#: src/model/profileeditor.cpp:267
+msgid "Go to %1"
+msgstr "Ir para %1"
+
+#: src/model/profileeditor.cpp:515
+msgid "Choose an application or give part of the window's title."
+msgstr "Escolha um aplicativo ou informe parte do título da janela."
+
+#: src/model/profileeditor.cpp:517
+msgid "The application and the title can have at most %1 characters each."
+msgstr "O aplicativo e o título podem ter no máximo %1 caracteres cada."
+
+#: src/model/profileeditor.cpp:519
+msgid "There is no such page."
+msgstr "Não existe essa página."
+
+#: src/model/profileeditor.cpp:527
+msgid "There can be at most %1 rules."
+msgstr "Pode haver no máximo %1 regras."
+
+#: src/model/profileeditor.cpp:542 src/model/profileeditor.cpp:558
+msgid "There is no such rule."
+msgstr "Não existe essa regra."
+
+#: src/model/profileeditor.cpp:605 src/model/profileeditor.cpp:666
+#: src/model/profileeditor.cpp:681 src/model/profileeditor.cpp:695
+#: src/model/profileeditor.cpp:931 src/model/profileeditor.cpp:1058
+msgid "There is no key %1"
+msgstr "Não existe a tecla %1"
+
+#: src/model/profileeditor.cpp:609
+msgid "The large cell takes no looks"
+msgstr "A célula grande não aceita aparências"
+
+#: src/model/profileeditor.cpp:612 src/model/profileeditor.cpp:648
+msgid "This key has no look %1"
+msgstr "Esta tecla não tem a aparência %1"
+
+#: src/model/profileeditor.cpp:646
+msgid "This key has only one look"
+msgstr "Esta tecla tem uma só aparência"
+
+#: src/model/profileeditor.cpp:669
+msgid "Add another look first: there is nothing to move on to"
+msgstr "Adicione outra aparência primeiro: não há para onde passar"
+
+#: src/model/profileeditor.cpp:671
+msgid ""
+"A key that controls OBS shows OBS's state, so it cannot also show its next "
+"look when pressed"
+msgstr ""
+"Uma tecla que controla o OBS mostra o estado do OBS, então ela não pode "
+"também mostrar a aparência seguinte quando pressionada"
+
+#: src/model/profileeditor.cpp:683 src/model/profileeditor.cpp:697
+msgid "The large cell's picture is set on the cell itself"
+msgstr "A imagem da célula grande é definida na própria célula"
+
+#: src/model/profileeditor.cpp:699 src/model/profileeditor.cpp:719
+msgid "Only files on this computer can be used"
+msgstr "Só é possível usar arquivos deste computador"
+
+#: src/model/profileeditor.cpp:746 src/model/profileeditor.cpp:827
+msgid "Choose an icon"
+msgstr "Escolha um ícone"
+
+#: src/model/profileeditor.cpp:803
+msgid "Choose a file on this computer."
+msgstr "Escolha um arquivo deste computador."
+
+#: src/model/profileeditor.cpp:952
+msgid "Choose left, middle or right"
+msgstr "Escolha esquerdo, do meio ou direito"
+
+#: src/model/profileeditor.cpp:967
+msgid "Choose up, down, left or right"
+msgstr "Escolha para cima, para baixo, esquerda ou direita"
+
+#: src/model/profileeditor.cpp:969
+msgid "Scroll between 1 and %1 notches"
+msgstr "Role entre 1 e %1 cliques"
+
+#: src/model/profileeditor.cpp:991 src/model/profileeditor.cpp:1011
+msgid "Unknown kind of action \"%1\""
+msgstr "Tipo de ação desconhecido “%1”"
+
+#: src/model/profileeditor.cpp:1005
+msgid "Choose a page"
+msgstr "Escolha uma página"
+
+#: src/model/profileeditor.cpp:1025
+msgid "There is no such way of pressing a key"
+msgstr "Não existe essa maneira de pressionar uma tecla"
+
+#: src/model/profileeditor.cpp:1031
+msgid ""
+"A key that controls OBS shows OBS's state, so it cannot also show its next "
+"look when pressed. Turn that off first."
+msgstr ""
+"Uma tecla que controla o OBS mostra o estado do OBS, então ela não pode "
+"também mostrar a aparência seguinte quando pressionada. Desligue isso "
+"primeiro."
+
+#: src/model/profileeditor.cpp:1034
+msgid "The large cell takes no long or double press"
+msgstr "A célula grande não aceita pressão longa nem dupla"
+
+#: src/model/profileeditor.cpp:1036
+msgid "A long or double press cannot be held"
+msgstr "Uma pressão longa ou dupla não pode ser mantida"
+
+#: src/model/profileeditor.cpp:1038
+msgid ""
+"Turn Hold off on the normal press first: a key with a long or double press "
+"acts when it comes up"
+msgstr ""
+"Desligue primeiro o Manter na pressão normal: uma tecla com pressão longa ou"
+" dupla age quando é solta"
+
+#: src/model/profileeditor.cpp:1042
+msgid "There is no page to edit"
+msgstr "Não há página para editar"
+
+#: src/model/studioimport.cpp:62
+msgid ""
+"Keys that use a web address KDeck will not open (%1) keep their label and "
+"picture but have no action."
+msgstr ""
+"As teclas que usam um endereço da web que o KDeck não abre (%1) mantêm o "
+"rótulo e a imagem, mas ficam sem ação."
+
+#: src/model/studioimport.cpp:64
+msgid ""
+"Keys that use a key KDeck does not have (%1) keep their label and picture "
+"but have no action."
+msgstr ""
+"As teclas que usam uma tecla que o KDeck não tem (%1) mantêm o rótulo e a "
+"imagem, mas ficam sem ação."
+
+#: src/model/studioimport.cpp:66
+msgid ""
+"Keys that type text KDeck cannot type (%1) keep their label and picture but "
+"have no action."
+msgstr ""
+"As teclas que digitam um texto que o KDeck não consegue digitar (%1) mantêm "
+"o rótulo e a imagem, mas ficam sem ação."
+
+#: src/model/studioimport.cpp:68
+msgid ""
+"Keys that open a program that is not installed here (%1) keep their label "
+"and picture but have no action."
+msgstr ""
+"As teclas que abrem um programa que não está instalado aqui (%1) mantêm o "
+"rótulo e a imagem, mas ficam sem ação."
+
+#: src/model/studioimport.cpp:69
+msgid ""
+"Keys that do something KDeck does not have (%1) keep their label and picture"
+" but have no action."
+msgstr ""
+"As teclas que fazem algo que o KDeck não tem (%1) mantêm o rótulo e a "
+"imagem, mas ficam sem ação."
+
+#: src/model/studioimport.cpp:318
+msgid "Could not open the file: %1"
+msgstr "Não foi possível abrir o arquivo: %1"
+
+#: src/model/studioimport.cpp:322
+msgid "The file is too large to be a profile."
+msgstr "O arquivo é grande demais para ser um perfil."
+
+#: src/model/studioimport.cpp:338
+msgid "This is not a Studio profile: %1."
+msgstr "Isto não é um perfil do Studio: %1."
+
+#: src/model/studioimport.cpp:353
+msgid ""
+"This is not a Studio profile: the archive does not have a single manifest."
+msgstr "Isto não é um perfil do Studio: o arquivo não tem um único manifesto."
+
+#: src/model/studioimport.cpp:365
+msgid "This is not a Studio profile: its manifest cannot be read."
+msgstr "Isto não é um perfil do Studio: o manifesto dele não pode ser lido."
+
+#: src/model/studioimport.cpp:374
+msgid ""
+"This profile was made for the %1, whose keys are laid out differently. Only "
+"D200 profiles can be imported."
+msgstr ""
+"Este perfil foi feito para o %1, cujas teclas têm outra disposição. Só "
+"perfis do D200 podem ser importados."
+
+#: src/model/studioimport.cpp:381
+msgid "This is not a Studio profile: it lists no pages."
+msgstr "Isto não é um perfil do Studio: ele não lista páginas."
+
+#: src/model/studioimport.cpp:420
+msgid "This is not a Studio profile: none of its pages can be found."
+msgstr ""
+"Isto não é um perfil do Studio: nenhuma das páginas dele foi encontrada."
+
+#: src/model/studioimport.cpp:422
+msgid "Pages the file lists but does not contain: %1."
+msgstr "Páginas que o arquivo lista mas não contém: %1."
+
+#: src/model/studioimport.cpp:437
+msgid "Folder %1"
+msgstr "Pasta %1"
+
+#: src/model/studioimport.cpp:591
+msgid "Website keys (%1) open their address with xdg-open."
+msgstr "As teclas de site (%1) abrem o endereço com o xdg-open."
+
+#: src/model/studioimport.cpp:593
+msgid ""
+"Program keys (%1) now start the installed application that stands for the "
+"program: %2."
+msgstr ""
+"As teclas de programa (%1) agora iniciam o aplicativo instalado que "
+"representa o programa: %2."
+
+#: src/model/studioimport.cpp:595
+msgid "Programs with no installed application to stand for them: %1."
+msgstr "Programas sem aplicativo instalado que os represente: %1."
+
+#: src/model/studioimport.cpp:597
+msgid ""
+"Text keys (%1) type their text by pasting it through the clipboard "
+"(Klipper), so emoji and every layout work. Your clipboard is put back "
+"afterwards."
+msgstr ""
+"As teclas de texto (%1) digitam o texto colando-o pela área de transferência"
+" (Klipper), então emoji e qualquer layout funcionam. O conteúdo da sua área "
+"de transferência é devolvido depois."
+
+#: src/model/studioimport.cpp:599
+msgid ""
+"Text keys that asked to press Enter afterwards (%1) do not: that is never "
+"imported, for safety. Turn it on for a key in its editor."
+msgstr ""
+"As teclas de texto que pediam para pressionar Enter depois (%1) não o fazem:"
+" isso nunca é importado, por segurança. Ative-o numa tecla no editor dela."
+
+#: src/model/studioimport.cpp:601
+msgid ""
+"Text keys with line breaks (%1) keep their label and picture but have no "
+"action: pasting a line break into a terminal would run it."
+msgstr ""
+"As teclas de texto com quebras de linha (%1) mantêm o rótulo e a imagem, mas"
+" ficam sem ação: colar uma quebra de linha num terminal a executaria."
+
+#: src/model/studioimport.cpp:603
+msgid ""
+"Keyboard shortcuts (%1) were copied as they are. Check that they mean the "
+"same on this desktop."
+msgstr ""
+"Os atalhos de teclado (%1) foram copiados como estão. Confira se significam "
+"o mesmo nesta área de trabalho."
+
+#: src/model/studioimport.cpp:607
+msgid ""
+"Folder keys (%1) point to pages that are not in the file, or beyond the "
+"limit of %2 pages, and do nothing."
+msgstr ""
+"As teclas de pasta (%1) apontam para páginas que não estão no arquivo, ou "
+"além do limite de %2 páginas, e não fazem nada."
+
+#: src/model/studioimport.cpp:609
+msgid "Only the first %1 pages were imported."
+msgstr "Só as primeiras %1 páginas foram importadas."
+
+#: src/model/studioimport.cpp:611
+msgid "Pictures the file names but does not contain: %1."
+msgstr "Imagens que o arquivo nomeia mas não contém: %1."
+
+#: src/model/studioimport.cpp:613
+msgid ""
+"Pictures that could not be used (an unsupported kind, or too large): %1."
+msgstr ""
+"Imagens que não puderam ser usadas (de um tipo não suportado, ou grandes "
+"demais): %1."
+
+#: src/model/studioimport.cpp:615
+msgid "Keys outside the D200's layout, left out: %1."
+msgstr "Teclas fora do layout do D200, deixadas de fora: %1."
+
+#: src/model/studioimport.cpp:620
+msgid "The profile could not be converted: %1"
+msgstr "Não foi possível converter o perfil: %1"

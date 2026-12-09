@@ -415,8 +415,8 @@ private Q_SLOTS:
     // The notes are read by the person importing: they come out in their language, with the numbers filled in after translating.
     void theNotesAreTranslated()
     {
-        if (!TestCatalog::available())
-            QSKIP("msgfmt is needed");
+        if (const QString why = TestCatalog::cannotRun(); !why.isEmpty())
+            QSKIP(qPrintable(why));
         QTemporaryDir dir;
         QString why;
         QVERIFY2(TestCatalog::use(dir.path(), "fr",

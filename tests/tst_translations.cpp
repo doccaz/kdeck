@@ -120,6 +120,8 @@ private Q_SLOTS:
     // in English.
     void aTranslationIsFoundAndUsed()
     {
+        if (const QString why = TestCatalog::cannotRun(); !why.isEmpty())
+            QSKIP(qPrintable(why));
         const QString po = m_dir.filePath("pt_BR.po");
         QFile f(po);
         QVERIFY(f.open(QIODevice::WriteOnly));
@@ -150,6 +152,8 @@ private Q_SLOTS:
     // The texts the editing model hands to the panel: why an edit was refused and what a key does, in the user's language.
     void theEditorsReasonsAndSummariesAreTranslated()
     {
+        if (const QString why = TestCatalog::cannotRun(); !why.isEmpty())
+            QSKIP(qPrintable(why));
         QString why;
         QVERIFY2(TestCatalog::use(m_dir.path(), "es",
                             {{"There is no key %1", "No existe la tecla %1"},
@@ -181,6 +185,8 @@ private Q_SLOTS:
     // when it ran. The library is plain Qt plus KI18n, and these three kinds all reach the user's catalog.
     void theActionsTextsAreTranslated()
     {
+        if (const QString why = TestCatalog::cannotRun(); !why.isEmpty())
+            QSKIP(qPrintable(why));
         QString why;
         QVERIFY2(TestCatalog::use(m_dir.path(), "de",
                                   {{"A quote is not closed", "Ein Anf\xc3\xbchrungszeichen ist nicht geschlossen"},

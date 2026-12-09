@@ -58,7 +58,7 @@ Next: `.ulanziProfile` import, per-app profiles, the plugin host, packaging (ins
    start, move, delete with confirmation; settings: brightness, wrap, label font/size/weight/colour/titles; Apply sends the
    profile to the daemon); K4 live run + tray "Configure..." entry done (user-confirmed 2026-12-07). Later: drag-and-drop, profiles per application,
    plugin manager, device info. Visual checks via offscreen screenshots (tst_kcmqml, KDECK_SCREENSHOT_DIR).
-8. **Packaging**: udev rule, systemd user unit, OBS (openSUSE), REUSE compliance.
+8. **Packaging** (2026-12-09: REUSE, AppStream, an openSUSE/Fedora spec with .changes and _service, install and uninstall test; not yet: an OBS project, Debian and Arch files; the unit is opt-in): udev rules, systemd user unit.
 9. **Later**: OBS plugin, small-window rendering (stats), firmware info (read-only, never flashing), other models.
 
 ## Page model (design, 2026-12-07)

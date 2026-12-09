@@ -13,6 +13,11 @@ include(KDEInstallDirs)
 include(KDECMakeSettings)
 include(KDECompilerSettings NO_POLICY_SCOPE)
 
+# Position-independent executables (a standard hardening that distributions expect from a daemon that runs all session).
+include(CheckPIESupported)
+check_pie_supported()
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core DBus Gui Test)
 
 # Every i18n() call of the program, in the daemon and in the control panel, looks in one catalog: po/<language>/kdeck.po

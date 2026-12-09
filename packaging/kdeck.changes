@@ -1,0 +1,10 @@
+-------------------------------------------------------------------
+Wed Dec  9 18:00:00 UTC 2026 - Erico Mendonca <erico.mendonca@gmail.com>
+
+- Update to 0.0.1:
+  * First packaged version
+  * Pages, folders, per-application pages, long and double press, several
+    pictures on one key, ready-made profiles and Studio profile import
+  * Control of OBS Studio through its WebSocket server
+  * Keep a gap between two updates to the deck, which drops one that
+    comes too soon after another

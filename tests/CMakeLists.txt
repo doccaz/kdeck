@@ -128,3 +128,23 @@ if(TARGET KF6::I18n)
     add_test(NAME tst_translations COMMAND tst_translations)
     set_tests_properties(tst_translations PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
 endif()
+
+# Install into a scratch directory, check the layout and the systemd unit, then uninstall again.
+add_test(NAME install_layout COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DSTAGE=${CMAKE_BINARY_DIR}/stage-test
+         -DPREFIX=${CMAKE_INSTALL_PREFIX} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_install.cmake)
+
+# Every packaging file must carry the project version.
+add_test(NAME packaging_consistency COMMAND sh ${CMAKE_SOURCE_DIR}/packaging/check-consistency.sh ${CMAKE_SOURCE_DIR})
+
+# The panel's QML text is translated through a catalogue named after the plugin (kcm_kdeck), not after the program: the real plugin is loaded
+# offscreen with a catalogue under each name (one process each).
+find_package(KF6 ${KF_MIN_VERSION} QUIET COMPONENTS CoreAddons KCMUtils)
+if(TARGET kcm_kdeck AND Qt6Quick_FOUND AND TARGET KF6::KCMUtilsQuick)
+    add_executable(tst_kcmdomain tst_kcmdomain.cpp)
+    target_link_libraries(tst_kcmdomain PRIVATE Qt6::Quick Qt6::Qml Qt6::Gui KF6::KCMUtilsQuick KF6::KCMUtils KF6::CoreAddons KF6::I18n)
+    foreach(mode program plugin)
+        add_test(NAME tst_kcmdomain_${mode} COMMAND tst_kcmdomain $<TARGET_FILE:kcm_kdeck> ${mode})
+        set_tests_properties(tst_kcmdomain_${mode} PROPERTIES TIMEOUT 60 PASS_REGULAR_EXPRESSION "PASS:|SKIP:" FAIL_REGULAR_EXPRESSION "FAIL:")
+    endforeach()
+endif()
+
