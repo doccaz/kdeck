@@ -98,8 +98,8 @@ UlanziTechnology/UlanziDeckPlugin-SDK (Apache-2.0). Our implementation is writte
   keys kept their previous contents** (upload merges). The device replied with one frame, cmd 0x010B, length field 1014,
   all-zero payload (looks like an ack; unconfirmed).
 - **Host session / keep-alive [V]:** with no host packets for roughly 40 to 60 s after the upload, every key reverted to the
-  factory abstract theme. While a 0x0006 clock packet was sent every 2 s, key events flowed on interface 0. The real timeout
-  and the minimum keep-alive interval are not measured yet.
+  factory abstract theme. While a 0x0006 clock packet was sent every 2 s, key events flowed on interface 0. The exact timeout is
+  not measured and does not need to be (see the decision under "Keep-alive interval" below).
 - **0x0101 key events [V]:** payload `[01, index, 01, pressed]`, index 0..12 = row*5+col, pressed 1/0; reported only while the
   host session is alive (keep-alive running). The length field of incoming frames is always 1014 (padding), not the payload size.
 - **Index 13 = the large cell [V]:** payload `[state, 0d, 01, pressed]`. The device cycles the cell's small-window state locally:
@@ -125,8 +125,11 @@ UlanziTechnology/UlanziDeckPlugin-SDK (Apache-2.0). Our implementation is writte
 - **Large cell size [V, 2026-12-07, user watching]:** the `3_2` picture is **458x196** pixels: a big circle in a 458-wide picture looked perfectly
   round, while 392, 412 and 432 wide were stretched to fit (ovals). A **480-wide picture showed a question mark** (the deck's placeholder for a
   picture it cannot use), so a picture wider than the cell is rejected: always send exactly 458x196. Narrower ones are accepted and stretched.
-- **Digital clock layouts [R]:** the same `0x0006` packet with mode 203, 201, 202 or 200, plus a `|12H|` or `|24H|` field and an optional
-  date/weekday suffix. Taken from Studio captures. Not yet tried on firmware 5.3.1.
+- **Digital clock layouts [V, 2026-12-09, user watching, one layout at a time]:** the same `0x0006` packet with mode 203, 201, 202 or 200,
+  plus a `|12H|` or `|24H|` field and an optional date/weekday suffix. Taken from Studio captures, **then tried on firmware 5.3.1**: the
+  time alone, the time with the weekday, the time with the date, and (earlier, over a picture) the date, time and weekday were each
+  shown, correct, readable and uncut, on plain black and over a picture; the 12-hour setting showed the AM marker. Not seen: the PM
+  marker (the test was made in the morning). Changing the layout redrew only the large cell.
 - **0x000D PARTIAL_UPDATE [V, 2026-12-07, user watching, step by step]:** the same zip as 0x0001 (entries only for the keys to change)
   sent in a live session on top of a full numbered page. One key, two keys at once, and putting a key back to its earlier picture all worked:
   the listed keys changed **instantly**, no other key blinked, blanked or changed, no side effects, no reply problems. The **normal 0x0001 with a
@@ -135,8 +138,11 @@ UlanziTechnology/UlanziDeckPlugin-SDK (Apache-2.0). Our implementation is writte
   full page is about 11.5 KB (12 reports), one key about 1.1 KB (2 reports). Not tested: a partial upload with no page on the deck yet (use
   a full 0x0001 after connect), and the differences when many keys change at once.
 - **A picture file shared by two keys goes black in a partial update [V, 2026-12-08, user watching; mechanism is a hypothesis]:** page one showed picture P on key 10; page two showed P on key 0 and another picture on key 10. The update that moved from one to the other (0x000D with keys 0, 5 and 10 in it, every key's picture sent in `icons/<name>.png`, P under ONE name used by key 0, the key that had P on key 10 being replaced in the same update) left **key 0 black**. The same update going back (key 10 gets P, key 0 gets another picture) was fine, and so was the first one when key 0's picture was different (a different label) and so shared nothing. A highlight picture drawn on the black key (a different file) showed fine and its restore (P again) went black again. The pattern fits a deck that, for each key in manifest order, removes the key's OLD picture file when it replaces the picture, without checking whether another key still points at it: key 0 (first) was set to P, then key 10 (later) removed P's file; in the other direction the file is written after it was removed. Not tested: whether the same happens with two keys that show one picture from a full upload when only one of them is changed later (the same mechanism predicts it; blank keys, which all share one picture, would never show it). **Defence in the host:** every key has a picture file of its own, named `<sha1 of the picture, 16 hex>_<key number>.png` (the large cell is 13), so no file is ever shared and none can be removed from under another key. Costs a few KB more in a full upload (thirteen blank files).
-- **Keep-alive interval [V, partial]:** a 0x0006 packet every 10 s was enough to keep key events flowing (2 s also worked);
-  the real timeout is between 10 s and ~40 s, not measured yet.
+- **Keep-alive interval [V, decided 2026-12-09]:** a 0x0006 packet every 10 s was enough to keep key events flowing (2 s also worked);
+  with none for ~40 s the deck reverts, so the real timeout is somewhere between 10 s and ~40 s. **Decision: keep 5 s and do not
+  measure further.** It is half the longest interval seen to work, a fraction of the time the deck waits before reverting, and it has
+  carried every live session of this project (many hours, across page changes, uploads and replugs). A longer interval would save
+  almost nothing (one 100-byte packet per 5 s) and would only reduce the margin.
 
 - **0x000B SET_LABEL_STYLE [V]:** text labels from a SET_BUTTONS upload were invisible (both Python-built and our own zip)
   until the host sent `{"Align":"bottom","Color":16777215,"FontName":"Source Han Sans SC","ShowTitle":true,"Size":10,"Weight":80}`
@@ -222,4 +228,5 @@ Single-key updates (0x000D, one 196x196 PNG, 2 reports) on key 8 of a numbered p
 - **Press length (down to up), as the daemon saw it:** a quick tap 25-60 ms (median 33 ms, a few as short as 8-14 ms); a deliberate press 100-260 ms; deliberate holds 1.0-2.1 s.
 - **Gap between the two taps of a quick double press:** 90-180 ms, median 158 ms. Slower repeated taps were 250-1000 ms apart.
 - **The deck can send a spurious press:** once, DOWN, UP 1 ms later, DOWN 16 ms after that (the real press). Seen once in about 60 presses.
-- **Timestamps are the daemon's, not the key's:** presses of a page key made every ~250 ms showed DOWN and UP in the same millisecond, i.e. the event loop was busy for about that long after each page switch and both reports were read together. Page rendering alone is cheap (5-25 ms per page, measured), so the stall comes from elsewhere (the wipe's uploads or the press highlight are the suspects). Until reports are timestamped when they are read, no timing rule shorter than the stall can tell a real quick tap from a bounce.
+- **Timestamps are the daemon's, not the key's:** presses of a page key made every ~250 ms showed DOWN and UP in the same millisecond, i.e. the event loop was busy for about that long after each page switch and both reports were read together. Page rendering alone is cheap (5-25 ms per page, measured); the stall is the synchronous HID write (see the next paragraph). Until reports are timestamped when they are read, no timing rule shorter than the stall can tell a real quick tap from a bounce.
+- **What keeps the daemon busy, measured 2026-12-09 (a temporary trace of every upload and of how late the event loop ran, the user switching pages):** an upload is a blocking write on the main thread and the deck takes about 25-35 ms to draw a picture. A full 14-picture upload blocked for 322 ms. In a page switch with the wipe the press highlight took 1-13 ms, the first column (3 pictures) 0-80 ms (0 when the deck was idle, 60-80 ms in the direction whose pictures are bigger) and each later column 4-23 ms: a switch every 2 s or slower costs the daemon at most ~90 ms. **Hammering is the problem:** at about 4 presses a second each press cost ~330 ms (a press during a wipe sends all the remaining columns at once, 10 pictures, 145-195 ms; the highlight up to 55 ms; the first column of the new page 117-171 ms), which is more than the deck can draw, so the writes block, key events queue and are handled in bursts (a DOWN and its UP in the same millisecond), and nothing is lost. Not a bug: it is the deck's drawing speed (~28 pictures/s) showing through synchronous writes. Only matters for things that depend on the time between key events. A writer thread with a queue that drops pictures nobody will see anymore would remove it; not needed at normal speeds.
