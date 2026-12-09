@@ -3,6 +3,7 @@
 
 #include "profileeditor.h"
 
+#include <KLocalizedString>
 #include <QRegularExpression>
 #include <QSize>
 #include <QUrl>
@@ -242,9 +243,9 @@ QVariant KeysModel::data(const QModelIndex &index, int role) const
     case GestureSummaryRole: {
         QStringList parts;
         if (k && !k->longPress.isEmpty())
-            parts << QStringLiteral("Held: %1").arg(bindingSummary(k->longPress));
+            parts << i18n("Held: %1", bindingSummary(k->longPress));
         if (k && !k->doublePress.isEmpty())
-            parts << QStringLiteral("Twice: %1").arg(bindingSummary(k->doublePress));
+            parts << i18n("Twice: %1", bindingSummary(k->doublePress));
         return parts.join(QStringLiteral(" · "));
     }
     }
@@ -258,11 +259,11 @@ QString KeysModel::bindingSummary(const KeyBinding &b) const
         const DeckPage *target = b.nav->page.isEmpty() ? nullptr : m_editor->profile().page(b.nav->page);
         const QString name = target ? (target->name.isEmpty() ? target->id : target->name) : b.nav->page;
         switch (b.nav->op) {
-        case NavAction::Next: return QStringLiteral("Next page");
-        case NavAction::Prev: return QStringLiteral("Previous page");
+        case NavAction::Next: return i18n("Next page");
+        case NavAction::Prev: return i18n("Previous page");
         case NavAction::Back: return QStringLiteral("Back");
-        case NavAction::Goto: return QStringLiteral("Go to %1").arg(name);
-        case NavAction::Folder: return QStringLiteral("Open %1").arg(name);
+        case NavAction::Goto: return i18n("Go to %1", name);
+        case NavAction::Folder: return i18n("Open %1", name);
         }
     }
     return QString();
@@ -430,7 +431,7 @@ QString ProfileEditor::addPage(const QString &name)
     } while (m_p.page(id));
     DeckPage page;
     page.id = id;
-    page.name = name.trimmed().isEmpty() ? QStringLiteral("Page %1").arg(m_p.pages.size() + 1) : name.trimmed();
+    page.name = name.trimmed().isEmpty() ? i18n("Page %1", m_p.pages.size() + 1) : name.trimmed();
     m_p.pages.append(page);
     m_selected = id;
     Q_EMIT selectedPageChanged();
@@ -509,11 +510,11 @@ QString checkedRule(const DeckProfile &p, const QString &app, const QString &tit
     out->title = title.trimmed();
     out->page = page;
     if (out->app.isEmpty() && out->title.isEmpty())
-        return QStringLiteral("Choose an application or give part of the window's title.");
+        return i18n("Choose an application or give part of the window's title.");
     if (out->app.size() > DeckStore::MaxAppRuleText || out->title.size() > DeckStore::MaxAppRuleText)
-        return QStringLiteral("The application and the title can have at most %1 characters each.").arg(DeckStore::MaxAppRuleText);
+        return i18n("The application and the title can have at most %1 characters each.", DeckStore::MaxAppRuleText);
     if (!p.page(out->page))
-        return QStringLiteral("There is no such page.");
+        return i18n("There is no such page.");
     return {};
 }
 } // namespace
@@ -521,7 +522,7 @@ QString checkedRule(const DeckProfile &p, const QString &app, const QString &tit
 QString ProfileEditor::addRule(const QString &app, const QString &title, const QString &page)
 {
     if (m_p.apps.size() >= DeckStore::MaxAppRules)
-        return QStringLiteral("There can be at most %1 rules.").arg(DeckStore::MaxAppRules);
+        return i18n("There can be at most %1 rules.", DeckStore::MaxAppRules);
     AppRule rule;
     const QString why = checkedRule(m_p, app, title, page.isEmpty() ? m_selected : page, &rule);
     if (!why.isEmpty())
@@ -536,7 +537,7 @@ QString ProfileEditor::addRule(const QString &app, const QString &title, const Q
 QString ProfileEditor::setRule(int row, const QString &app, const QString &title, const QString &page)
 {
     if (row < 0 || row >= m_p.apps.size())
-        return QStringLiteral("There is no such rule.");
+        return i18n("There is no such rule.");
     AppRule rule;
     const QString why = checkedRule(m_p, app, title, page.isEmpty() ? m_p.apps[row].page : page, &rule);
     if (!why.isEmpty())
@@ -552,7 +553,7 @@ QString ProfileEditor::setRule(int row, const QString &app, const QString &title
 QString ProfileEditor::setRuleApp(int row, const QString &app)
 {
     if (row < 0 || row >= m_p.apps.size())
-        return QStringLiteral("There is no such rule.");
+        return i18n("There is no such rule.");
     return setRule(row, app, m_p.apps[row].title, m_p.apps[row].page);
 }
 
@@ -599,14 +600,14 @@ QVariantMap ProfileEditor::appInfo(const QString &id) const
 QString ProfileEditor::lookProblem(int index, int look) const
 {
     if (index < 0 || index > DeckStore::MaxKeyIndex)
-        return QStringLiteral("There is no key %1").arg(index);
+        return i18n("There is no key %1", index);
     if (look == 0)
         return {};
     if (index == DeckStore::MaxKeyIndex)
-        return QStringLiteral("The large cell takes no looks");
+        return i18n("The large cell takes no looks");
     const DeckKeySpec *k = keySpec(index);
     if (look < 0 || !k || look > k->looks.size())
-        return QStringLiteral("This key has no look %1").arg(look + 1);
+        return i18n("This key has no look %1", look + 1);
     return {};
 }
 
@@ -640,9 +641,9 @@ QString ProfileEditor::removeKeyLook(int index, int look)
 {
     const DeckKeySpec *now = keySpec(index);
     if (index < 0 || index > DeckStore::MaxKeyIndex || !now || now->looks.isEmpty())
-        return QStringLiteral("This key has only one look");
+        return i18n("This key has only one look");
     if (look < 0 || look > now->looks.size())
-        return QStringLiteral("This key has no look %1").arg(look + 1);
+        return i18n("This key has no look %1", look + 1);
     DeckKeySpec *k = keyForEdit(index);
     if (look == 0) {
         k->text = k->looks.first().text; // the next look takes its place
@@ -660,10 +661,10 @@ QString ProfileEditor::removeKeyLook(int index, int look)
 QString ProfileEditor::setKeyCycle(int index, bool cycle)
 {
     if (index < 0 || index > DeckStore::MaxKeyIndex)
-        return QStringLiteral("There is no key %1").arg(index);
+        return i18n("There is no key %1", index);
     const DeckKeySpec *now = keySpec(index);
     if (cycle && (!now || now->looks.isEmpty()))
-        return QStringLiteral("Add another look first: there is nothing to move on to");
+        return i18n("Add another look first: there is nothing to move on to");
     if (DeckKeySpec *k = keyForEdit(index))
         k->cycle = cycle;
     edited(index);
@@ -673,9 +674,9 @@ QString ProfileEditor::setKeyCycle(int index, bool cycle)
 QString ProfileEditor::setKeyIcon(int index, const QString &path, int look)
 {
     if (index < 0 || index > DeckStore::MaxKeyIndex)
-        return QStringLiteral("There is no key %1").arg(index);
+        return i18n("There is no key %1", index);
     if (index == DeckStore::MaxKeyIndex)
-        return QStringLiteral("The large cell's picture is set on the cell itself");
+        return i18n("The large cell's picture is set on the cell itself");
     if (const QString why = lookProblem(index, look); !why.isEmpty())
         return why;
     if (DeckKeySpec *k = keyForEdit(index))
@@ -687,11 +688,11 @@ QString ProfileEditor::setKeyIcon(int index, const QString &path, int look)
 QString ProfileEditor::setKeyIconFromFile(int index, const QUrl &source, int look)
 {
     if (index < 0 || index > DeckStore::MaxKeyIndex)
-        return QStringLiteral("There is no key %1").arg(index);
+        return i18n("There is no key %1", index);
     if (index == DeckStore::MaxKeyIndex)
-        return QStringLiteral("The large cell's picture is set on the cell itself");
+        return i18n("The large cell's picture is set on the cell itself");
     if (!source.isLocalFile() && !source.scheme().isEmpty())
-        return QStringLiteral("Only files on this computer can be used");
+        return i18n("Only files on this computer can be used");
     QString err;
     const QString path = m_icons.import(source.isLocalFile() ? source.toLocalFile() : source.toString(), &err);
     if (path.isEmpty())
@@ -711,7 +712,7 @@ void ProfileEditor::setLargeCellPicture(const QString &path)
 QString ProfileEditor::setLargeCellPictureFromFile(const QUrl &source)
 {
     if (!source.isLocalFile() && !source.scheme().isEmpty())
-        return QStringLiteral("Only files on this computer can be used");
+        return i18n("Only files on this computer can be used");
     QString err;
     const QString path = m_icons.import(source.isLocalFile() ? source.toLocalFile() : source.toString(), &err,
                                          QSize(D200::LargeCellWidth, D200::LargeCellHeight));
@@ -738,7 +739,7 @@ QString ProfileEditor::setLargeCellThemeIcon(const QString &spec)
         if (!n.trimmed().isEmpty())
             names << n.trimmed();
     if (names.isEmpty())
-        return QStringLiteral("Choose an icon");
+        return i18n("Choose an icon");
     for (const QString &n : std::as_const(names))
         if (!isIconName(n))
             return QStringLiteral("\"%1\" is not an icon name").arg(n);
@@ -795,7 +796,7 @@ QVariantMap ProfileEditor::importStudioProfile(const QUrl &file)
     QVariantMap out;
     out[QStringLiteral("ok")] = false;
     if (!file.isLocalFile()) {
-        out[QStringLiteral("error")] = QStringLiteral("Choose a file on this computer.");
+        out[QStringLiteral("error")] = i18n("Choose a file on this computer.");
         return out;
     }
     const StudioImportResult r = StudioImport(m_icons, m_catalog).fromFile(file.toLocalFile());
@@ -819,7 +820,7 @@ QString ProfileEditor::setKeyThemeIcon(int index, const QString &spec, int look)
         if (!n.trimmed().isEmpty())
             names << n.trimmed();
     if (names.isEmpty())
-        return QStringLiteral("Choose an icon");
+        return i18n("Choose an icon");
     for (const QString &n : std::as_const(names))
         if (!isIconName(n))
             return QStringLiteral("\"%1\" is not an icon name").arg(n);
@@ -923,7 +924,7 @@ void ProfileEditor::moveKey(int from, int to)
 QString ProfileEditor::setKeyAction(int index, const QString &kind, const QString &text, bool hold, int amount, int slot)
 {
     if (index < 0 || index > DeckStore::MaxKeyIndex)
-        return QStringLiteral("There is no key %1").arg(index);
+        return i18n("There is no key %1", index);
 
     std::optional<Action> action;
     std::optional<NavAction> nav;
@@ -944,7 +945,7 @@ QString ProfileEditor::setKeyAction(int index, const QString &kind, const QStrin
         else if (text == QLatin1String("middle"))
             a.mouseButton = BTN_MIDDLE;
         else
-            return QStringLiteral("Choose left, middle or right");
+            return i18n("Choose left, middle or right");
         action = a;
     } else if (kind == QLatin1String("scroll")) {
         Action a;
@@ -959,9 +960,9 @@ QString ProfileEditor::setKeyAction(int index, const QString &kind, const QStrin
         else if (text == QLatin1String("right"))
             a.scrollDirection = Action::ScrollRight;
         else
-            return QStringLiteral("Choose up, down, left or right");
+            return i18n("Choose up, down, left or right");
         if (amount < 1 || amount > Action::maxNotches())
-            return QStringLiteral("Scroll between 1 and %1 notches").arg(Action::maxNotches());
+            return i18n("Scroll between 1 and %1 notches", Action::maxNotches());
         a.notches = amount;
         action = a;
     } else if (kind == QLatin1String("run")) {
@@ -990,13 +991,13 @@ QString ProfileEditor::setKeyAction(int index, const QString &kind, const QStrin
         nav = n;
     } else if (kind == QLatin1String("goto") || kind == QLatin1String("folder")) {
         if (text.isEmpty() || !m_p.page(text))
-            return QStringLiteral("Choose a page");
+            return i18n("Choose a page");
         NavAction n;
         n.op = kind == QLatin1String("goto") ? NavAction::Goto : NavAction::Folder;
         n.page = text;
         nav = n;
     } else {
-        return QStringLiteral("Unknown kind of action \"%1\"").arg(kind);
+        return i18n("Unknown kind of action \"%1\"", kind);
     }
 
     KeyBinding binding;
@@ -1010,22 +1011,22 @@ QString ProfileEditor::setKeyAction(int index, const QString &kind, const QStrin
 QString ProfileEditor::storeBinding(int index, int slot, const KeyBinding &binding)
 {
     if (slot < NormalPress || slot > DoublePress)
-        return QStringLiteral("There is no such way of pressing a key");
+        return i18n("There is no such way of pressing a key");
     const DeckKeySpec *now = keySpec(index);
     if (slot == NormalPress) {
         if (binding.action && binding.action->hold && now && (!now->longPress.isEmpty() || !now->doublePress.isEmpty()))
-            return QStringLiteral("A key with a long or double press acts when it comes up, so it cannot be held. Take those away first.");
+            return i18n("A key with a long or double press acts when it comes up, so it cannot be held. Take those away first.");
     } else if (!binding.isEmpty()) {
         if (index == DeckStore::MaxKeyIndex)
-            return QStringLiteral("The large cell takes no long or double press");
+            return i18n("The large cell takes no long or double press");
         if (binding.action && binding.action->hold)
-            return QStringLiteral("A long or double press cannot be held");
+            return i18n("A long or double press cannot be held");
         if (now && now->action && now->action->hold)
-            return QStringLiteral("Turn Hold off on the normal press first: a key with a long or double press acts when it comes up");
+            return i18n("Turn Hold off on the normal press first: a key with a long or double press acts when it comes up");
     }
     DeckKeySpec *k = keyForEdit(index);
     if (!k)
-        return QStringLiteral("There is no page to edit");
+        return i18n("There is no page to edit");
     if (slot == LongPress) {
         k->longPress = binding;
     } else if (slot == DoublePress) {
@@ -1041,7 +1042,7 @@ QString ProfileEditor::storeBinding(int index, int slot, const KeyBinding &bindi
 QString ProfileEditor::setKeyTypeAction(int index, const QString &text, bool enter, const QString &paste, int slot)
 {
     if (index < 0 || index > DeckStore::MaxKeyIndex)
-        return QStringLiteral("There is no key %1").arg(index);
+        return i18n("There is no key %1", index);
     const auto action = Action::fromTypedText(text, enter, paste);
     if (!action) {
         if (!paste.trimmed().isEmpty() && !Action::keyTextProblem(paste).isEmpty())

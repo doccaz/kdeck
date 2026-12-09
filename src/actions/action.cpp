@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 #include "action.h"
 
+#include <KLocalizedString>
 #include <QJsonArray>
 #include <QObject>
 #include <QRegularExpression>
@@ -409,12 +410,12 @@ std::optional<Action> Action::fromJson(const QJsonObject &json)
 
 QString Action::commandTextProblem(const QString &text)
 {
-    if (text.trimmed().isEmpty()) return QObject::tr("Type a command, for example firefox --new-window");
-    if (text.size() > 1000) return QObject::tr("That command is too long");
+    if (text.trimmed().isEmpty()) return i18n("Type a command, for example firefox --new-window");
+    if (text.size() > 1000) return i18n("That command is too long");
     QStringList words;
-    if (!tokenize(text, &words)) return QObject::tr("A quote is not closed");
-    if (words.isEmpty()) return QObject::tr("Type a command, for example firefox --new-window");
-    if (words.size() > 33) return QObject::tr("At most 32 arguments");
+    if (!tokenize(text, &words)) return i18n("A quote is not closed");
+    if (words.isEmpty()) return i18n("Type a command, for example firefox --new-window");
+    if (words.size() > 33) return i18n("At most 32 arguments");
     return QString();
 }
 
@@ -440,14 +441,14 @@ QString Action::commandText() const
 
 QString Action::notifyTextProblem(const QString &text)
 {
-    if (text.trimmed().isEmpty()) return QObject::tr("Type a title, for example Build done | All tests passed");
-    if (text.contains(QChar(0))) return QObject::tr("The text contains an invalid character");
+    if (text.trimmed().isEmpty()) return i18n("Type a title, for example Build done | All tests passed");
+    if (text.contains(QChar(0))) return i18n("The text contains an invalid character");
     const int bar = text.indexOf(QLatin1Char('|'));
     const QString title = (bar < 0 ? text : text.left(bar)).trimmed();
     const QString body = bar < 0 ? QString() : text.mid(bar + 1).trimmed();
-    if (title.isEmpty()) return QObject::tr("A notification needs a title before the |");
-    if (title.size() > 100) return QObject::tr("The title is too long (at most 100 characters)");
-    if (body.size() > 500) return QObject::tr("The text is too long (at most 500 characters)");
+    if (title.isEmpty()) return i18n("A notification needs a title before the |");
+    if (title.size() > 100) return i18n("The title is too long (at most 100 characters)");
+    if (body.size() > 500) return i18n("The text is too long (at most 500 characters)");
     return QString();
 }
 
@@ -481,15 +482,15 @@ bool Action::isWebAddress(const QString &text)
 QString Action::openTargetProblem(const QString &target)
 {
     const QString t = target.trimmed();
-    if (t.isEmpty()) return QObject::tr("Type a web address or the path of a file");
-    if (t.size() > maxTargetLength()) return QObject::tr("That is too long (at most %1 characters)").arg(maxTargetLength());
+    if (t.isEmpty()) return i18n("Type a web address or the path of a file");
+    if (t.size() > maxTargetLength()) return i18n("That is too long (at most %1 characters)", maxTargetLength());
     if (isWebAddress(t)) return QString();
     if (t.contains(QRegularExpression(QStringLiteral("^[A-Za-z][A-Za-z0-9+.-]*:")))) // looks like some other kind of link
-        return QObject::tr("Only http, https and mailto addresses can be opened");
+        return i18n("Only http, https and mailto addresses can be opened");
     if (!(t.startsWith(QLatin1Char('/')) || t == QLatin1String("~") || t.startsWith(QLatin1String("~/"))))
-        return QObject::tr("Type a web address (https://...) or a full path that starts with / or ~/");
+        return i18n("Type a web address (%1) or a full path that starts with / or ~/", QStringLiteral("https://..."));
     for (QChar c : t)
-        if (c.unicode() < 0x20 || c.unicode() == 0x7f) return QObject::tr("The path contains an invalid character");
+        if (c.unicode() < 0x20 || c.unicode() == 0x7f) return i18n("The path contains an invalid character");
     return QString();
 }
 
@@ -506,9 +507,9 @@ QString Action::launchIdProblem(const QString &id)
 {
     QString s = id.trimmed();
     if (s.endsWith(QLatin1String(".desktop"))) s.chop(8);
-    if (s.isEmpty()) return QObject::tr("Choose an application");
+    if (s.isEmpty()) return i18n("Choose an application");
     static const QRegularExpression re(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$"));
-    return re.match(s).hasMatch() ? QString() : QObject::tr("That is not an application id");
+    return re.match(s).hasMatch() ? QString() : i18n("That is not an application id");
 }
 
 std::optional<Action> Action::fromLaunchId(const QString &id)
@@ -529,20 +530,20 @@ QList<int> Action::defaultPasteKeys()
 
 QString Action::typedTextProblem(const QString &text)
 {
-    if (text.isEmpty()) return QObject::tr("Type the text to send");
-    if (text.size() > maxTextLength()) return QObject::tr("The text is too long (at most %1 characters)").arg(maxTextLength());
+    if (text.isEmpty()) return i18n("Type the text to send");
+    if (text.size() > maxTextLength()) return i18n("The text is too long (at most %1 characters)", maxTextLength());
     for (qsizetype i = 0; i < text.size(); ++i) {
         const QChar ch = text.at(i);
         const ushort u = ch.unicode();
         if (u == 0 || (u < 0x20 && u != '\n' && u != '\t') || u == 0x7f || (u >= 0x80 && u < 0xa0))
-            return QObject::tr("The text contains a control character that cannot be typed");
-        if (u >= 0x202a && u <= 0x202e) return QObject::tr("The text contains an invisible direction override");
-        if (u >= 0x2066 && u <= 0x2069) return QObject::tr("The text contains an invisible direction override");
+            return i18n("The text contains a control character that cannot be typed");
+        if (u >= 0x202a && u <= 0x202e) return i18n("The text contains an invisible direction override");
+        if (u >= 0x2066 && u <= 0x2069) return i18n("The text contains an invisible direction override");
         if (ch.isHighSurrogate()) {
-            if (i + 1 >= text.size() || !text.at(i + 1).isLowSurrogate()) return QObject::tr("The text contains a broken character");
+            if (i + 1 >= text.size() || !text.at(i + 1).isLowSurrogate()) return i18n("The text contains a broken character");
             ++i;
         } else if (ch.isLowSurrogate()) {
-            return QObject::tr("The text contains a broken character");
+            return i18n("The text contains a broken character");
         }
     }
     return QString();
@@ -579,33 +580,33 @@ namespace {
 QString parseMacroStep(const QString &raw, MacroStep *out)
 {
     const QStringList words = raw.trimmed().toLower().split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
-    if (words.isEmpty()) return QObject::tr("A step is empty");
+    if (words.isEmpty()) return i18n("A step is empty");
     const QString head = words.first();
     if (head == QLatin1String("wait")) {
         bool ok = false;
         const int ms = words.size() == 2 ? words.at(1).toInt(&ok) : 0;
-        if (!ok) return QObject::tr("wait needs a number of milliseconds, for example wait 200");
-        if (ms < 1 || ms > Action::maxWaitMs()) return QObject::tr("A wait is between 1 and %1 ms").arg(Action::maxWaitMs());
+        if (!ok) return i18n("wait needs a number of milliseconds, for example wait 200");
+        if (ms < 1 || ms > Action::maxWaitMs()) return i18n("A wait is between 1 and %1 ms", Action::maxWaitMs());
         out->kind = MacroStep::Wait;
         out->ms = ms;
         return QString();
     }
     if (head == QLatin1String("click")) {
         const Mouse *m = words.size() == 2 ? findMouse(words.at(1)) : nullptr;
-        if (!m) return QObject::tr("Unknown mouse button: %1 (use left, middle or right)").arg(words.size() > 1 ? words.at(1) : QString());
+        if (!m) return i18n("Unknown mouse button: %1 (use left, middle or right)", words.size() > 1 ? words.at(1) : QString());
         out->kind = MacroStep::ClickStep;
         out->mouseButton = m->code;
         return QString();
     }
     if (head == QLatin1String("scroll")) {
-        if (words.size() < 2 || words.size() > 3) return QObject::tr("scroll needs a direction, for example scroll down 2");
+        if (words.size() < 2 || words.size() > 3) return i18n("scroll needs a direction, for example scroll down 2");
         const int dir = scrollDirectionFor(words.at(1));
-        if (dir < 0) return QObject::tr("Unknown scroll direction: %1 (use up, down, left or right)").arg(words.at(1));
+        if (dir < 0) return i18n("Unknown scroll direction: %1 (use up, down, left or right)", words.at(1));
         int notches = 1;
         if (words.size() == 3) {
             bool ok = false;
             notches = words.at(2).toInt(&ok);
-            if (!ok || notches < 1 || notches > Action::maxNotches()) return QObject::tr("Scroll by 1 to %1 notches, not %2").arg(Action::maxNotches()).arg(words.at(2));
+            if (!ok || notches < 1 || notches > Action::maxNotches()) return i18n("Scroll by 1 to %1 notches, not %2", Action::maxNotches(), words.at(2));
         }
         out->kind = MacroStep::ScrollStep;
         out->scrollDirection = dir;
@@ -622,9 +623,9 @@ QString parseMacroStep(const QString &raw, MacroStep *out)
 
 QString Action::macroTextProblem(const QString &text)
 {
-    if (text.trimmed().isEmpty()) return QObject::tr("Type a macro: steps separated by ;, for example ctrl+a; wait 100; ctrl+c");
+    if (text.trimmed().isEmpty()) return i18n("Type a macro: steps separated by ;, for example ctrl+a; wait 100; ctrl+c");
     const QStringList parts = text.split(QLatin1Char(';'));
-    if (parts.size() > maxSteps()) return QObject::tr("At most %1 steps").arg(maxSteps());
+    if (parts.size() > maxSteps()) return i18n("At most %1 steps", maxSteps());
     int waited = 0;
     for (const QString &part : parts) {
         MacroStep step;
@@ -632,7 +633,7 @@ QString Action::macroTextProblem(const QString &text)
         if (!problem.isEmpty()) return problem;
         if (step.kind == MacroStep::Wait) waited += step.ms;
     }
-    if (waited > maxTotalWaitMs()) return QObject::tr("The waits add up to too long (at most %1 ms in total)").arg(maxTotalWaitMs());
+    if (waited > maxTotalWaitMs()) return i18n("The waits add up to too long (at most %1 ms in total)", maxTotalWaitMs());
     return QString();
 }
 
@@ -673,18 +674,18 @@ QString Action::macroText() const
 
 QString Action::keyTextProblem(const QString &text)
 {
-    if (text.trimmed().isEmpty()) return QObject::tr("Type a key combination, for example ctrl+z");
+    if (text.trimmed().isEmpty()) return i18n("Type a key combination, for example ctrl+z");
     QSet<int> seen;
     const QStringList parts = text.split(QLatin1Char('+'));
     for (const QString &raw : parts) {
         const QString name = raw.trimmed();
-        if (name.isEmpty()) return QObject::tr("Keys are joined with +, for example ctrl+shift+z");
+        if (name.isEmpty()) return i18n("Keys are joined with +, for example ctrl+shift+z");
         const int code = KeyNames::codeFor(name);
-        if (code == 0) return QObject::tr("Unknown key: %1").arg(name);
-        if (seen.contains(code)) return QObject::tr("The key %1 is there twice").arg(name);
+        if (code == 0) return i18n("Unknown key: %1", name);
+        if (seen.contains(code)) return i18n("The key %1 is there twice", name);
         seen.insert(code);
     }
-    if (parts.size() > maxKeys()) return QObject::tr("At most %1 keys at once").arg(maxKeys());
+    if (parts.size() > maxKeys()) return i18n("At most %1 keys at once", maxKeys());
     return QString();
 }
 
@@ -712,21 +713,22 @@ QString Action::summary() const
     switch (type) {
     case Click: {
         const Mouse *m = findMouse(mouseButton);
-        text = (m ? QString::fromLatin1(m->display) : QStringLiteral("?")) + QStringLiteral(" click");
+        text = i18n("%1 click", m ? QString::fromLatin1(m->display) : QStringLiteral("?"));
         break;
     }
     case Scroll:
-        text = QStringLiteral("Scroll ") + QString::fromLatin1(kScrollNames[std::clamp(scrollDirection, 0, 3)]) + (notches != 1 ? QStringLiteral(" x") + QString::number(notches) : QString());
+        text = notches != 1 ? i18n("Scroll %1 x%2", QString::fromLatin1(kScrollNames[std::clamp(scrollDirection, 0, 3)]), notches)
+                            : i18n("Scroll %1", QString::fromLatin1(kScrollNames[std::clamp(scrollDirection, 0, 3)]));
         break;
-    case Run: text = QStringLiteral("Run ") + program; break;
-    case Macro: return QStringLiteral("Macro: ") + macroText();
-    case Notify: return QStringLiteral("Notify: ") + title;
-    case Open: return QStringLiteral("Open ") + target;
-    case Launch: return QStringLiteral("Start ") + target;
+    case Run: text = i18n("Run %1", program); break;
+    case Macro: return i18n("Macro: %1", macroText());
+    case Notify: return i18n("Notify: %1", title);
+    case Open: return i18n("Open %1", target);
+    case Launch: return i18n("Start %1", target);
     case Text: {
         QString one = typed.simplified();
         if (one.size() > 30) one = one.left(29) + QChar(0x2026);
-        return QStringLiteral("Type: ") + one + (pressEnter ? QStringLiteral(" + Enter") : QString());
+        return pressEnter ? i18n("Type: %1 + Enter", one) : i18n("Type: %1", one);
     }
     case Keys: {
         QStringList parts;
@@ -735,7 +737,7 @@ QString Action::summary() const
         break;
     }
     }
-    return hold ? QStringLiteral("Hold ") + text : text;
+    return hold ? i18n("Hold %1", text) : text;
 }
 
 bool ActionBindings::set(int button, const Action &action)

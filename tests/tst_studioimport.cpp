@@ -5,6 +5,7 @@
 // profiles is used or needed.
 
 #include "studioimport.h"
+#include "testcatalog.h"
 #include "zipbuilder.h"
 #include "zipreader.h"
 
@@ -410,6 +411,29 @@ private Q_SLOTS:
         QVERIFY(notesMention(r, "Keys that use a key KDeck does not have (2)"));
         QVERIFY(notesMention(r, "Keys that use a web address KDeck will not open (2)"));
         QVERIFY(notesMention(r, "Keys that do something KDeck does not have (2)"));
+    }
+    // The notes are read by the person importing: they come out in their language, with the numbers filled in after translating.
+    void theNotesAreTranslated()
+    {
+        if (!TestCatalog::available())
+            QSKIP("msgfmt is needed");
+        QTemporaryDir dir;
+        QString why;
+        QVERIFY2(TestCatalog::use(dir.path(), "fr",
+                                  {{"Website keys (%1) open their address with xdg-open.", "Les touches de site (%1) ouvrent leur adresse avec xdg-open."},
+                                   {"Keys that use a key KDeck does not have (%1) keep their label and picture but have no action.",
+                                    "Les touches qui utilisent une touche inconnue (%1) gardent leur \xc3\xa9tiquette."}},
+                                  &why),
+                 qPrintable(why));
+        Pkg p;
+        p.pages["a"] = {{"0_0", website("https://example.org/a", "A")}, {"1_0", act("system.hotkey", {{"Hotkey", "Ctrl+Foo"}}, "Bad")},
+                        {"2_0", act("system.multimedia", {{"Hotkey", "Eject"}}, "Eject")}};
+        const auto r = run(p);
+        TestCatalog::reset();
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QVERIFY2(notesMention(r, "Les touches de site (1) ouvrent leur adresse avec xdg-open."), qPrintable(r.notes.join(" | ")));
+        QVERIFY2(notesMention(r, QString::fromUtf8("Les touches qui utilisent une touche inconnue (2) gardent leur \xc3\xa9tiquette.")),
+                 qPrintable(r.notes.join(" | ")));
     }
     void noteWhenShortcutsAreCopied()
     {

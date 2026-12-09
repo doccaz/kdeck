@@ -3,6 +3,7 @@
 
 #include "daemonlink.h"
 
+#include <KLocalizedString>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
@@ -125,7 +126,7 @@ void DaemonLink::applyNow() { call("ApplyNow", {}); }
 void DaemonLink::apply(const QString &json)
 {
     if (!m_running) {
-        Q_EMIT applyFinished(false, tr("The KDeck daemon is not running"));
+        Q_EMIT applyFinished(false, i18n("The KDeck daemon is not running"));
         return;
     }
     auto msg = QDBusMessage::createMethodCall(ServiceName, ObjectPath, Iface, QStringLiteral("SetProfile"));

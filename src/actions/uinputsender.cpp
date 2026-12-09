@@ -4,6 +4,7 @@
 
 #include "action.h"
 
+#include <KLocalizedString>
 #include <QObject>
 #include <QThread>
 #include <cerrno>
@@ -34,11 +35,11 @@ bool UInputSender::open()
     m_tried = true;
     m_fd = ::open("/dev/uinput", O_WRONLY | O_NONBLOCK);
     if (m_fd < 0) {
-        m_error = QObject::tr("Cannot open /dev/uinput: %1").arg(QString::fromLocal8Bit(std::strerror(errno)));
+        m_error = i18n("Cannot open /dev/uinput: %1", QString::fromLocal8Bit(std::strerror(errno)));
         return false;
     }
     auto fail = [this](const char *what) {
-        m_error = QObject::tr("uinput setup failed (%1): %2").arg(QString::fromLatin1(what), QString::fromLocal8Bit(std::strerror(errno)));
+        m_error = i18n("uinput setup failed (%1): %2", QString::fromLatin1(what), QString::fromLocal8Bit(std::strerror(errno)));
         ::close(m_fd);
         m_fd = -1;
         return false;
@@ -73,7 +74,7 @@ void UInputSender::send(int code, int value)
     ev[1].type = EV_SYN;
     ev[1].code = SYN_REPORT;
     ev[1].value = 0;
-    if (::write(m_fd, ev, sizeof(ev)) < 0) m_error = QObject::tr("Cannot send input: %1").arg(QString::fromLocal8Bit(std::strerror(errno)));
+    if (::write(m_fd, ev, sizeof(ev)) < 0) m_error = i18n("Cannot send input: %1", QString::fromLocal8Bit(std::strerror(errno)));
 }
 
 void UInputSender::scroll(int horizontal, int vertical)
@@ -87,5 +88,5 @@ void UInputSender::scroll(int horizontal, int vertical)
     ev[n].type = EV_SYN;
     ev[n].code = SYN_REPORT;
     ++n;
-    if (::write(m_fd, ev, sizeof(input_event) * size_t(n)) < 0) m_error = QObject::tr("Cannot send input: %1").arg(QString::fromLocal8Bit(std::strerror(errno)));
+    if (::write(m_fd, ev, sizeof(input_event) * size_t(n)) < 0) m_error = i18n("Cannot send input: %1", QString::fromLocal8Bit(std::strerror(errno)));
 }

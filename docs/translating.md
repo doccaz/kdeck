@@ -30,17 +30,23 @@ XDG_DATA_DIRS=/tmp/kdeck-try/share:$XDG_DATA_DIRS LANGUAGE=pt_BR kdeck-daemon
 
 ## What is translated today, and what is not
 
-Translated (when a catalog exists): the control panel, which is written with `i18n()` (about 170 texts: labels, buttons, tooltips,
-notes), and the tray icon and the daemon's command line help (about 20 texts).
-
-**Not yet translatable**, because they are plain English strings built in code that does not use KI18n (about 150 in all):
+Translated (when a catalog exists), about 300 texts in all: the control panel (labels, buttons, tooltips, notes), the tray icon and the
+daemon's command line help, and the texts that the code behind them hands to the panel and the notifications:
 - the reasons the key editor shows when an edit is refused, and the one-line summaries of what a key does ("Next page", "Go to
-  Games"), in `src/model/profileeditor.cpp` (about 35);
-- the notes of the Studio import ("Program keys (3) now start..."), in `src/model/studioimport.cpp` (about 46);
-- the reasons an action is not valid, in `src/actions/action.cpp`, and the errors of the action engine (`tr()`, 11), in
-  `src/actions/`; that library is Qt Core only on purpose, so it would need a way to hand the text to KI18n (a function the daemon
-  supplies, for example) rather than a link to KF6;
-- the error messages about the settings file, in `src/store/deckstore.cpp` (about 60); they are technical and may stay in English.
+  Games"), in `src/model/profileeditor.cpp`;
+- the notes of the Studio import ("Program keys (3) now start..."), in `src/model/studioimport.cpp`; each reason for a key that lost
+  its action is a whole sentence, so it can be translated whole;
+- the reasons an action is not valid, what an action does as shown on its key ("Run firefox"), and the errors of the action
+  engine, in `src/actions/`. Both libraries (`kdeck_model`, `kdeck_actions`) link KF6::I18n for this; with no catalog `i18n()` returns
+  the English text, so nothing changes for English.
 
-Turning the first three groups into `i18n()` calls is mechanical but touches many tests that compare the English text; do it one
-file at a time and run the suite after each.
+**Left in English on purpose:**
+- the error messages about the settings file, in `src/store/deckstore.cpp` (about 60); they are technical, quote the file's own field
+  names, and are meant for someone editing `deck.json` by hand;
+- the words of the macro and key syntax (`click left; wait 200`, `ctrl+shift+z`, the scroll directions): they are what the user types
+  and the program parses back, so a translation would break them;
+- the names of mouse buttons and keys on a key's summary ("Left click"), which come from tables of the program.
+
+When a message needs a number or a name, write it as `%1`, `%2` in one whole sentence (`i18n("Could not run %1", program)`) rather than
+gluing pieces of English together: word order differs between languages. `tests/tst_translations.cpp` checks, with a catalog made
+in the test, that the editor, the importer and the actions library really say what the catalog says.

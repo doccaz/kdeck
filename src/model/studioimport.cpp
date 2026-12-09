@@ -5,6 +5,7 @@
 
 #include "zipreader.h"
 
+#include <KLocalizedString>
 #include <QBuffer>
 #include <QFile>
 #include <QHash>
@@ -51,6 +52,21 @@ bool safePageId(const QString &id)
 {
     static const QRegularExpression re(QStringLiteral("^[A-Za-z0-9._-]{1,100}$"));
     return re.match(id).hasMatch() && !id.contains(QLatin1String(".."));
+}
+
+// The note for keys that kept their label and picture but lost their action. `why` is an internal id (see Imported::skipped); each
+// reason is a sentence of its own so that it can be translated whole.
+QString skippedNote(const QString &why, int count)
+{
+    if (why == QLatin1String("web"))
+        return i18n("Keys that use a web address KDeck will not open (%1) keep their label and picture but have no action.", count);
+    if (why == QLatin1String("key"))
+        return i18n("Keys that use a key KDeck does not have (%1) keep their label and picture but have no action.", count);
+    if (why == QLatin1String("text"))
+        return i18n("Keys that type text KDeck cannot type (%1) keep their label and picture but have no action.", count);
+    if (why == QLatin1String("program"))
+        return i18n("Keys that open a program that is not installed here (%1) keep their label and picture but have no action.", count);
+    return i18n("Keys that do something KDeck does not have (%1) keep their label and picture but have no action.", count);
 }
 
 QString cleanText(const QString &s, int max)
@@ -117,7 +133,7 @@ struct Importer {
     StudioImportResult &r;
     QTemporaryDir tmp;
     QHash<QString, QString> pictureCache; // archive entry -> stored picture ("" = unusable)
-    QMap<QString, int> skipped;           // kind of key -> how many were left without an action
+    QMap<QString, int> skipped;           // why a key was left without an action (an id: web, key, text, program, other) -> how many
     int texts = 0, textsEnterLeftOff = 0, textsWithBreaks = 0;
     QStringList appsStarted, programsWithoutApp; // desktop ids used; names of the programs that have no installed match
     int programsStarted = 0; // keys that now start an installed application
@@ -299,11 +315,11 @@ StudioImportResult StudioImport::fromFile(const QString &path) const
     StudioImportResult r;
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) {
-        r.error = QStringLiteral("Could not open the file: %1").arg(f.errorString());
+        r.error = i18n("Could not open the file: %1", f.errorString());
         return r;
     }
     if (f.size() > MaxFileSize) {
-        r.error = QStringLiteral("The file is too large to be a profile.");
+        r.error = i18n("The file is too large to be a profile.");
         return r;
     }
     return fromBytes(f.readAll());
@@ -319,7 +335,7 @@ StudioImportResult StudioImport::fromBytes(const QByteArray &bytes) const
     };
     ZipReader z(bytes);
     if (!z.ok())
-        return fail(QStringLiteral("This is not a Studio profile: %1.").arg(z.error()));
+        return fail(i18n("This is not a Studio profile: %1.", z.error()));
 
     // The manifest is at the top of the archive or inside the single folder that holds everything.
     QString prefix;
@@ -334,7 +350,7 @@ StudioImportResult StudioImport::fromBytes(const QByteArray &bytes) const
         }
     }
     if (roots != 1)
-        return fail(QStringLiteral("This is not a Studio profile: the archive does not have a single manifest."));
+        return fail(i18n("This is not a Studio profile: the archive does not have a single manifest."));
 
     QString err;
     auto readJson = [&](const QString &entry) -> QJsonObject {
@@ -346,7 +362,7 @@ StudioImportResult StudioImport::fromBytes(const QByteArray &bytes) const
     };
     const QJsonObject top = readJson(prefix + QStringLiteral("manifest.json"));
     if (top.isEmpty())
-        return fail(QStringLiteral("This is not a Studio profile: its manifest cannot be read."));
+        return fail(i18n("This is not a Studio profile: its manifest cannot be read."));
 
     const QJsonValue device = top.value(QStringLiteral("Device"));
     if (device.isObject()) {
@@ -355,14 +371,14 @@ StudioImportResult StudioImport::fromBytes(const QByteArray &bytes) const
             QString shown;
             for (QChar c : model.left(30))
                 shown.append(c.isLetterOrNumber() || c == QLatin1Char('-') || c == QLatin1Char('_') ? c : QLatin1Char('?'));
-            return fail(QStringLiteral("This profile was made for the %1, whose keys are laid out differently. Only D200 profiles can be imported.").arg(shown));
+            return fail(i18n("This profile was made for the %1, whose keys are laid out differently. Only D200 profiles can be imported.", shown));
         }
     }
     r.profileName = cleanText(top.value(QStringLiteral("Name")).toString(), 80);
 
     const QJsonValue pagesValue = top.value(QStringLiteral("Pages"));
     if (!pagesValue.isObject() || !pagesValue.toObject().value(QStringLiteral("Pages")).isArray())
-        return fail(QStringLiteral("This is not a Studio profile: it lists no pages."));
+        return fail(i18n("This is not a Studio profile: it lists no pages."));
 
     Importer im(z, m_icons, r);
     struct Queued {
@@ -401,9 +417,9 @@ StudioImportResult StudioImport::fromBytes(const QByteArray &bytes) const
         queue.append({uuid, {}, false});
     }
     if (queue.isEmpty())
-        return fail(QStringLiteral("This is not a Studio profile: none of its pages can be found."));
+        return fail(i18n("This is not a Studio profile: none of its pages can be found."));
     if (skippedListed)
-        r.notes << QStringLiteral("Pages the file lists but does not contain: %1.").arg(skippedListed);
+        r.notes << i18n("Pages the file lists but does not contain: %1.", skippedListed);
 
     static const QRegularExpression slot(QStringLiteral("^(\\d{1,2})_(\\d{1,2})$"));
     int topLevel = 0, folders = 0;
@@ -418,9 +434,9 @@ StudioImportResult StudioImport::fromBytes(const QByteArray &bytes) const
         if (!given.isEmpty())
             page.name = given;
         else if (item.folder)
-            page.name = item.label.isEmpty() ? QStringLiteral("Folder %1").arg(++folders) : item.label;
+            page.name = item.label.isEmpty() ? i18n("Folder %1", ++folders) : item.label;
         else
-            page.name = QStringLiteral("Page %1").arg(++topLevel);
+            page.name = i18n("Page %1", ++topLevel);
 
         QJsonObject actions;
         for (const QJsonValue &c : manifest.value(QStringLiteral("Controllers")).toArray()) {
@@ -499,7 +515,7 @@ StudioImportResult StudioImport::fromBytes(const QByteArray &bytes) const
                     key.action = *a;
                     ++im.websites;
                 } else {
-                    im.skipped[QStringLiteral("use a web address KDeck will not open")]++;
+                    im.skipped[QStringLiteral("web")]++;
                 }
             } else if (type == QLatin1String("system.hotkey") || type == QLatin1String("system.multimedia")) {
                 const QString raw = param.value(QStringLiteral("Hotkey")).toString();
@@ -508,7 +524,7 @@ StudioImportResult StudioImport::fromBytes(const QByteArray &bytes) const
                     key.action = *a;
                     ++im.hotkeys;
                 } else if (!raw.isEmpty()) {
-                    im.skipped[QStringLiteral("use a key KDeck does not have")]++;
+                    im.skipped[QStringLiteral("key")]++;
                 }
             } else if (type == QLatin1String("system.text")) {
                 // The text exactly as it is (spaces and all). The file's "press Enter afterwards" is never imported, and a text with
@@ -516,7 +532,7 @@ StudioImportResult StudioImport::fromBytes(const QByteArray &bytes) const
                 const QJsonValue text = param.value(QStringLiteral("Text"));
                 const QString raw = text.toString();
                 if (!text.isString()) {
-                    im.skipped[QStringLiteral("type text KDeck cannot type")]++;
+                    im.skipped[QStringLiteral("text")]++;
                 } else if (raw.contains(QLatin1Char('\n')) || raw.contains(QLatin1Char('\r'))) {
                     ++im.textsWithBreaks;
                 } else if (const auto a = Action::fromTypedText(raw, false)) {
@@ -527,7 +543,7 @@ StudioImportResult StudioImport::fromBytes(const QByteArray &bytes) const
                         || (enter.isString() && (enter.toString() == QLatin1String("1") || enter.toString().compare(QLatin1String("true"), Qt::CaseInsensitive) == 0)))
                         ++im.textsEnterLeftOff;
                 } else {
-                    im.skipped[QStringLiteral("type text KDeck cannot type")]++;
+                    im.skipped[QStringLiteral("text")]++;
                 }
             } else if (type == QLatin1String("system.open")) {
                 // The file names a Windows program (an executable's name): it becomes the matching installed application, started
@@ -551,11 +567,11 @@ StudioImportResult StudioImport::fromBytes(const QByteArray &bytes) const
                         const QString shown = cleanText(program.isEmpty() ? path : program, 40);
                         if (!im.programsWithoutApp.contains(shown))
                             im.programsWithoutApp << shown;
-                        im.skipped[QStringLiteral("open a program that is not installed here")]++;
+                        im.skipped[QStringLiteral("program")]++;
                     }
                 }
             } else if (!type.isEmpty()) {
-                im.skipped[QStringLiteral("do something KDeck does not have")]++;
+                im.skipped[QStringLiteral("other")]++;
             }
 
             if (key.text.isEmpty() && key.iconPath.isEmpty() && !key.action && !key.nav)
@@ -572,39 +588,35 @@ StudioImportResult StudioImport::fromBytes(const QByteArray &bytes) const
 
     // Notes: what the person importing should know.
     if (im.websites)
-        r.notes << QStringLiteral("Website keys (%1) open their address with xdg-open.").arg(im.websites);
+        r.notes << i18n("Website keys (%1) open their address with xdg-open.", im.websites);
     if (im.programsStarted)
-        r.notes << QStringLiteral("Program keys (%1) now start the installed application that stands for the program: %2.")
-                       .arg(im.programsStarted)
-                       .arg(im.appsStarted.mid(0, 8).join(QStringLiteral(", ")) + (im.appsStarted.size() > 8 ? QStringLiteral(", …") : QString()));
+        r.notes << i18n("Program keys (%1) now start the installed application that stands for the program: %2.", im.programsStarted, im.appsStarted.mid(0, 8).join(QStringLiteral(", ")) + (im.appsStarted.size() > 8 ? QStringLiteral(", …") : QString()));
     if (!im.programsWithoutApp.isEmpty())
-        r.notes << QStringLiteral("Programs with no installed application to stand for them: %1.")
-                       .arg(im.programsWithoutApp.mid(0, 6).join(QStringLiteral(", ")) + (im.programsWithoutApp.size() > 6 ? QStringLiteral(", …") : QString()));
+        r.notes << i18n("Programs with no installed application to stand for them: %1.", im.programsWithoutApp.mid(0, 6).join(QStringLiteral(", ")) + (im.programsWithoutApp.size() > 6 ? QStringLiteral(", …") : QString()));
     if (im.texts)
-        r.notes << QStringLiteral("Text keys (%1) type their text by pasting it through the clipboard (Klipper), so emoji and every layout work. Your clipboard is put back afterwards.").arg(im.texts);
+        r.notes << i18n("Text keys (%1) type their text by pasting it through the clipboard (Klipper), so emoji and every layout work. Your clipboard is put back afterwards.", im.texts);
     if (im.textsEnterLeftOff)
-        r.notes << QStringLiteral("Text keys that asked to press Enter afterwards (%1) do not: that is never imported, for safety. Turn it on for a key in its editor.").arg(im.textsEnterLeftOff);
+        r.notes << i18n("Text keys that asked to press Enter afterwards (%1) do not: that is never imported, for safety. Turn it on for a key in its editor.", im.textsEnterLeftOff);
     if (im.textsWithBreaks)
-        r.notes << QStringLiteral("Text keys with line breaks (%1) keep their label and picture but have no action: pasting a line break into a terminal would run it.").arg(im.textsWithBreaks);
+        r.notes << i18n("Text keys with line breaks (%1) keep their label and picture but have no action: pasting a line break into a terminal would run it.", im.textsWithBreaks);
     if (im.hotkeys)
-        r.notes << QStringLiteral("Keyboard shortcuts (%1) were copied as they are. Check that they mean the same on this desktop.").arg(im.hotkeys);
+        r.notes << i18n("Keyboard shortcuts (%1) were copied as they are. Check that they mean the same on this desktop.", im.hotkeys);
     for (auto it = im.skipped.constBegin(); it != im.skipped.constEnd(); ++it)
-        r.notes << QStringLiteral("Keys that %1 (%2) keep their label and picture but have no action.").arg(it.key()).arg(it.value());
+        r.notes << skippedNote(it.key(), it.value());
     if (im.danglingFolders)
-        r.notes << QStringLiteral("Folder keys (%1) point to pages that are not in the file, or beyond the limit of %2 pages, and do nothing.")
-                       .arg(im.danglingFolders).arg(StudioImport::MaxPages);
+        r.notes << i18n("Folder keys (%1) point to pages that are not in the file, or beyond the limit of %2 pages, and do nothing.", im.danglingFolders, StudioImport::MaxPages);
     if (im.beyondLimit)
-        r.notes << QStringLiteral("Only the first %1 pages were imported.").arg(StudioImport::MaxPages);
+        r.notes << i18n("Only the first %1 pages were imported.", StudioImport::MaxPages);
     if (im.missingPictures)
-        r.notes << QStringLiteral("Pictures the file names but does not contain: %1.").arg(im.missingPictures);
+        r.notes << i18n("Pictures the file names but does not contain: %1.", im.missingPictures);
     if (im.badPictures)
-        r.notes << QStringLiteral("Pictures that could not be used (an unsupported kind, or too large): %1.").arg(im.badPictures);
+        r.notes << i18n("Pictures that could not be used (an unsupported kind, or too large): %1.", im.badPictures);
     if (im.outOfGrid)
-        r.notes << QStringLiteral("Keys outside the D200's layout, left out: %1.").arg(im.outOfGrid);
+        r.notes << i18n("Keys outside the D200's layout, left out: %1.", im.outOfGrid);
 
     // The result has to load like any saved profile, or nothing is imported.
     const auto check = DeckStore::parseProfile(DeckStore::serializeProfile(r.profile));
     if (!check.ok())
-        return fail(QStringLiteral("The profile could not be converted: %1").arg(check.error));
+        return fail(i18n("The profile could not be converted: %1", check.error));
     return r;
 }

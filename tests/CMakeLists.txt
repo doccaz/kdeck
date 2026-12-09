@@ -116,7 +116,7 @@ find_package(Qt6 ${QT_MIN_VERSION} QUIET COMPONENTS Qml QmlIntegration) # KF6::I
 find_package(KF6 ${KF_MIN_VERSION} QUIET COMPONENTS I18n)
 if(TARGET KF6::I18n)
     add_executable(tst_translations tst_translations.cpp)
-    target_link_libraries(tst_translations PRIVATE Qt6::Test KF6::I18n)
+    target_link_libraries(tst_translations PRIVATE kdeck_model kdeck_actions Qt6::Test KF6::I18n)
     target_compile_definitions(tst_translations PRIVATE SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_compile_options(tst_translations PRIVATE -UQT_NO_CAST_FROM_ASCII -UQT_NO_CAST_TO_ASCII)
     add_test(NAME tst_translations COMMAND tst_translations)

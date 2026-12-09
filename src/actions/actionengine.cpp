@@ -5,6 +5,7 @@
 
 #include "desktopapps.h"
 
+#include <KLocalizedString>
 #include <QDir>
 #include <QProcess>
 #include <linux/input-event-codes.h>
@@ -23,7 +24,7 @@ ActionEngine::ActionEngine(InputSender *sender, QObject *parent)
     m_textTimer.setSingleShot(true);
     connect(&m_textTimer, &QTimer::timeout, this, &ActionEngine::textStep);
     m_textCallTimer.setSingleShot(true);
-    connect(&m_textCallTimer, &QTimer::timeout, this, [this] { textFail(tr("The clipboard service did not answer")); });
+    connect(&m_textCallTimer, &QTimer::timeout, this, [this] { textFail(i18n("The clipboard service did not answer")); });
     m_appLocator = [](const QString &id) { return DesktopApps::fileForId(id); };
     m_launcher = [](const QString &program, const QStringList &args) { return QProcess::startDetached(program, args); };
 }
@@ -121,7 +122,7 @@ void ActionEngine::perform(const Action &action, int key)
         if (m_launcher(action.program, action.args))
             setError(QString());
         else
-            setError(tr("Could not run %1").arg(action.program));
+            setError(i18n("Could not run %1", action.program));
         return;
     }
     if (action.type == Action::Open) { // a web address or a file: the desktop's own handler, one argument, no shell
@@ -131,13 +132,13 @@ void ActionEngine::perform(const Action &action, int key)
         if (m_launcher(QStringLiteral("xdg-open"), {target}))
             setError(QString());
         else
-            setError(tr("Could not open %1").arg(action.target));
+            setError(i18n("Could not open %1", action.target));
         return;
     }
     if (action.type == Action::Launch) { // an installed application by its desktop id
         const QString file = m_appLocator ? m_appLocator(action.target) : QString();
         if (file.isEmpty()) {
-            setError(tr("%1 is not installed").arg(action.target));
+            setError(i18n("%1 is not installed", action.target));
             return;
         }
         // gio knows how to start any desktop file (arguments, terminals); gtk-launch is the fallback by id. Only that the tool
@@ -145,14 +146,14 @@ void ActionEngine::perform(const Action &action, int key)
         if (m_launcher(QStringLiteral("gio"), {QStringLiteral("launch"), file}) || m_launcher(QStringLiteral("gtk-launch"), {action.target}))
             setError(QString());
         else
-            setError(tr("Could not start %1").arg(action.target));
+            setError(i18n("Could not start %1", action.target));
         return;
     }
     if (action.type == Action::Notify) { // needs no input device either
         if (m_notifier && m_notifier(action.title, action.message))
             setError(QString());
         else
-            setError(tr("Could not show the notification"));
+            setError(i18n("Could not show the notification"));
         return;
     }
     if (!m_sender->available()) {
@@ -202,14 +203,14 @@ void ActionEngine::perform(const Action &action, int key)
 void ActionEngine::startText(const Action &action)
 {
     if (!m_clipboard) {
-        setError(tr("Sending text needs the clipboard service (Klipper in KDE), which is not available"));
+        setError(i18n("Sending text needs the clipboard service (Klipper in KDE), which is not available"));
         return;
     }
     if (m_text) { // one at a time: a second press would save the first one's text as the user's clipboard
         if (m_textQueue.size() < MaxQueuedTexts)
             m_textQueue.append(action);
         else
-            setError(tr("Too many texts are waiting to be sent"));
+            setError(i18n("Too many texts are waiting to be sent"));
         return;
     }
     m_text = TextRun{action, QString(), TextRun::Reading, ++m_textIds};
@@ -234,7 +235,7 @@ void ActionEngine::onTextRead(quint64 id, bool ok, const QString &text)
         return;
     m_textCallTimer.stop();
     if (!ok) {
-        textFail(tr("Could not read the clipboard"));
+        textFail(i18n("Could not read the clipboard"));
         return;
     }
     m_text->saved = text;
@@ -253,7 +254,7 @@ void ActionEngine::onTextWritten(quint64 id, bool ok)
         return;
     m_textCallTimer.stop();
     if (!ok) {
-        textFail(tr("Could not put the text on the clipboard"));
+        textFail(i18n("Could not put the text on the clipboard"));
         return;
     }
     m_text->stage = TextRun::Settling;
@@ -340,7 +341,7 @@ void ActionEngine::onTextRestored(quint64 id, bool ok)
         return;
     m_textCallTimer.stop();
     if (!ok)
-        setError(tr("Could not put your clipboard back"));
+        setError(i18n("Could not put your clipboard back"));
     textFinish();
 }
 

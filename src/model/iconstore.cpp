@@ -3,6 +3,7 @@
 
 #include "iconstore.h"
 
+#include <KLocalizedString>
 #include <QBuffer>
 #include <QCryptographicHash>
 #include <QDir>
@@ -29,10 +30,10 @@ QString IconStore::import(const QString &source, QString *error, const QSize &fi
         return QString();
     };
     if (fit.width() < 1 || fit.height() < 1)
-        return fail(QStringLiteral("the stored picture needs a real size"));
+        return fail(i18n("the stored picture needs a real size"));
     QImage src(source);
     if (src.isNull())
-        return fail(QStringLiteral("%1 is not a picture that can be read").arg(source));
+        return fail(i18n("%1 is not a picture that can be read", source));
 
     QImage out(fit, QImage::Format_RGB32);
     out.fill(Qt::black);
@@ -45,10 +46,10 @@ QString IconStore::import(const QString &source, QString *error, const QSize &fi
     QBuffer buf(&png);
     buf.open(QIODevice::WriteOnly);
     if (!out.save(&buf, "PNG"))
-        return fail(QStringLiteral("could not encode %1").arg(source));
+        return fail(i18n("could not encode %1", source));
 
     if (!QDir().mkpath(m_dir))
-        return fail(QStringLiteral("cannot create %1").arg(m_dir));
+        return fail(i18n("cannot create %1", m_dir));
     const QString name = QString::fromLatin1(QCryptographicHash::hash(png, QCryptographicHash::Sha1).toHex().left(16)) + QStringLiteral(".png");
     const QString path = QDir(m_dir).absoluteFilePath(name);
     if (QFile::exists(path))

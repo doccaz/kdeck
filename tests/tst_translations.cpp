@@ -3,6 +3,12 @@
 
 // The whole way from a string in the source to a translated string on screen: the message template is extracted from the sources,
 // a translation is compiled, and KDE's own lookup finds it. Needs xgettext and msgfmt (skipped without them).
+#include "action.h"
+#include "actionengine.h"
+#include "inputsender.h"
+#include "profileeditor.h"
+#include "testcatalog.h"
+
 #include <KLocalizedString>
 
 #include <QDir>
@@ -33,6 +39,14 @@ QString readFile(const QString &path)
 }
 } // namespace
 
+// An input device that is never asked for anything: the actions below do not need one.
+struct NoSender : InputSender {
+    bool available() override { return false; }
+    QString error() const override { return QString(); }
+    void press(int) override {}
+    void release(int) override {}
+};
+
 class TstTranslations : public QObject
 {
     Q_OBJECT
@@ -44,7 +58,17 @@ class TstTranslations : public QObject
         return run(QStringLiteral("sh"), {QStringLiteral(SOURCE_DIR "/po/extract-messages.sh"), out}, exitCode);
     }
 
+    // The pot must list a message for the translator, so that the work of translating it exists at all.
+    QString potOf(const QString &name)
+    {
+        const QString out = m_dir.filePath(name);
+        extract(out);
+        return readFile(out);
+    }
+
 private Q_SLOTS:
+    void cleanup() { TestCatalog::reset(); }
+
     void initTestCase()
     {
         if (!haveTool("xgettext") || !haveTool("msgfmt"))
@@ -77,7 +101,7 @@ private Q_SLOTS:
         QVERIFY(pot.contains("#: src/daemon/main.cpp"));
         // and a template that is not nearly empty: a missing keyword or a missed file shows up here
         const int messages = pot.count(QRegularExpression("^msgid \"", QRegularExpression::MultilineOption));
-        QVERIFY2(messages >= 150, qPrintable(QString::number(messages)));
+        QVERIFY2(messages >= 280, qPrintable(QString::number(messages)));
         // tests and the build directory are not part of it
         QVERIFY(!pot.contains("#: tests/"));
         QVERIFY(!pot.contains("#: build/"));
@@ -120,6 +144,89 @@ private Q_SLOTS:
         QCOMPARE(i18n("Ulanzi D200 connected"), QString("Ulanzi D200 connected")); // not in that file: English
         KLocalizedString::setLanguages({QStringLiteral("en_US")});
         QCOMPARE(i18n("Large cell shows:"), QString("Large cell shows:")); // and another language is untouched
+    }
+
+    // (a language of its own: the catalog of a language is cached once it has been used)
+    // The texts the editing model hands to the panel: why an edit was refused and what a key does, in the user's language.
+    void theEditorsReasonsAndSummariesAreTranslated()
+    {
+        QString why;
+        QVERIFY2(TestCatalog::use(m_dir.path(), "es",
+                            {{"There is no key %1", "No existe la tecla %1"},
+                             {"Choose an icon", "Elija un \xc3\xadcono"},
+                             {"Next page", "P\xc3\xa1gina siguiente"},
+                             {"Go to %1", "Ir a %1"},
+                             {"Held: %1", "Mantenida: %1"}},
+                            &why),
+                 qPrintable(why));
+        ProfileEditor e;
+        e.setBase(DeckStore::defaultProfile());
+        QCOMPARE(e.setKeyText(99, "x"), QString::fromUtf8("No existe la tecla 99")); // the number is filled in after translating
+        QCOMPARE(e.setKeyThemeIcon(3, ""), QString::fromUtf8("Elija un \xc3\xadcono"));
+        QVERIFY(e.setKeyAction(3, "next", {}, false, 1).isEmpty());
+        const auto summary = [&](int key, const char *role) {
+            const QHash<int, QByteArray> names = e.keys()->roleNames();
+            for (auto it = names.begin(); it != names.end(); ++it)
+                if (it.value() == role)
+                    return e.keys()->index(key, 0).data(it.key()).toString();
+            return QString();
+        };
+        QCOMPARE(summary(3, "summary"), QString::fromUtf8("P\xc3\xa1gina siguiente"));
+        // one that is not in the catalog stays in English
+        QCOMPARE(e.setKeyIcon(13, "/x.png"), QString("The large cell's picture is set on the cell itself"));
+        KLocalizedString::setLanguages({QStringLiteral("en_US")});
+        QCOMPARE(e.setKeyText(99, "x"), QString("There is no key 99"));
+    }
+    // What an action says about itself: why it is not valid, what it does (as shown on the key in the panel), and what went wrong
+    // when it ran. The library is plain Qt plus KI18n, and these three kinds all reach the user's catalog.
+    void theActionsTextsAreTranslated()
+    {
+        QString why;
+        QVERIFY2(TestCatalog::use(m_dir.path(), "de",
+                                  {{"A quote is not closed", "Ein Anf\xc3\xbchrungszeichen ist nicht geschlossen"},
+                                   {"At most %1 steps", "H\xc3\xb6""chstens %1 Schritte"},
+                                   {"Run %1", "Starte %1"},
+                                   {"Hold %1", "Halten %1"},
+                                   {"Type: %1 + Enter", "Tippe: %1 + Enter"},
+                                   {"Could not run %1", "%1 konnte nicht gestartet werden"}},
+                                  &why),
+                 qPrintable(why));
+        QCOMPARE(Action::commandTextProblem("firefox \"x"), QString::fromUtf8("Ein Anf\xc3\xbchrungszeichen ist nicht geschlossen"));
+        const QString steps = Action::macroTextProblem(QString("a; ").repeated(Action::maxSteps() + 1));
+        QCOMPARE(steps, QString::fromUtf8("H\xc3\xb6""chstens 32 Schritte")); // the limit is filled in after translating
+        auto run = Action::fromCommandText("firefox");
+        QVERIFY(run);
+        QCOMPARE(run->summary(), QString("Starte firefox"));
+        run->hold = true;
+        QCOMPARE(run->summary(), QString("Halten Starte firefox")); // the pieces are translated one by one and combined
+        auto typed = Action::fromTypedText("hi", true);
+        QVERIFY(typed);
+        QCOMPARE(typed->summary(), QString("Tippe: hi + Enter"));
+        // the engine's own errors, when the program could not be started
+        NoSender sender;
+        ActionEngine engine(&sender);
+        engine.setLauncher([](const QString &, const QStringList &) { return false; });
+        engine.trigger(*Action::fromCommandText("nosuchprogram"));
+        QCOMPARE(engine.error(), QString("nosuchprogram konnte nicht gestartet werden"));
+        TestCatalog::reset();
+        QCOMPARE(Action::commandTextProblem("firefox \"x"), QString("A quote is not closed"));
+        QCOMPARE(run->summary(), QString("Hold Run firefox"));
+    }
+    void theActionsTextsAreInTheTemplate()
+    {
+        const QString pot = potOf("actions.pot");
+        for (const char *id : {"A quote is not closed", "At most %1 steps", "Run %1", "Hold %1", "Could not run %1", "Cannot send input: %1",
+                               "The clipboard service did not answer"})
+            QVERIFY2(pot.contains(QString("msgid \"%1\"").arg(QLatin1String(id))), id);
+        QVERIFY(pot.contains("#: src/actions/action.cpp"));
+        QVERIFY(pot.contains("#: src/actions/actionengine.cpp"));
+    }
+    void theEditorsTextsAreInTheTemplate()
+    {
+        const QString pot = potOf("editor.pot");
+        for (const char *id : {"There is no key %1", "Choose an icon", "Next page", "Go to %1", "Held: %1", "This key has no look %1"})
+            QVERIFY2(pot.contains(QString("msgid \"%1\"").arg(QLatin1String(id))), id);
+        QVERIFY(pot.contains("#: src/model/profileeditor.cpp"));
     }
 };
 
