@@ -272,6 +272,32 @@ ColumnLayout {
             color: Kirigami.Theme.disabledTextColor
             text: i18n("The deck draws this over the large cell's picture. With no picture chosen, the background is black so it stays readable.")
         }
+        QQC2.TextField {
+            id: captionField
+            objectName: "captionField"
+            Kirigami.FormData.label: i18n("Caption:")
+            Layout.fillWidth: true
+            // Words are drawn only when the cell shows nothing else: the clock or the load covers the picture
+            visible: ed.cell !== null && ed.cell.isLarge && ed.editor.largeCell === "background"
+            maximumLength: 80
+            placeholderText: i18n("A few words drawn on the picture")
+            // text is not a binding (typing replaces a binding), so it is set when the control exists and whenever a setting changes
+            function sync() { text = ed.editor.largeCellText }
+            Component.onCompleted: sync()
+            Connections {
+                target: ed.editor
+                function onSettingsChanged() { captionField.sync() }
+            }
+            onEditingFinished: ed.editor.largeCellText = text
+        }
+        QQC2.Label {
+            objectName: "captionNote"
+            Layout.fillWidth: true
+            visible: captionField.visible
+            wrapMode: Text.Wrap
+            color: Kirigami.Theme.disabledTextColor
+            text: i18n("Drawn near the bottom of the picture, in white with a dark outline. Choose a picture above, or leave it black.")
+        }
         QQC2.CheckBox {
             objectName: "twelveHourBox"
             visible: ed.cell !== null && ed.cell.isLarge && ed.editor.largeCell.indexOf("digital") === 0

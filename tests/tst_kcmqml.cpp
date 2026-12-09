@@ -231,8 +231,9 @@ class TstKcmQml : public QObject
     }
     // Two clicks on the same spot within the system's double-click interval are delivered as a double click, which most controls
     // ignore, so a second quick click on the same control waits it out. The position is worked out AFTER any wait and after the
-    // control has been scrolled into view: the panel re-lays itself out when a key is applied, and a position taken earlier can by
-    // then belong to another control (a click meant for a checkbox once pressed "Add page").
+    // control has been scrolled into view and has stopped moving: the panel re-lays itself out when a key is applied, and a position
+    // taken earlier can by then belong to another control (a click meant for a checkbox once pressed "Add page"; a click on the
+    // Enter box that missed because two labels had just appeared above it).
     QElapsedTimer m_lastClick;
     QPoint m_lastClickAt;
     void click(QQuickItem *i)
@@ -248,7 +249,17 @@ class TstKcmQml : public QObject
         QCoreApplication::processEvents();
         reveal(i);
         QCoreApplication::processEvents();
-        at = where();
+        // The panel may still be settling after an edit (a label appearing, its text wrapping): wait until the control has stopped
+        // moving, three polls in a row, before aiming at it.
+        QPoint prev = where();
+        for (int stable = 0, tries = 0; stable < 3 && tries < 100; ++tries) {
+            QTest::qWait(10);
+            reveal(i);
+            const QPoint now = where();
+            stable = now == prev ? stable + 1 : 0;
+            prev = now;
+        }
+        at = prev;
         QTest::mouseClick(m_view, Qt::LeftButton, {}, at);
         m_lastClick.start();
         m_lastClickAt = at;
@@ -638,6 +649,55 @@ private Q_SLOTS:
         pick(item("kindBox"), "run");
         QVERIFY(!item("holdBox")->isVisible());
     }
+    void theCaptionFieldIsForTheLargeCellThatShowsNothingElse()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        QVERIFY(!item("captionField")->isVisible()); // an ordinary key has no caption
+        QVERIFY(!item("captionNote")->isVisible());
+        selectKey(13);
+        m_editor->setLargeCell("clock");
+        QTRY_VERIFY(!item("captionField")->isVisible()); // the clock or the load is drawn over the picture: no room for words
+        QVERIFY(!item("captionNote")->isVisible()); // and the note goes with the field
+        m_editor->setLargeCell("background"); // "Nothing"
+        QTRY_VERIFY(item("captionField")->isVisible());
+        QVERIFY(item("captionNote")->isVisible());
+        selectKey(3); // an ordinary key still has none, whatever the large cell shows
+        QVERIFY(!item("captionField")->isVisible());
+        QVERIFY(!item("captionNote")->isVisible());
+        selectKey(13);
+        QVERIFY(item("captionField")->isVisible());
+        edit(item("captionField"), "Hello KDeck");
+        QCOMPARE(m_editor->largeCellText(), QString("Hello KDeck"));
+        QVERIFY(m_editor->dirty());
+        QCOMPARE(item("captionField")->property("maximumLength").toInt(), 80);
+        // it shows what is set, whoever set it
+        m_editor->setLargeCellText("From elsewhere");
+        QTRY_COMPARE(item("captionField")->property("text").toString(), QString("From elsewhere"));
+        selectKey(3);
+        selectKey(13); // coming back shows the same
+        QCOMPARE(item("captionField")->property("text").toString(), QString("From elsewhere"));
+        edit(item("captionField"), ""); // clearing it removes the caption
+        QVERIFY(m_editor->largeCellText().isEmpty());
+        // a change of mode through the box shows or hides it too
+        pick(item("largeCellBox"), "stats");
+        QTRY_VERIFY(!item("captionField")->isVisible());
+        pick(item("largeCellBox"), "background");
+        QTRY_VERIFY(item("captionField")->isVisible());
+    }
+
+    void theCaptionFieldStartsWithTheCaptionThatIsAlreadySet()
+    {
+        m_editor->setLargeCell("background");
+        m_editor->setLargeCellText("Set before the panel opened");
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(13);
+        QTRY_VERIFY(item("captionField")->isVisible());
+        QCOMPARE(item("captionField")->property("text").toString(), QString("Set before the panel opened"));
+    }
+
     void thePageChoiceShowsForGotoAndFolder()
     {
         m_view = makeView();

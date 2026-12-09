@@ -965,6 +965,23 @@ void ProfileEditor::setLargeCell(const QString &mode)
     Q_EMIT settingsChanged();
     edited(-2);
 }
+void ProfileEditor::setLargeCellText(const QString &text)
+{
+    // One short line, as the file allows (80 characters): control characters and line breaks become spaces, runs of spaces one.
+    QString clean = text;
+    for (QChar &c : clean)
+        if (c.category() == QChar::Other_Control)
+            c = QLatin1Char(' ');
+    clean = clean.simplified().left(80);
+    if (!clean.isEmpty() && clean.at(clean.size() - 1).isHighSurrogate())
+        clean.chop(1); // never half of a letter that takes two units
+    clean = clean.trimmed();
+    if (clean == m_p.largeCellText)
+        return;
+    m_p.largeCellText = clean;
+    Q_EMIT settingsChanged();
+    edited(-2);
+}
 void ProfileEditor::setLargeCellTwelveHour(bool twelveHour)
 {
     if (twelveHour == m_p.largeCellTwelveHour)

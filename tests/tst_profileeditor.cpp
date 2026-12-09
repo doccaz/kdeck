@@ -411,6 +411,59 @@ private Q_SLOTS:
         QVERIFY(e.profile().pages[1].folder);
         QVERIFY(!e.profile().pages[0].folder);
     }
+    // --- the large cell's caption -----------------------------------------------------------------------------------
+    void theLargeCellCaptionIsSetReadAndClearedLikeAnyEdit()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.largeCellText().isEmpty());
+        QSignalSpy changed(&e, &ProfileEditor::settingsChanged);
+        QSignalSpy dirtied(&e, &ProfileEditor::dirtyChanged);
+        e.setLargeCellText("Hello KDeck");
+        QCOMPARE(e.largeCellText(), QString("Hello KDeck"));
+        QCOMPARE(e.profile().largeCellText, QString("Hello KDeck"));
+        QVERIFY(e.dirty());
+        QCOMPARE(changed.count(), 1);
+        QCOMPARE(dirtied.count(), 1);
+        e.setLargeCellText("Hello KDeck"); // the same: not an edit
+        QCOMPARE(changed.count(), 1);
+        e.setLargeCellText({});
+        QVERIFY(e.largeCellText().isEmpty());
+        QVERIFY(!e.dirty()); // back to what was saved
+        QCOMPARE(dirtied.count(), 2);
+    }
+    void aCaptionIsOneShortLineAndTheResultAlwaysValidates()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setLargeCellText("  two\nlines\tand   gaps  ");
+        QCOMPARE(e.largeCellText(), QString("two lines and gaps")); // one line, single spaces, trimmed
+        e.setLargeCellText(QString("a") + QChar(0x07) + QString("b") + QChar(0)); // control characters are not drawn
+        QCOMPARE(e.largeCellText(), QString("a b"));
+        e.setLargeCellText(QString(200, QChar('x')));
+        QCOMPARE(e.largeCellText().size(), 80); // the file allows no more
+        e.setLargeCellText(QString(79, QChar('x')) + QString(" tail")); // cut right after a space: no trailing blank is left
+        QCOMPARE(e.largeCellText(), QString(79, QChar('x')));
+        // a letter that takes two UTF-16 units must not be cut in half at the limit
+        e.setLargeCellText(QString(79, QChar('x')) + QString::fromUtf8("\xF0\x9F\x98\x80") + QString("tail"));
+        QVERIFY(e.largeCellText().size() <= 80);
+        QVERIFY(!e.largeCellText().isEmpty() && !e.largeCellText().at(e.largeCellText().size() - 1).isHighSurrogate());
+        QVERIFY(DeckStore::parseProfile(DeckStore::serializeProfile(e.profile())).ok());
+        e.setLargeCellText("   "); // nothing but blanks is no caption
+        QVERIFY(e.largeCellText().isEmpty());
+    }
+    void theCaptionStaysWhenAPresetOrAStudioProfileIsLoaded()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "p", R"({"version":2,"largeCellText":"theirs","pages":[{"id":"only"}]})");
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setLargeCellText("mine");
+        e.setPresetStore(PresetStore({d.path()}));
+        QVERIFY(e.loadPreset("p").isEmpty());
+        QCOMPARE(e.largeCellText(), QString("mine")); // a personal setting, like the picture and the mode
+    }
+
     void outOfRangeSettingsAreClamped()
     {
         ProfileEditor e;

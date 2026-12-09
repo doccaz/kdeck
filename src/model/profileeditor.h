@@ -85,6 +85,8 @@ class ProfileEditor : public QObject
     // "digital-date", "digital-datetime" or "stats".
     Q_PROPERTY(QString largeCell READ largeCell WRITE setLargeCell NOTIFY settingsChanged)
     Q_PROPERTY(QString largeCellPicture READ largeCellPicture WRITE setLargeCellPicture NOTIFY settingsChanged)
+    // A few words drawn into the picture, shown only when the large cell shows nothing else (mode "background").
+    Q_PROPERTY(QString largeCellText READ largeCellText WRITE setLargeCellText NOTIFY settingsChanged)
     Q_PROPERTY(bool largeCellTwelveHour READ largeCellTwelveHour WRITE setLargeCellTwelveHour NOTIFY settingsChanged)
     Q_PROPERTY(QString fontName READ fontName WRITE setFontName NOTIFY settingsChanged)
     Q_PROPERTY(int fontSize READ fontSize WRITE setFontSize NOTIFY settingsChanged)
@@ -115,6 +117,7 @@ public:
     bool wrap() const { return m_p.wrap; }
     QString largeCell() const;
     QString largeCellPicture() const { return m_p.largeCellPicture; }
+    QString largeCellText() const { return m_p.largeCellText; }
     bool largeCellTwelveHour() const { return m_p.largeCellTwelveHour; }
     QString fontName() const { return m_p.labelStyle.fontName; }
     int fontSize() const { return m_p.labelStyle.size; }
@@ -216,6 +219,7 @@ public:
     void setFontSize(int size);
     void setLargeCellLabelSize(int size);
     void setLabelInset(int pixels);
+    void setLargeCellText(const QString &text); // one line of at most 80 characters: the rest is cut
     void setPressHighlight(bool on);
     void setPageWipe(bool on);
     void setTransitionMs(int ms);
