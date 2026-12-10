@@ -1,7 +1,7 @@
 {
   "version": 2,
   "name": "Everyday",
-  "description": "Common KDE apps, browser, media, editing and desktop shortcuts. It starts on a Home page with a key for each group; every page has a Home key, and the big clock button turns to the next page.",
+  "description": "Common KDE apps, browser, media, editing and desktop shortcuts. It starts on a Home page with a key for each group, and a key that opens the notification test as a folder, left with its Back key. Every page has a Home key, and the big clock button turns to the next page.",
   "start": "home",
   "wrap": true,
   "pages": [
@@ -58,6 +58,16 @@
             "page": "desktop"
           },
           "icon": "theme:user-desktop"
+        },
+        {
+          "index": 5,
+          "text": "Notify",
+          "action": {
+            "type": "page",
+            "op": "folder",
+            "page": "notes"
+          },
+          "icon": "theme:preferences-desktop-notification"
         },
         {
           "index": 13,
@@ -830,6 +840,148 @@
           "action": {
             "type": "page",
             "op": "next"
+          }
+        }
+      ]
+    },
+    {
+      "id": "notes",
+      "name": "Notifications",
+      "folder": true,
+      "keys": [
+        {
+          "index": 0,
+          "text": "Title only",
+          "action": {
+            "type": "notify",
+            "title": "Hello from the deck"
+          },
+          "icon": "theme:preferences-desktop-notification"
+        },
+        {
+          "index": 1,
+          "text": "With text",
+          "action": {
+            "type": "notify",
+            "title": "Deck",
+            "text": "This notification has a title and a body."
+          },
+          "icon": "theme:dialog-information"
+        },
+        {
+          "index": 2,
+          "text": "Long text",
+          "action": {
+            "type": "notify",
+            "title": "A longer one",
+            "text": "This is a much longer notification body, to see how the desktop wraps and truncates text: the quick brown fox jumps over the lazy dog, again and again, until the line is long enough to wrap onto a few lines."
+          },
+          "icon": "theme:format-justify-fill|view-list-text"
+        },
+        {
+          "index": 3,
+          "text": "Unicode",
+          "action": {
+            "type": "notify",
+            "title": "Ünïcödé ✓",
+            "text": "Olá, mundo! こんにちは 🎛"
+          },
+          "icon": "theme:preferences-desktop-locale|accessories-character-map"
+        },
+        {
+          "index": 4,
+          "text": "Emoji",
+          "action": {
+            "type": "notify",
+            "title": "🎉 Party time",
+            "text": "Everything works."
+          },
+          "icon": "theme:emblem-favorite|face-smile"
+        },
+        {
+          "index": 5,
+          "text": "Build",
+          "action": {
+            "type": "notify",
+            "title": "Build finished",
+            "text": "All 21 test targets passed."
+          },
+          "icon": "theme:run-build|applications-development"
+        },
+        {
+          "index": 6,
+          "text": "Reminder",
+          "action": {
+            "type": "notify",
+            "title": "Stand up",
+            "text": "Time to stretch your legs."
+          },
+          "icon": "theme:appointment-soon|chronometer"
+        },
+        {
+          "index": 7,
+          "text": "Warning",
+          "action": {
+            "type": "notify",
+            "title": "Battery low",
+            "text": "Plug in the charger soon."
+          },
+          "icon": "theme:dialog-warning"
+        },
+        {
+          "index": 8,
+          "text": "Message",
+          "action": {
+            "type": "notify",
+            "title": "New message",
+            "text": "Anna: are we still on for lunch?"
+          },
+          "icon": "theme:mail-unread|mail-message-new"
+        },
+        {
+          "index": 9,
+          "text": "Download",
+          "action": {
+            "type": "notify",
+            "title": "Download complete",
+            "text": "archive.tar.zst (1.2 GB)"
+          },
+          "icon": "theme:download|folder-download"
+        },
+        {
+          "index": 10,
+          "action": {
+            "type": "page",
+            "op": "back"
+          },
+          "text": "‹ Back",
+          "icon": "theme:go-previous"
+        },
+        {
+          "index": 11,
+          "text": "Quote",
+          "action": {
+            "type": "notify",
+            "title": "\"Quoted\" title",
+            "text": "It's a 'quoted' body."
+          },
+          "icon": "theme:format-text-blockquote|dialog-question"
+        },
+        {
+          "index": 12,
+          "text": "Numbers",
+          "action": {
+            "type": "notify",
+            "title": "Counter: 1 2 3",
+            "text": "0123456789"
+          },
+          "icon": "theme:format-list-ordered|accessories-calculator"
+        },
+        {
+          "index": 13,
+          "action": {
+            "type": "page",
+            "op": "back"
           }
         }
       ]

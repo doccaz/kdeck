@@ -165,12 +165,21 @@ private Q_SLOTS:
         QVERIFY(p.wrap);
         QCOMPARE(p.start, QString("home"));
         QCOMPARE(p.pages[0].id, QString("home")); // the first page too: the one shown first and the one Next wraps to
+        QVERIFY(!p.pages[0].folder);
         QSet<QString> ids;
+        int folders = 0;
         for (const DeckPage &page : p.pages) {
             QVERIFY2(!ids.contains(page.id), qPrintable(page.id));
             ids.insert(page.id);
             QVERIFY2(!page.name.isEmpty(), qPrintable(page.id));
             const DeckKeySpec *next = keyAt(page, 13);
+            if (page.folder) { // opened from Home, left with Back: Next and Prev skip it, so the big cell is a way back
+                ++folders;
+                QVERIFY2(next && next->nav && next->nav->op == NavAction::Back, qPrintable(page.id + ": the big cell of a folder goes back"));
+                const DeckKeySpec *back = keyAt(page, 10);
+                QVERIFY2(back && back->nav && back->nav->op == NavAction::Back, qPrintable(page.id + ": key 11 of a folder goes back"));
+                continue;
+            }
             QVERIFY2(next && next->nav && next->nav->op == NavAction::Next, qPrintable(page.id + ": the big cell turns the page"));
             if (page.id == QLatin1String("home"))
                 continue;
@@ -179,18 +188,25 @@ private Q_SLOTS:
             QVERIFY2(home && home->nav && home->nav->op == NavAction::Goto && home->nav->page == QLatin1String("home"), qPrintable(page.id + ": key 11 goes to Home"));
             QCOMPARE(home->text, QString("Home"));
         }
+        QVERIFY2(folders >= 1, "the other ready-made profiles are on Home as folders");
     }
     // The main screen: one key for each of the other pages, with a name and a picture of its own, and nothing else on it that could be missed.
+    // The groups are pages one goes to; the other ready-made profiles are folders, opened from Home and left with Back.
     void theHomePageLeadsToEveryOtherPageAndOnlyToThem()
     {
         const DeckProfile p = load("default");
         const DeckPage &home = p.pages[0];
+        QHash<QString, bool> folderOf;
+        for (int i = 1; i < p.pages.size(); ++i)
+            folderOf.insert(p.pages[i].id, p.pages[i].folder);
         QSet<QString> targets, labels;
         for (const DeckKeySpec &k : home.keys) {
             if (k.index == 13)
                 continue; // the big cell turns the page like everywhere else
-            QVERIFY2(k.nav && k.nav->op == NavAction::Goto, qPrintable(QString("home key %1 goes to a page").arg(k.index)));
+            QVERIFY2(k.nav && (k.nav->op == NavAction::Goto || k.nav->op == NavAction::Folder), qPrintable(QString("home key %1 opens a page").arg(k.index)));
+            QVERIFY2(folderOf.contains(k.nav->page), qPrintable(k.nav->page + " is not a page"));
             QVERIFY2(!targets.contains(k.nav->page), qPrintable(k.nav->page + " has two keys"));
+            QCOMPARE(k.nav->op == NavAction::Folder, folderOf.value(k.nav->page)); // a folder is opened as one, anything else is gone to
             targets.insert(k.nav->page);
             QVERIFY2(!k.text.isEmpty() && k.text.size() <= 12 && !labels.contains(k.text), qPrintable(k.text));
             labels.insert(k.text);
@@ -201,8 +217,58 @@ private Q_SLOTS:
         for (int i = 1; i < p.pages.size(); ++i)
             others.insert(p.pages[i].id);
         QCOMPARE(targets, others); // every page can be reached from Home, and Home leads nowhere that does not exist
-        for (int i = 1; i < p.pages.size(); ++i) // and the key is named as the page is
-            QVERIFY2(labels.contains(p.pages[i].name), qPrintable(p.pages[i].name));
+        for (int i = 1; i < p.pages.size(); ++i)
+            if (!p.pages[i].folder) // the groups are named as the page is; a folder's key is shorter than its page's name
+                QVERIFY2(labels.contains(p.pages[i].name), qPrintable(p.pages[i].name));
+    }
+    // The demo is the other ready-made profiles, kept in step with them: each folder holds the keys of its profile, as they are, except the
+    // two cells that lead back (key 11 and the big cell), which the folder needs for itself.
+    // The OBS ones are left out on purpose (see the next test): they are chosen from the list of ready-made profiles.
+    void theFoldersOnHomeHoldTheOtherProfilesKeyForKey()
+    {
+        const QHash<QString, QString> folderOfPreset{{"notifications", "notes"}};
+        QStringList others; // every ready-made profile that is neither this one nor an OBS one is a folder on Home
+        for (const PresetInfo &i : PresetStore{{QStringLiteral(KDECK_SOURCE_PRESETS)}}.list())
+            if (i.id != QLatin1String("default") && !i.id.startsWith(QLatin1String("obs")))
+                others << i.id;
+        others.sort();
+        QStringList wanted = folderOfPreset.keys();
+        wanted.sort();
+        QCOMPARE(others, wanted); // so a new profile has to be put on Home, or named in the OBS rule below on purpose
+        auto keysOf = [](const QString &file, const QString &page) {
+            QJsonObject out;
+            QFile f(QStringLiteral(KDECK_SOURCE_PRESETS "/") + file + QStringLiteral(".json"));
+            if (!f.open(QIODevice::ReadOnly))
+                return out; // an empty answer, which the caller refuses
+            const QJsonArray pages = QJsonDocument::fromJson(f.readAll()).object().value("pages").toArray();
+            for (const QJsonValue &pv : pages)
+                if (page.isEmpty() || pv.toObject().value("id").toString() == page)
+                    for (const QJsonValue &kv : pv.toObject().value("keys").toArray()) {
+                        const QJsonObject k = kv.toObject();
+                        const int index = k.value("index").toInt();
+                        if (index != 10 && index != 13)
+                            out.insert(QString::number(index), k);
+                    }
+            return out;
+        };
+        for (auto it = folderOfPreset.constBegin(); it != folderOfPreset.constEnd(); ++it) {
+            const QJsonObject own = keysOf(it.key(), QString()), inDemo = keysOf(QStringLiteral("default"), it.value());
+            QVERIFY2(!own.isEmpty(), qPrintable(it.key()));
+            QVERIFY2(own == inDemo, qPrintable(it.key() + ": the folder on Home differs from the profile"));
+        }
+    }
+    // What a new installation shows is this profile (the daemon loads it the first time it runs). A key that controls OBS makes the daemon look
+    // for OBS on the address it has by default, again and again, on every machine: so nothing here controls OBS.
+    void theProfileANewInstallationShowsNeverControlsObs()
+    {
+        const DeckProfile p = load("default");
+        for (const DeckPage &page : p.pages)
+            for (const DeckKeySpec &k : page.keys) {
+                const QString where = page.id + " key " + QString::number(k.index);
+                QVERIFY2(!k.action || k.action->type != Action::Obs, qPrintable(where));
+                QVERIFY2(!k.longPress.action || k.longPress.action->type != Action::Obs, qPrintable(where));
+                QVERIFY2(!k.doublePress.action || k.doublePress.action->type != Action::Obs, qPrintable(where));
+            }
     }
     void theDefaultNeverRepeatsALabelOnAPage()
     {

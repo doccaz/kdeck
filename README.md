@@ -47,8 +47,8 @@ the setup where a Plasma user looks for it: a page in System Settings and a tray
   the preview scene, transitions, scene collections, profiles, source visibility, mute, and a screenshot of the live scene. A key
   shows what OBS is doing (recording, live, muted, ...) and follows OBS even when you change things in OBS itself. The key editor
   offers the scenes, inputs and sources OBS actually has to choose from. See [docs/obs.md](docs/obs.md).
-- **Ready-made profiles** to start from: everyday KDE apps and browsers (it starts on a Home page with a key for each group, and every
-  page has a Home key), a notification test, and four for OBS (record and stream, Studio Mode, replay and clips, collections and
+- **Ready-made profiles** to start from: everyday KDE apps and browsers (it starts on a Home page with a key for each group and one that
+  opens the notification test as a folder with a Back key; every page has a Home key), a notification test, and four for OBS (record and stream, Studio Mode, replay and clips, collections and
   sources). Profiles made with Ulanzi's own software can be imported.
 - **Press feedback** on the keys, a tray icon that says what the deck is doing, and desktop notifications when an action fails
   and why.
