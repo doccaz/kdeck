@@ -11,7 +11,7 @@ SPDX-License-Identifier: CC0-1.0
   package over). The Debian tests are not run while building (they need a session bus and a font); the RPM builds run them.
 - `check-consistency.sh` (the `packaging_consistency` test) fails when a packaging file does not carry the project version.
 - Release checklist: bump `project(... VERSION)` in `CMakeLists.txt` **and** `"Version"` in `src/kcm/kcm_kdeck.json` (CMake refuses to
-  configure when they differ), then the spec, the `.changes` file, `kdeck.dsc`, `PKGBUILD`, `debian/changelog` (and `sh packaging/make-debian-tarball.sh`) and the metainfo `<releases>`; run the tests (`packaging_consistency`
+  configure when they differ), then `revision` in `_service` (the tag that is about to be made, `vX.Y.Z`: the Build Service builds that tag and not `main`, so a rebuild never packages newer code under an old version), the spec, the `.changes` file, `kdeck.dsc`, `PKGBUILD`, `debian/changelog` (and `sh packaging/make-debian-tarball.sh`) and the metainfo `<releases>`; run the tests (`packaging_consistency`
   tells you what you missed); commit; tag `vX.Y.Z`.
 - **Notes for a distribution reviewer.** The spec runs the unit tests in `%check` (under `dbus-run-session`, offscreen); the QML tests and
   the checks that read the source tree are left out. `70-ulanzi-d200.rules` tags the deck's hidraw node with `uaccess` and

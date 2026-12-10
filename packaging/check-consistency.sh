@@ -21,6 +21,7 @@ check "packaging/kdeck.dsc"          "$(sed -n 's/^Version: \([0-9.]*\)-1$/\1/p'
 check "packaging/PKGBUILD"           "$(sed -n 's/^pkgver=\([0-9.]*\)$/\1/p' packaging/PKGBUILD)"
 check "packaging/debian/changelog"   "$(sed -n '1s/^kdeck (\([0-9.]*\)-1).*/\1/p' packaging/debian/changelog)"
 check "the first <release> in the AppStream metadata" "$(sed -n 's/.*<release version="\([0-9.]*\)".*/\1/p' data/org.kde.kdeck.metainfo.xml | head -1)"
+check "the revision in packaging/_service (it must name the release tag, or a rebuild would package newer code under this version)" "$(sed -n 's/.*<param name="revision">v\([0-9.]*\)<\/param>.*/\1/p' packaging/_service)"
 check "the first release in CHANGELOG.md" "$(sed -n 's/^## \[\([0-9][0-9.]*\)\].*/\1/p' CHANGELOG.md | head -1)"
 check "the first entry in packaging/kdeck.changes" "$(sed -n 's/^- Update to \([0-9.]*\):.*/\1/p' packaging/kdeck.changes | head -1)"
 

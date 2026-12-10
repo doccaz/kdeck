@@ -67,6 +67,12 @@ daemon's command line help, and the texts that the code behind them hands to the
 - the words of the macro and key syntax (`click left; wait 200`, `ctrl+shift+z`, the scroll directions): they are what the user types
   and the program parses back, so a translation would break them;
 - the names of mouse buttons and keys on a key's summary ("Left click"), which come from tables of the program.
+- the names, descriptions, page names and key labels of the **ready-made profiles** (`data/presets/*.json`). They are data and not program
+  text, and a person who reads the deck in another language often wants the labels of a key in English (they are the names of programs and
+  OBS actions): a translator who wants them otherwise retitles the keys in the panel, or ships a profile of their own. A decision, not a gap.
+
+Not translated yet, and not decided either: the desktop entry, the notification names (`kdeck.notifyrc`), the AppStream metadata and the
+documents.
 
 When a message needs a number or a name, write it as `%1`, `%2` in one whole sentence (`i18n("Could not run %1", program)`) rather than
 gluing pieces of English together: word order differs between languages. `tests/tst_translations.cpp` checks, with a catalog made
