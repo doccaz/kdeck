@@ -161,20 +161,48 @@ private Q_SLOTS:
     void theDefaultHasSeveralPagesThatCycle()
     {
         const DeckProfile p = load("default");
-        QVERIFY(p.pages.size() >= 4);
+        QVERIFY(p.pages.size() >= 5); // the Home page and at least four of the things it leads to
         QVERIFY(p.wrap);
-        QCOMPARE(p.start, p.pages[0].id);
+        QCOMPARE(p.start, QString("home"));
+        QCOMPARE(p.pages[0].id, QString("home")); // the first page too: the one shown first and the one Next wraps to
         QSet<QString> ids;
         for (const DeckPage &page : p.pages) {
             QVERIFY2(!ids.contains(page.id), qPrintable(page.id));
             ids.insert(page.id);
             QVERIFY2(!page.name.isEmpty(), qPrintable(page.id));
-            QVERIFY2(page.keys.size() >= 9, qPrintable(page.id + " is nearly empty"));
             const DeckKeySpec *next = keyAt(page, 13);
             QVERIFY2(next && next->nav && next->nav->op == NavAction::Next, qPrintable(page.id + ": the big cell turns the page"));
-            const DeckKeySpec *prev = keyAt(page, 10);
-            QVERIFY2(prev && prev->nav && prev->nav->op == NavAction::Prev, qPrintable(page.id + ": key 11 goes back"));
+            if (page.id == QLatin1String("home"))
+                continue;
+            QVERIFY2(page.keys.size() >= 9, qPrintable(page.id + " is nearly empty"));
+            const DeckKeySpec *home = keyAt(page, 10);
+            QVERIFY2(home && home->nav && home->nav->op == NavAction::Goto && home->nav->page == QLatin1String("home"), qPrintable(page.id + ": key 11 goes to Home"));
+            QCOMPARE(home->text, QString("Home"));
         }
+    }
+    // The main screen: one key for each of the other pages, with a name and a picture of its own, and nothing else on it that could be missed.
+    void theHomePageLeadsToEveryOtherPageAndOnlyToThem()
+    {
+        const DeckProfile p = load("default");
+        const DeckPage &home = p.pages[0];
+        QSet<QString> targets, labels;
+        for (const DeckKeySpec &k : home.keys) {
+            if (k.index == 13)
+                continue; // the big cell turns the page like everywhere else
+            QVERIFY2(k.nav && k.nav->op == NavAction::Goto, qPrintable(QString("home key %1 goes to a page").arg(k.index)));
+            QVERIFY2(!targets.contains(k.nav->page), qPrintable(k.nav->page + " has two keys"));
+            targets.insert(k.nav->page);
+            QVERIFY2(!k.text.isEmpty() && k.text.size() <= 12 && !labels.contains(k.text), qPrintable(k.text));
+            labels.insert(k.text);
+            QVERIFY2(isThemeIcon(k.iconPath), qPrintable(k.text + ": " + k.iconPath));
+            QVERIFY2(k.index < 13, qPrintable(k.text));
+        }
+        QSet<QString> others;
+        for (int i = 1; i < p.pages.size(); ++i)
+            others.insert(p.pages[i].id);
+        QCOMPARE(targets, others); // every page can be reached from Home, and Home leads nowhere that does not exist
+        for (int i = 1; i < p.pages.size(); ++i) // and the key is named as the page is
+            QVERIFY2(labels.contains(p.pages[i].name), qPrintable(p.pages[i].name));
     }
     void theDefaultNeverRepeatsALabelOnAPage()
     {

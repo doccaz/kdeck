@@ -9,6 +9,7 @@
 #include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QPointer>
 #include <QtTest>
 
 Q_DECLARE_METATYPE(DeckManager::State)
@@ -969,15 +970,20 @@ private Q_SLOTS:
         QTest::qWait(150);
         g.change(1, 100);
         g.change(2, 101); // waiting
+        // The manager deletes the transport of a deck it lost (deleteLater), so the fake is watched through a QPointer: reading it after
+        // the event loop has run would be reading freed memory (it looked empty here and crashed on another machine).
+        QPointer<FakeD200> lost(g.f);
+        g.f = nullptr;
         g.w.paths = {};
         g.m->stop();
-        g.f->written.clear();
+        if (lost)
+            lost->written.clear();
         QTest::qWait(250);
-        QVERIFY(g.f->written.isEmpty());
+        QVERIFY2(!lost || lost->written.isEmpty(), "nothing is written to a deck that is gone");
         g.w.paths = {"/dev/hidraw15"};
         g.m->start();
         auto *f2 = g.w.last();
-        QVERIFY(f2 != g.f);
+        QVERIFY(f2 && f2 != lost.data());
         QCOMPARE(commands(f2->written).count(D200::SetButtons), 1); // a full upload
         for (int key = 0; key < 6; ++key)
             QCOMPARE(deckShows(f2->written)[key], iconOf(g.s, key));

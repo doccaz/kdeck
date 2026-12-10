@@ -11,6 +11,7 @@
 
 #include <QBuffer>
 #include <QImage>
+#include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -859,17 +860,21 @@ private Q_SLOTS:
         p.files["Profiles/a/Images/a.png"] = imageBytes("PNG", 300, 100);
         p.files["Profiles/a/Images/b.jpg"] = imageBytes("JPEG", 50, 80);
         p.files["Profiles/a/Images/c.gif"] = gifBytes();
-        p.files["Profiles/a/Images/f.webp"] = imageBytes("WEBP", 40, 40);
+        // WebP needs Qt's image-format plugin, which a minimal build machine does not have: then there is no such picture to import
+        const bool webp = QImageReader::supportedImageFormats().contains("webp");
+        if (webp)
+            p.files["Profiles/a/Images/f.webp"] = imageBytes("WEBP", 40, 40);
         p.files["Profiles/a/Images/d.svg"] = svgBytes();
         p.files["Profiles/a/Images/e.bmp"] = imageBytes("BMP", 30, 30);
         p.files["Profiles/a/Images/noext"] = imageBytes("PNG", 30, 30, Qt::green); // the name says nothing: the content does
         p.pages["a"] = {{"0_0", website("https://example.com/1", {}, "Images/a.png")}, {"1_0", website("https://example.com/2", {}, "Images/b.jpg")},
                         {"2_0", website("https://example.com/3", {}, "Images/c.gif")}, {"3_0", website("https://example.com/4", {}, "Images/d.svg")},
-                        {"4_0", website("https://example.com/5", {}, "Images/e.bmp")}, {"0_1", website("https://example.com/6", {}, "Images/noext")},
-                        {"1_1", website("https://example.com/7", {}, "Images/f.webp")}};
+                        {"4_0", website("https://example.com/5", {}, "Images/e.bmp")}, {"0_1", website("https://example.com/6", {}, "Images/noext")}};
+        if (webp)
+            p.pages["a"]["1_1"] = website("https://example.com/7", {}, "Images/f.webp");
         const auto r = run(p);
         QVERIFY2(r.ok(), qPrintable(r.error));
-        QCOMPARE(r.profile.pages[0].keys.size(), 7);
+        QCOMPARE(r.profile.pages[0].keys.size(), webp ? 7 : 6);
         for (const DeckKeySpec &k : r.profile.pages[0].keys) {
             QVERIFY2(!k.iconPath.isEmpty(), qPrintable(QString::number(k.index)));
             QVERIFY(k.iconPath.startsWith(m_icons.path()));

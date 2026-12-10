@@ -154,10 +154,10 @@ private Q_SLOTS:
     void theInterfaceIsIntrospectable()
     {
         m_svc->start();
-        QProcess p;
-        p.start("qdbus6", {Service, Path});
-        QTRY_VERIFY2(p.state() == QProcess::NotRunning, "qdbus6 did not finish");
-        const QString out = QString::fromUtf8(p.readAllStandardOutput());
+        // what a tool such as qdbus6 or D-Spy asks (asked here through Qt, so no such tool has to be installed)
+        const QDBusMessage reply = call(QDBusMessage::createMethodCall(Service, Path, "org.freedesktop.DBus.Introspectable", "Introspect"));
+        QCOMPARE(reply.type(), QDBusMessage::ReplyMessage);
+        const QString out = reply.arguments().value(0).toString();
         QVERIFY2(out.contains("SetBrightness") && out.contains("SetSettings") && out.contains("ApplyNow")
                      && out.contains("KeyEvent") && out.contains("Connected") && out.contains("Settings"),
                  qPrintable(out));

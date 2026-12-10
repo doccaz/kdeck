@@ -48,9 +48,11 @@ BuildRequires:  cmake(KF6Notifications)
 BuildRequires:  cmake(KF6StatusNotifierItem)
 BuildRequires:  pkgconfig(zlib)
 BuildRequires:  systemd-rpm-macros
+%if 0%{?suse_version}
 # the translation tests extract a message template and compile a catalogue
 BuildRequires:  gettext-tools
-%if 0%{?suse_version}
+# the tests draw key labels: with no font installed every label is blank and a change of page changes nothing to upload
+BuildRequires:  dejavu-fonts
 BuildRequires:  udev
 BuildRequires:  AppStream
 BuildRequires:  fdupes
@@ -59,15 +61,21 @@ BuildRequires:  dbus-1-daemon
 Requires:       qt6-declarative-imports
 Requires:       kf6-kirigami-imports
 Requires:       kf6-kcmutils-imports
+# pictures in WebP, in profiles imported from Ulanzi's software
+Recommends:     qt6-imageformats
 # typed text goes through Klipper; per-application pages need KWin's scripting
 Recommends:     plasma6-workspace
 Recommends:     kwin6
 %else
+# (on Fedora the gettext tools are in the package called gettext)
+BuildRequires:  gettext
+BuildRequires:  dejavu-sans-fonts
 BuildRequires:  systemd-udev
 BuildRequires:  appstream
 BuildRequires:  dbus-daemon
 Requires:       qt6-qtdeclarative
 Requires:       kf6-kirigami
+Recommends:     qt6-qtimageformats
 Recommends:     plasma-workspace
 Recommends:     kwin
 %endif
@@ -101,15 +109,15 @@ KDeck is an independent project, not affiliated with Ulanzi.
 
 %check
 appstreamcli validate --no-net %{buildroot}%{_datadir}/metainfo/org.kde.kdeck.metainfo.xml
-# The unit tests, with a session bus for the D-Bus ones and no display. Left out: the QML tests (they need the QML
-# modules at build time), the install-layout and packaging checks (they look at the source tree) and the daemon
+# The unit tests, with a session bus for the D-Bus ones and no display. Left out: the QML tests and the ones that load the
+# real panel (tst_kcmqml, tst_kcmdomain_*: they need the QML modules at build time), the install-layout and packaging checks (they look at the source tree) and the daemon
 # start check (it starts the built daemon).
 export QT_QPA_PLATFORM=offscreen
 # the translation tests need a real locale: gettext ignores the language list in the C locale (they skip themselves without one)
 export LC_ALL=en_US.UTF-8
 # %%ctest is a multi-line shell snippet (openSUSE: `cd build && ctest ...`), so it goes in a script that runs under the bus.
 cat > %{_builddir}/run-tests.sh <<'EOT'
-%ctest --exclude-regex '^(tst_kcmqml|daemon_smoke|install_layout|packaging_consistency)$'
+%ctest --exclude-regex '^(tst_kcmqml|tst_kcmdomain_program|tst_kcmdomain_plugin|daemon_smoke|install_layout|packaging_consistency)$'
 EOT
 dbus-run-session -- bash -e %{_builddir}/run-tests.sh
 

@@ -152,3 +152,10 @@ if(TARGET kcm_kdeck AND Qt6Quick_FOUND AND TARGET KF6::KCMUtilsQuick)
     endforeach()
 endif()
 
+
+# The tests compare English texts. A catalogue found on the machine (a package of KDeck is installed, the person's locale is Portuguese) would
+# translate them and fail the comparisons, so every test is told to use English. The translation tests load their own catalogues explicitly.
+get_property(kdeck_all_tests DIRECTORY PROPERTY TESTS)
+foreach(kdeck_test IN LISTS kdeck_all_tests)
+    set_property(TEST ${kdeck_test} APPEND PROPERTY ENVIRONMENT "LANGUAGE=en_US")
+endforeach()

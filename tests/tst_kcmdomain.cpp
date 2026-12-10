@@ -69,7 +69,8 @@ int main(int argc, char **argv)
     }
     QTemporaryDir share;
     // Environment first: the application and the catalogue lookup read it once.
-    qputenv("XDG_DATA_DIRS", (share.path() + QStringLiteral(":/usr/share")).toUtf8());
+    // only the private directory: a KDeck package installed on this machine has its own kcm_kdeck.mo under /usr/share, which would be read too
+    qputenv("XDG_DATA_DIRS", share.path().toUtf8());
     qputenv("LANGUAGE", "pt_BR");
     qputenv("LC_ALL", "pt_BR.UTF-8");
     qputenv("QT_QPA_PLATFORM", "offscreen");

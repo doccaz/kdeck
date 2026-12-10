@@ -1,10 +1,73 @@
 {
   "version": 2,
   "name": "Everyday",
-  "description": "Common KDE apps, browser, media, editing and desktop shortcuts. The big clock button turns to the next page.",
-  "start": "apps",
+  "description": "Common KDE apps, browser, media, editing and desktop shortcuts. It starts on a Home page with a key for each group; every page has a Home key, and the big clock button turns to the next page.",
+  "start": "home",
   "wrap": true,
   "pages": [
+    {
+      "id": "home",
+      "name": "Home",
+      "keys": [
+        {
+          "index": 0,
+          "text": "Apps",
+          "action": {
+            "type": "page",
+            "op": "goto",
+            "page": "apps"
+          },
+          "icon": "theme:applications-all"
+        },
+        {
+          "index": 1,
+          "text": "Browser",
+          "action": {
+            "type": "page",
+            "op": "goto",
+            "page": "browser"
+          },
+          "icon": "theme:internet-web-browser"
+        },
+        {
+          "index": 2,
+          "text": "Media",
+          "action": {
+            "type": "page",
+            "op": "goto",
+            "page": "media"
+          },
+          "icon": "theme:applications-multimedia"
+        },
+        {
+          "index": 3,
+          "text": "Edit",
+          "action": {
+            "type": "page",
+            "op": "goto",
+            "page": "edit"
+          },
+          "icon": "theme:document-edit"
+        },
+        {
+          "index": 4,
+          "text": "Desktop",
+          "action": {
+            "type": "page",
+            "op": "goto",
+            "page": "desktop"
+          },
+          "icon": "theme:user-desktop"
+        },
+        {
+          "index": 13,
+          "action": {
+            "type": "page",
+            "op": "next"
+          }
+        }
+      ]
+    },
     {
       "id": "apps",
       "name": "Apps",
@@ -101,12 +164,13 @@
         },
         {
           "index": 10,
-          "text": "‹ Prev",
+          "text": "Home",
           "action": {
             "type": "page",
-            "op": "prev"
+            "op": "goto",
+            "page": "home"
           },
-          "icon": "theme:arrow-left-double"
+          "icon": "theme:go-home"
         },
         {
           "index": 11,
@@ -261,12 +325,13 @@
         },
         {
           "index": 10,
-          "text": "‹ Prev",
+          "text": "Home",
           "action": {
             "type": "page",
-            "op": "prev"
+            "op": "goto",
+            "page": "home"
           },
-          "icon": "theme:arrow-left-double"
+          "icon": "theme:go-home"
         },
         {
           "index": 11,
@@ -417,12 +482,13 @@
         },
         {
           "index": 10,
-          "text": "‹ Prev",
+          "text": "Home",
           "action": {
             "type": "page",
-            "op": "prev"
+            "op": "goto",
+            "page": "home"
           },
-          "icon": "theme:arrow-left-double"
+          "icon": "theme:go-home"
         },
         {
           "index": 13,
@@ -560,12 +626,13 @@
         },
         {
           "index": 10,
-          "text": "‹ Prev",
+          "text": "Home",
           "action": {
             "type": "page",
-            "op": "prev"
+            "op": "goto",
+            "page": "home"
           },
-          "icon": "theme:arrow-left-double"
+          "icon": "theme:go-home"
         },
         {
           "index": 11,
@@ -726,12 +793,13 @@
         },
         {
           "index": 10,
-          "text": "‹ Prev",
+          "text": "Home",
           "action": {
             "type": "page",
-            "op": "prev"
+            "op": "goto",
+            "page": "home"
           },
-          "icon": "theme:arrow-left-double"
+          "icon": "theme:go-home"
         },
         {
           "index": 11,
