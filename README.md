@@ -3,10 +3,13 @@
 </p>
 
 <p align="center">
-  <img alt="status: early (0.0.1)" src="https://img.shields.io/badge/status-early%20(0.0.1)-orange">
+  <a href="https://github.com/doccaz/kdeck/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/doccaz/kdeck?include_prereleases&sort=semver"></a>
+  <a href="https://github.com/doccaz/kdeck/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/doccaz/kdeck"></a>
+  <img alt="status: early" src="https://img.shields.io/badge/status-early%20(0.5.0)-orange">
   <img alt="KDE Plasma 6" src="https://img.shields.io/badge/KDE%20Plasma-6-1d99f3?logo=kde&logoColor=white">
   <img alt="Qt 6" src="https://img.shields.io/badge/Qt-6-41cd52?logo=qt&logoColor=white">
   <a href="#licence"><img alt="licence" src="https://img.shields.io/badge/licence-GPL--2.0%20%7C%20GPL--3.0%20%28KDE%29-blue"></a>
+  <a href="https://build.opensuse.org/package/show/home:emendonca:kdeck/kdeck"><img alt="OBS build status" src="https://build.opensuse.org/projects/home:emendonca:kdeck/packages/kdeck/badge.svg?type=default"></a>
 </p>
 
 <p align="center">
@@ -15,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/hero.png" alt="The Streamdeck module in System Settings, with the ready-made OBS Replay and clips profile loaded" width="80%">
+  <img src="docs/images/hero.png" alt="The Streamdeck module in System Settings, showing the Home page of the Everyday profile" width="80%">
 </p>
 
 > KDeck is an independent project. It is not affiliated with or endorsed by Ulanzi; "Ulanzi" and "D200" name the hardware it works with.
@@ -23,11 +26,11 @@
 ## Why
 
 The D200 is a nice piece of hardware: thirteen keys with small screens, a large cell that can show a clock or the machine's
-stats, and a USB interface. On Windows and macOS it is run by Ulanzi's own program. On Linux there was no way to set it up from the desktop, so KDeck talks to
-the deck directly (the protocol is written down in [docs/protocol.md](docs/protocol.md), checked against a real device) and puts
-the setup where a Plasma user looks for it: a page in System Settings and a tray icon.
+stats, and a USB interface. On Windows and macOS it is run by Ulanzi's own program. On Linux there was no way to set it up from the
+desktop, so KDeck talks to the deck directly (the protocol is written down in [docs/protocol.md](docs/protocol.md), checked against a
+real device) and puts the setup where a Plasma user looks for it: a page in System Settings and a tray icon.
 
-> **Status: early (0.0.1).** It is developed and tested on one D200 (firmware 5.3.1): everything below works on that deck and is
+> **Status: early (0.5.0).** It is developed and tested on one D200 (firmware 5.3.1): everything below works on that deck and is
 > covered by automated tests. Other firmware versions and the D200H and D200X are untested. See the [roadmap](#roadmap).
 
 ## What works today
@@ -48,38 +51,148 @@ the setup where a Plasma user looks for it: a page in System Settings and a tray
   shows what OBS is doing (recording, live, muted, ...) and follows OBS even when you change things in OBS itself. The key editor
   offers the scenes, inputs and sources OBS actually has to choose from. See [docs/obs.md](docs/obs.md).
 - **Ready-made profiles** to start from: everyday KDE apps and browsers (it starts on a Home page with a key for each group and one that
-  opens the notification test as a folder with a Back key; every page has a Home key), a notification test, and four for OBS (record and stream, Studio Mode, replay and clips, collections and
-  sources). Profiles made with Ulanzi's own software can be imported.
+  opens the notification test as a folder with a Back key; every page has a Home key), a notification test, and four for OBS (record and
+  stream, Studio Mode, replay and clips, collections and sources). Profiles made with Ulanzi's own software can be imported.
 - **Press feedback** on the keys, a tray icon that says what the deck is doing, and desktop notifications when an action fails
   and why.
 - **Translated**: English and Brazilian Portuguese; a new language is one `.po` file ([docs/translating.md](docs/translating.md)).
 
+## A look around
+
+**The deck, key by key.** Choose a ready-made profile or start from nothing; here the OBS profile for replays and clips, with the
+microphone key selected:
+
 <p align="center">
-  <img src="docs/images/key-editor.png" alt="The key editor: the looks of a key, its label and picture, the action and, for OBS, a list of the inputs OBS has" width="80%">
+  <img src="docs/images/obs.png" alt="The OBS Replay and clips profile on the Deck tab" width="80%">
 </p>
 
-## Install
+**The key editor.** Each key has up to eight looks, three ways of pressing it, and an action. For OBS the editor lists what OBS has, in
+OBS's own order, instead of asking you to type a name exactly:
 
-### From a package
+<p align="center">
+  <img src="docs/images/key-editor.png" alt="The key editor: the looks of a key, its label and picture, the action and a list of the inputs OBS has" width="80%">
+</p>
 
-`packaging/` holds the openSUSE and Fedora spec (`kdeck.spec`, `kdeck.changes`). No repository is published yet, so build it
-yourself: `git archive --prefix=kdeck-0.0.1/ -o ~/rpmbuild/SOURCES/kdeck-0.0.1.tar.gz HEAD && rpmbuild -ba packaging/kdeck.spec`.
-The daemon is a systemd **user** unit and is not enabled by the package.
+**Pages that follow the application.** Show the Browser page when Chrome or Firefox is in front, the Edit page for Kdenlive, and
+go back to the page you chose when no rule fits:
 
-### From source
+<p align="center">
+  <img src="docs/images/apps.png" alt="The Applications tab with three rules" width="80%">
+</p>
+
+**OBS Studio.** Enter the address and password of OBS's WebSocket server once; the status says whether KDeck is connected:
+
+<p align="center">
+  <img src="docs/images/settings-obs.png" alt="The OBS Studio section of the Settings tab, connected" width="80%">
+</p>
+
+## Installing from the build service
+
+Packages are built on the [openSUSE Build Service](https://build.opensuse.org/project/show/home:emendonca:kdeck)
+(project `home:emendonca:kdeck`) for **openSUSE Tumbleweed, Slowroll and Leap 16.0 and 16.1, Fedora 43 and 44, Debian 13, Ubuntu 25.10
+and 26.04, and Arch**. Pick your system, paste the block, then follow [After installing](#after-installing). The
+repositories are signed with the project key, fingerprint `7F0B E066 4FD8 9DC8 70EC 7D43 8E95 5315 2D76 C052`.
+
+The Debian, Ubuntu and Arch packages build cleanly but have not been tried on those systems yet; reports are welcome.
+
+### openSUSE Tumbleweed
+
+```bash
+sudo zypper addrepo --refresh https://download.opensuse.org/repositories/home:/emendonca:/kdeck/openSUSE_Tumbleweed/home:emendonca:kdeck.repo
+sudo zypper --gpg-auto-import-keys refresh
+sudo zypper install kdeck
+```
+
+### openSUSE Leap 16.0
+
+```bash
+sudo zypper addrepo --refresh https://download.opensuse.org/repositories/home:/emendonca:/kdeck/openSUSE_Leap_16.0/home:emendonca:kdeck.repo
+sudo zypper --gpg-auto-import-keys refresh
+sudo zypper install kdeck
+```
+
+### Fedora 43 or 44
+
+```bash
+# use Fedora_43 instead of Fedora_44 on Fedora 43
+sudo dnf config-manager addrepo --from-repofile=https://download.opensuse.org/repositories/home:/emendonca:/kdeck/Fedora_44/home:emendonca:kdeck.repo
+sudo dnf install kdeck
+```
+
+### Debian 13
+
+```bash
+REPO=https://download.opensuse.org/repositories/home:/emendonca:/kdeck/Debian_13
+curl -fsSL $REPO/Release.key | gpg --dearmor | sudo tee /etc/apt/trusted.gpg.d/home_emendonca_kdeck.gpg >/dev/null
+echo "deb $REPO/ /" | sudo tee /etc/apt/sources.list.d/home_emendonca_kdeck.list
+sudo apt update
+sudo apt install kdeck
+```
+
+### Ubuntu 25.10 or 26.04
+
+```bash
+# use xUbuntu_26.04 instead of xUbuntu_25.10 on Ubuntu 26.04
+REPO=https://download.opensuse.org/repositories/home:/emendonca:/kdeck/xUbuntu_25.10
+curl -fsSL $REPO/Release.key | gpg --dearmor | sudo tee /etc/apt/trusted.gpg.d/home_emendonca_kdeck.gpg >/dev/null
+echo "deb $REPO/ /" | sudo tee /etc/apt/sources.list.d/home_emendonca_kdeck.list
+sudo apt update
+sudo apt install kdeck
+```
+
+### Arch Linux
+
+```bash
+curl -fsSL https://download.opensuse.org/repositories/home:/emendonca:/kdeck/Arch_Extra/x86_64/home_emendonca_kdeck_Arch_Extra.key | sudo pacman-key --add -
+sudo pacman-key --lsign-key 7F0BE0664FD89DC870EC7D438E9553152D76C052
+printf '\n[home_emendonca_kdeck_Arch_Extra]\nServer = https://download.opensuse.org/repositories/home:/emendonca:/kdeck/Arch_Extra/$arch\n' | sudo tee -a /etc/pacman.conf >/dev/null
+sudo pacman -Sy kdeck
+```
+
+### After installing
+
+```bash
+# 1. Let the logged-in user open the deck and create the virtual keyboard and mouse that key actions use
+sudo udevadm control --reload && sudo udevadm trigger
+
+# 2. The tray daemon, for your user (it then starts with every graphical session)
+systemctl --user enable --now kdeck-daemon.service
+
+# 3. Open the settings: System Settings > Streamdeck, or
+kcmshell6 kcm_kdeck
+```
+
+Plug the deck in after installing (or unplug and plug it again) so that the udev rule applies. If System Settings does not list the
+**Streamdeck** page yet, restart it (`kquitapp6 systemsettings`, then start it again). If key actions say they cannot send input, log
+out and in once so the udev rule's access applies to your session. The daemon creates its virtual keyboard and mouse only the first
+time a key action fires.
+
+### Updating and removing
+
+Updates arrive with your normal system updates. To remove KDeck and its repository:
+
+```bash
+# openSUSE
+sudo zypper remove kdeck && sudo zypper removerepo home_emendonca_kdeck
+# Fedora
+sudo dnf remove kdeck && sudo rm /etc/yum.repos.d/*emendonca*kdeck*.repo
+# Debian and Ubuntu
+sudo apt remove kdeck && sudo rm /etc/apt/sources.list.d/home_emendonca_kdeck.list /etc/apt/trusted.gpg.d/home_emendonca_kdeck.gpg
+# Arch: delete the [home_emendonca_kdeck_Arch_Extra] block from /etc/pacman.conf, then
+sudo pacman -R kdeck
+```
+
+## Building from source
 
 You need Qt 6.6 or newer (Core, DBus, Gui, Widgets, Qml, Quick, QuickControls2, WebSockets), KDE Frameworks 6 (CoreAddons, DBusAddons,
 I18n, KCMUtils, Kirigami, Notifications, StatusNotifierItem), extra-cmake-modules, zlib and a C++ compiler. Then:
 
 ```sh
 cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/usr && cmake --build build && sudo cmake --install build
-systemctl --user enable --now kdeck-daemon
 ```
 
-Open **System Settings ▸ Streamdeck**. Plug the deck in after installing, or run
-`sudo udevadm control --reload && sudo udevadm trigger`, so that the udev rules let you open it (`70-ulanzi-d200.rules` gives the
-person at the seat access to the deck, `70-kdeck-uinput.rules` to `/dev/uinput`, which key actions use to type and click; the daemon
-creates its virtual keyboard and mouse only the first time a key action fires).
+and follow [After installing](#after-installing). `packaging/` has the RPM spec, the Debian files and the PKGBUILD, if you would rather
+build a package yourself.
 
 To try it without installing: `cmake --build build`, then `build/bin/kdeck-daemon` and
 `QT_PLUGIN_PATH=$PWD/build/bin kcmshell6 kcm_kdeck`. `ctest` in the build folder runs the tests (about forty programs: the
@@ -91,6 +204,9 @@ KDeck uses OBS's own WebSocket server (built into OBS 28 and later; nothing to i
 Settings*, enable it; then enter the address and password on the module's **Settings** tab. The password is kept in
 `~/.config/kdeck/obs.json`, readable by you only, and never in the profile file, which is shown over D-Bus and exported in
 profiles. The full guide, with every action and how the keys show state, is [docs/obs.md](docs/obs.md).
+
+The profile a new installation starts with does not control OBS, so KDeck does not look for OBS on a machine that does not use it:
+load one of the OBS profiles from the *Ready-made profile* list, or give a key an OBS action, and it connects.
 
 ## How it fits together
 
@@ -111,14 +227,14 @@ Not built yet, roughly in order of how likely they are:
 
 - OBS actions as steps of a macro, a program/preview target on the scene key, and keys generated from OBS's scene list;
 - a host for Ulanzi's own plugins (`ws://127.0.0.1:3906`), only if a real plugin turns out to be wanted;
-- reading the firmware version (read-only: KDeck will never flash a deck), the sleep timeout, and other models of the same family;
-- packages on the openSUSE Build Service, and for Debian and Arch.
+- reading the firmware version (read-only: KDeck will never flash a deck), the sleep timeout, and other models of the same family.
 
 ## Contributing
 
 Bug reports and pull requests are welcome. Please run `ctest` before sending a change, add a test with it, and keep the text of
 the interface translatable (`i18n()`); the `catalogues_complete` test fails until the Portuguese catalogue has the new text too.
 Reports that include the output of `kdeck-daemon` and the deck's USB id (`lsusb`: it should be `2207:0019`) are the most useful.
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 
 ## Licence
 

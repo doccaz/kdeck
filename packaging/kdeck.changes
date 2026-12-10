@@ -1,4 +1,18 @@
 -------------------------------------------------------------------
+Thu Dec 10 12:00:00 UTC 2026 - Erico Mendonca <doccaz@users.noreply.github.com>
+
+- Update to 0.5.0:
+  * First public release
+  * The Everyday profile starts on a Home page with a key for each group
+    and the notification test as a folder
+  * The rest of the OBS Studio actions (replay buffer, save replay, the
+    Studio Mode transition, transitions, preview scene, screenshot, scene
+    collection, profile, source visibility), lists filled from OBS in the
+    key editor, and four ready-made OBS profiles
+  * Packages for Debian, Ubuntu and Arch, and the tests no longer depend on
+    the machine they run on
+
+-------------------------------------------------------------------
 Wed Dec  9 18:00:00 UTC 2026 - Erico Mendonca <erico.mendonca@gmail.com>
 
 - Update to 0.0.1:

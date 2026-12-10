@@ -15,6 +15,7 @@ path = [
     "CLAUDE.md",
     "PLAN.md",
     "README.md",
+    "CHANGELOG.md",
     "docs/**",
 ]
 precedence = "aggregate"
