@@ -98,7 +98,7 @@ are left out, and at most 1000 are returned.
 
 ## Ready-made profiles
 
-The preset chooser on the Deck tab has four for OBS (the ones named *OBS …*): **OBS Studio** (record, stream, virtual camera, Studio Mode,
+The preset chooser on the Deck tab has four for OBS (*Load* replaces your pages with one of them; *Add pages* puts its pages after your own, to have OBS next to your everyday pages) (the ones named *OBS …*): **OBS Studio** (record, stream, virtual camera, Studio Mode,
 a scene, the microphone and the desktop sound), **OBS Studio Mode**, **OBS Replay and clips** and **OBS Collections and sources**. They use the
 names of a fresh OBS (`Scene`, `Mic/Aux`, `Desktop Audio`, `Untitled`, `Video Capture Device`, the `Cut` and `Fade` transitions): change
 a key to yours with the editor's lists. They hold no address and no password.

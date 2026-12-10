@@ -2257,6 +2257,64 @@ private Q_SLOTS:
         m_editor->revert();
         QCOMPARE(m_editor->profile().pages.size(), 3);
     }
+    void aPresetCanBeAddedAsMorePagesInsteadOfReplacingThem()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "alpha", R"({"version":2,"name":"Alpha","pages":[{"id":"x","name":"Ex","keys":[{"index":0,"text":"A1"}]},{"id":"y","name":"Why"}]})");
+        m_editor->setPresetStore(PresetStore({d.path()}));
+        m_view = makeView();
+        QVERIFY(m_view);
+        QVERIFY(item("addPresetButton")->isVisible());
+        QVERIFY(item("addPresetButton")->isEnabled());
+        QVERIFY(item("addPresetButton")->property("text").toString().contains("Add", Qt::CaseInsensitive));
+        QTRY_COMPARE(all("pageChip").size(), 3); // the pages of the demo profile
+        click(item("addPresetButton"));
+        QCOMPARE(m_editor->profile().pages.size(), 5); // the three that were there, and the two of the profile after them
+        QCOMPARE(m_editor->profile().pages[0].id, QString("a")); // nothing of the person's was replaced
+        QCOMPARE(m_editor->profile().pages[3].id, QString("x"));
+        QCOMPARE(m_editor->selectedPage(), QString("x"));
+        QVERIFY(m_editor->dirty()); // nothing is sent until Apply
+        QVERIFY(item("presetError")->property("text").toString().isEmpty());
+        QTRY_COMPARE(all("pageChip").size(), 5);
+        m_editor->revert();
+        QCOMPARE(m_editor->profile().pages.size(), 3);
+    }
+    void theOptionPutsAFolderKeyForTheAddedPagesOnThePageShownFirst()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "alpha", R"({"version":2,"name":"Alpha","pages":[{"id":"x","name":"Ex","keys":[{"index":0,"text":"A1"}]}]})");
+        m_editor->setPresetStore(PresetStore({d.path()}));
+        m_view = makeView();
+        QVERIFY(m_view);
+        QVERIFY(item("addPresetKeyBox")->isVisible());
+        QVERIFY(!item("addPresetKeyBox")->property("checked").toBool()); // off unless asked: adding pages alone changes no page of the person's
+        click(item("addPresetKeyBox"));
+        QVERIFY(item("addPresetKeyBox")->property("checked").toBool());
+        click(item("addPresetButton"));
+        const DeckProfile p = m_editor->profile();
+        QCOMPARE(p.pages.size(), 4);
+        QVERIFY(p.pages[3].folder);
+        bool keyFound = false;
+        for (const DeckKeySpec &k : p.pages[0].keys) // "a" is the page shown first
+            keyFound = keyFound || (k.nav && k.nav->op == NavAction::Folder && k.nav->page == QLatin1String("x"));
+        QVERIFY(keyFound);
+        QVERIFY(item("presetError")->property("text").toString().isEmpty());
+        m_editor->revert();
+        QCOMPARE(m_editor->profile().pages.size(), 3);
+    }
+    void addingAPresetThatVanishedIsExplainedAndChangesNothing()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "alpha", R"({"version":2,"name":"Alpha","pages":[{"id":"x"}]})");
+        m_editor->setPresetStore(PresetStore({d.path()}));
+        m_view = makeView();
+        QVERIFY(m_view);
+        QVERIFY(QFile::remove(d.filePath("alpha.json"))); // gone since the list was made
+        click(item("addPresetButton"));
+        QVERIFY(!item("presetError")->property("text").toString().isEmpty());
+        QCOMPARE(m_editor->profile().pages.size(), 3);
+        QVERIFY(!m_editor->dirty());
+    }
     void aPresetThatVanishedIsExplainedAndChangesNothing()
     {
         QTemporaryDir d;

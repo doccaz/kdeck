@@ -52,7 +52,8 @@ real device) and puts the setup where a Plasma user looks for it: a page in Syst
   offers the scenes, inputs and sources OBS actually has to choose from. See [docs/obs.md](docs/obs.md).
 - **Ready-made profiles** to start from: everyday KDE apps and browsers (it starts on a Home page with a key for each group and one that
   opens the notification test as a folder with a Back key; every page has a Home key), a notification test, and four for OBS (record and
-  stream, Studio Mode, replay and clips, collections and sources). Profiles made with Ulanzi's own software can be imported.
+  stream, Studio Mode, replay and clips, collections and sources). *Load* replaces your pages with one; *Add pages* puts its pages after your
+  own and leaves everything else as it is (and, if you tick the box, adds a key for them on the page shown first). Profiles made with Ulanzi's own software can be imported.
 - **Press feedback** on the keys, a tray icon that says what the deck is doing, and desktop notifications when an action fails
   and why.
 - **Translated**: English and Brazilian Portuguese; a new language is one `.po` file ([docs/translating.md](docs/translating.md)).
@@ -232,7 +233,7 @@ Not built yet, roughly in order of how likely they are:
 ## Contributing
 
 Bug reports and pull requests are welcome. Please run `ctest` before sending a change, add a test with it, and keep the text of
-the interface translatable (`i18n()`); the `catalogues_complete` test fails until the Portuguese catalogue has the new text too.
+the interface translatable (`i18n()`); the `catalogues_complete` test fails until the Brazilian Portuguese (pt-BR) catalogue has the new text too.
 Reports that include the output of `kdeck-daemon` and the deck's USB id (`lsusb`: it should be `2207:0019`) are the most useful.
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 

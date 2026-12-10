@@ -795,6 +795,134 @@ QString ProfileEditor::loadPreset(const QString &id)
     return {};
 }
 
+namespace {
+// Whether a key of a page is free: there is none, or it is empty.
+bool keyFree(const DeckPage &page, int index)
+{
+    for (const DeckKeySpec &k : page.keys)
+        if (k.index == index)
+            return isBlankKey(k);
+    return true;
+}
+// The key to use for something new: `preferred` if it is free, else the lowest free small key, else -1.
+int freeSmallKey(const DeckPage &page, int preferred = -1)
+{
+    if (preferred >= 0 && preferred < DeckStore::MaxKeyIndex && keyFree(page, preferred))
+        return preferred;
+    for (int i = 0; i < DeckStore::MaxKeyIndex; ++i)
+        if (keyFree(page, i))
+            return i;
+    return -1;
+}
+bool goesBack(const DeckPage &page)
+{
+    for (const DeckKeySpec &k : page.keys)
+        for (const std::optional<NavAction> &nav : {k.nav, k.longPress.nav, k.doublePress.nav})
+            if (nav && nav->op == NavAction::Back)
+                return true;
+    return false;
+}
+DeckKeySpec &keySlot(DeckPage &page, int index)
+{
+    for (DeckKeySpec &k : page.keys)
+        if (k.index == index)
+            return k;
+    DeckKeySpec spec;
+    spec.index = index;
+    page.keys.append(spec);
+    std::sort(page.keys.begin(), page.keys.end(), [](const DeckKeySpec &a, const DeckKeySpec &b) { return a.index < b.index; });
+    for (DeckKeySpec &k : page.keys)
+        if (k.index == index)
+            return k;
+    return page.keys.first(); // not reached
+}
+// A name that fits on a key (about twelve letters): the profile's, or its first page's, or the start of the profile's
+QString nameForAKey(const QString &name, const QString &page)
+{
+    for (const QString &n : {name.trimmed(), page.trimmed()})
+        if (!n.isEmpty() && n.size() <= 12)
+            return n;
+    const QString base = name.trimmed().isEmpty() ? page.trimmed() : name.trimmed();
+    return base.left(11) + QChar(0x2026);
+}
+} // namespace
+
+QString ProfileEditor::addPreset(const QString &id, bool keyOnFirstPage)
+{
+    QString err;
+    const auto preset = m_presets.load(id, &err);
+    if (!preset)
+        return err;
+    QSet<QString> taken;
+    for (const DeckPage &p : std::as_const(m_p.pages))
+        taken.insert(p.id);
+    QHash<QString, QString> renamed; // the ids of the new pages that were taken, and what they became
+    QList<DeckPage> added = preset->pages;
+    for (DeckPage &page : added) {
+        QString fresh = page.id;
+        for (int n = 2; taken.contains(fresh); ++n)
+            fresh = page.id + QLatin1Char('-') + QString::number(n);
+        if (fresh != page.id)
+            renamed.insert(page.id, fresh);
+        taken.insert(fresh);
+        page.id = fresh;
+    }
+    if (!renamed.isEmpty()) // a key of a new page that leads to another new page leads to it by its new id
+        for (DeckPage &page : added)
+            for (DeckKeySpec &k : page.keys)
+                for (std::optional<NavAction> *nav : {&k.nav, &k.longPress.nav, &k.doublePress.nav})
+                    if (*nav && renamed.contains((*nav)->page))
+                        (*nav)->page = renamed.value((*nav)->page);
+    if (added.isEmpty())
+        return {};
+    // Everything that can be refused is asked before anything changes. The page the profile starts on, under the id it got here, is where a
+    // folder key opens; the page shown first here is where the key goes.
+    DeckPage *entry = &added.first();
+    for (DeckPage &page : added)
+        if (page.id == renamed.value(preset->start, preset->start))
+            entry = &page;
+    DeckPage *shown = nullptr;
+    for (DeckPage &page : m_p.pages)
+        if (page.id == m_p.start)
+            shown = &page;
+    if (!shown)
+        shown = &m_p.pages.first();
+    int keyAt = -1;
+    QList<int> backKeys;
+    if (keyOnFirstPage) {
+        keyAt = freeSmallKey(*shown);
+        if (keyAt < 0)
+            return i18n("The page shown first has no free key to put it on");
+        if (!goesBack(*entry)) {
+            if (keyFree(*entry, DeckStore::MaxKeyIndex))
+                backKeys << DeckStore::MaxKeyIndex; // the large cell
+            if (const int small = freeSmallKey(*entry, 10); small >= 0)
+                backKeys << small;
+            if (backKeys.isEmpty())
+                return i18n("The first page of that profile has no free key for a way back");
+        }
+        entry->folder = true;
+        for (int index : std::as_const(backKeys)) {
+            DeckKeySpec &back = keySlot(*entry, index);
+            back.nav = NavAction{NavAction::Back, QString()};
+            if (index < DeckStore::MaxKeyIndex) { // the large cell shows its clock or picture, with no words
+                back.text = i18n("Back");
+                back.iconPath = QStringLiteral("theme:go-previous");
+            }
+        }
+        DeckKeySpec &key = keySlot(*shown, keyAt);
+        key.text = nameForAKey(preset->name, entry->name);
+        key.iconPath = QStringLiteral("theme:folder");
+        key.nav = NavAction{NavAction::Folder, entry->id};
+    }
+    const QString firstNew = added.first().id;
+    m_p.pages.append(added);
+    m_selected = firstNew;
+    Q_EMIT selectedPageChanged();
+    edited(-1, true);
+    return {};
+}
+
 QVariantMap ProfileEditor::importStudioProfile(const QUrl &file)
 {
     QVariantMap out;

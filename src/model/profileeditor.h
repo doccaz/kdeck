@@ -201,6 +201,13 @@ public:
     void setPresetStore(const PresetStore &store) { m_presets = store; }
     Q_INVOKABLE QVariantList presets() const;
     Q_INVOKABLE QString loadPreset(const QString &id);
+    // Adds the pages of a ready-made profile after the ones that are there. Nothing else of the profile changes: not the settings, not the page
+    // shown first, not the rules, and the profile's own name and settings are not copied. A page whose id is taken gets another one ("a-2"), and
+    // the links between the new pages follow it. The first new page is selected. An unsaved edit, like the others. Returns why not.
+    // With `keyOnFirstPage` a key that opens the profile (its first page) as a folder is put on the page shown first, on its first free key, and
+    // that page is made a folder with a way back: keys that go back on the first free small key (the bottom left one if it is free) and on
+    // the large cell, unless the page has a way back of its own. If there is no room for the keys nothing changes and the reason is returned.
+    Q_INVOKABLE QString addPreset(const QString &id, bool keyOnFirstPage = false);
     // Brings a layout exported from Ulanzi Studio across (see StudioImport). Like a preset it replaces the pages and the start
     // page, keeps the user's look, drops the per-application rules (they name pages that are gone), and is an unsaved edit.
     // Returns {ok, error, notes (what could not be carried over), pages, keys, name}; on failure nothing changes.

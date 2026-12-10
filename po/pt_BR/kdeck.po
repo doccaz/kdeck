@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kdeck\n"
 "Report-Msgid-Bugs-To: https://github.com/doccaz/kdeck/issues\n"
-"POT-Creation-Date: 2026-12-09 19:40-0300\n"
+"POT-Creation-Date: 2026-12-10 11:56-0300\n"
 "PO-Revision-Date: 2026-12-09 20:54+0000\n"
 "Last-Translator: KDeck contributors\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -439,7 +439,9 @@ msgstr "O dispositivo foi removido."
 
 #: src/daemon/obsactions.cpp:127 src/daemon/obsactions.cpp:502
 msgid "OBS is switching scene collection or profile: try again in a moment"
-msgstr "O OBS está trocando de coleção de cenas ou de perfil: tente de novo em instantes"
+msgstr ""
+"O OBS está trocando de coleção de cenas ou de perfil: tente de novo em "
+"instantes"
 
 #: src/daemon/obsactions.cpp:467
 msgid "Type the name of the scene first"
@@ -516,7 +518,9 @@ msgstr "A conexão com o OBS foi perdida"
 #: src/daemon/obsclient.cpp:223
 msgid ""
 "OBS is busy (it may be changing scene collection): try again in a moment"
-msgstr "O OBS está ocupado (talvez trocando de coleção de cenas): tente de novo em instantes"
+msgstr ""
+"O OBS está ocupado (talvez trocando de coleção de cenas): tente de novo em "
+"instantes"
 
 #: src/daemon/obsclient.cpp:225
 msgid "OBS refused the request (code %1)"
@@ -852,7 +856,9 @@ msgstr "Escolher no OBS…"
 msgid ""
 "To choose from what OBS has, connect to it on the Settings tab. Until then, "
 "type the name."
-msgstr "Para escolher entre o que o OBS tem, conecte-se a ele na aba Configurações. Até lá, digite o nome."
+msgstr ""
+"Para escolher entre o que o OBS tem, conecte-se a ele na aba Configurações. "
+"Até lá, digite o nome."
 
 #: src/kcm/ui/KeyEditor.qml:165
 msgid "OBS could not list them: %1. Type the name instead."
@@ -1135,7 +1141,10 @@ msgstr "A imagem é salva na pasta Imagens/KDeck deste computador."
 msgid ""
 "To show what OBS is doing on this key, give it a second look: it is shown "
 "while recording, streaming, on, live or muted, and the first look otherwise."
-msgstr "Para mostrar o que o OBS está fazendo nesta tecla, dê a ela uma segunda aparência: ela é mostrada enquanto grava, transmite, está ligado, ao vivo ou silenciado, e a primeira aparência nos demais casos."
+msgstr ""
+"Para mostrar o que o OBS está fazendo nesta tecla, dê a ela uma segunda "
+"aparência: ela é mostrada enquanto grava, transmite, está ligado, ao vivo ou "
+"silenciado, e a primeira aparência nos demais casos."
 
 #: src/kcm/ui/KeyEditor.qml:713
 msgid "Text:"
@@ -1199,7 +1208,7 @@ msgstr "Página:"
 msgid "Keep it held while the key is held"
 msgstr "Manter pressionada enquanto a tecla é mantida"
 
-#: src/kcm/ui/KeyEditor.qml:815 src/model/profileeditor.cpp:1024
+#: src/kcm/ui/KeyEditor.qml:815 src/model/profileeditor.cpp:1152
 msgid ""
 "A key with a long or double press acts when it comes up, so it cannot be "
 "held. Take those away first."
@@ -1262,15 +1271,15 @@ msgstr "Mover a página para depois"
 msgid "Delete the page"
 msgstr "Excluir a página"
 
-#: src/kcm/ui/PresetPicker.qml:26
+#: src/kcm/ui/PresetPicker.qml:29
 msgid "Ready-made profile:"
 msgstr "Perfil pronto:"
 
-#: src/kcm/ui/PresetPicker.qml:37
+#: src/kcm/ui/PresetPicker.qml:40
 msgid "Load"
 msgstr "Carregar"
 
-#: src/kcm/ui/PresetPicker.qml:42
+#: src/kcm/ui/PresetPicker.qml:45
 msgid ""
 "Replaces your pages with this profile. Nothing is sent to the deck until you "
 "press Apply, and Reset takes it back. Brightness, label style and the large "
@@ -1279,6 +1288,30 @@ msgstr ""
 "Substitui as suas páginas por este perfil. Nada é enviado ao deck até você "
 "pressionar Aplicar, e Restaurar desfaz. O brilho, o estilo dos rótulos e a "
 "célula grande continuam como estão."
+
+#: src/kcm/ui/PresetPicker.qml:49
+msgid "Add pages"
+msgstr "Adicionar páginas"
+
+#: src/kcm/ui/PresetPicker.qml:54
+msgid ""
+"Adds the pages of this profile after your own. Your pages, the page shown "
+"first, your rules and your settings stay as they are. Nothing is sent to the "
+"deck until you press Apply, and Reset takes it back."
+msgstr ""
+"Adiciona as páginas deste perfil depois das suas. Suas páginas, a página "
+"mostrada primeiro, suas regras e suas configurações continuam como estão. "
+"Nada é enviado ao deck até você pressionar Aplicar, e Restaurar desfaz."
+
+#: src/kcm/ui/PresetPicker.qml:60
+msgid "When adding, put a key for it on the page shown first"
+msgstr "Ao adicionar, pôr uma tecla para ele na página mostrada primeiro"
+
+#: src/kcm/ui/PresetPicker.qml:62
+msgid ""
+"The key opens the new pages as a folder, with a Back key to return. It goes "
+"on the first free key of the page that the deck shows first."
+msgstr "A tecla abre as novas páginas como uma pasta, com uma tecla Voltar para retornar. Ela vai na primeira tecla livre da página que o deck mostra primeiro."
 
 #: src/kcm/ui/SettingsPage.qml:22
 msgid "Label colour"
@@ -1639,8 +1672,8 @@ msgstr "Não existe essa regra."
 
 #: src/model/profileeditor.cpp:605 src/model/profileeditor.cpp:666
 #: src/model/profileeditor.cpp:681 src/model/profileeditor.cpp:695
-#: src/model/profileeditor.cpp:931 src/model/profileeditor.cpp:1053
-#: src/model/profileeditor.cpp:1074
+#: src/model/profileeditor.cpp:1059 src/model/profileeditor.cpp:1181
+#: src/model/profileeditor.cpp:1202
 msgid "There is no key %1"
 msgstr "Não existe a tecla %1"
 
@@ -1676,39 +1709,51 @@ msgstr "A imagem da célula grande é definida na própria célula"
 msgid "Only files on this computer can be used"
 msgstr "Só é possível usar arquivos deste computador"
 
-#: src/model/profileeditor.cpp:746 src/model/profileeditor.cpp:827
+#: src/model/profileeditor.cpp:746 src/model/profileeditor.cpp:955
 msgid "Choose an icon"
 msgstr "Escolha um ícone"
 
-#: src/model/profileeditor.cpp:803
+#: src/model/profileeditor.cpp:895
+msgid "The page shown first has no free key to put it on"
+msgstr "A página mostrada primeiro não tem uma tecla livre para isso"
+
+#: src/model/profileeditor.cpp:902
+msgid "The first page of that profile has no free key for a way back"
+msgstr "A primeira página desse perfil não tem uma tecla livre para voltar"
+
+#: src/model/profileeditor.cpp:909
+msgid "Back"
+msgstr "Voltar"
+
+#: src/model/profileeditor.cpp:931
 msgid "Choose a file on this computer."
 msgstr "Escolha um arquivo deste computador."
 
-#: src/model/profileeditor.cpp:952
+#: src/model/profileeditor.cpp:1080
 msgid "Choose left, middle or right"
 msgstr "Escolha esquerdo, do meio ou direito"
 
-#: src/model/profileeditor.cpp:967
+#: src/model/profileeditor.cpp:1095
 msgid "Choose up, down, left or right"
 msgstr "Escolha para cima, para baixo, esquerda ou direita"
 
-#: src/model/profileeditor.cpp:969
+#: src/model/profileeditor.cpp:1097
 msgid "Scroll between 1 and %1 notches"
 msgstr "Role entre 1 e %1 cliques"
 
-#: src/model/profileeditor.cpp:1000
+#: src/model/profileeditor.cpp:1128
 msgid "Choose a page"
 msgstr "Escolha uma página"
 
-#: src/model/profileeditor.cpp:1006 src/model/profileeditor.cpp:1056
+#: src/model/profileeditor.cpp:1134 src/model/profileeditor.cpp:1184
 msgid "Unknown kind of action \"%1\""
 msgstr "Tipo de ação desconhecido “%1”"
 
-#: src/model/profileeditor.cpp:1020
+#: src/model/profileeditor.cpp:1148
 msgid "There is no such way of pressing a key"
 msgstr "Não existe essa maneira de pressionar uma tecla"
 
-#: src/model/profileeditor.cpp:1026
+#: src/model/profileeditor.cpp:1154
 msgid ""
 "A key that controls OBS shows OBS's state, so it cannot also show its next "
 "look when pressed. Turn that off first."
@@ -1717,15 +1762,15 @@ msgstr ""
 "também mostrar a aparência seguinte quando pressionada. Desligue isso "
 "primeiro."
 
-#: src/model/profileeditor.cpp:1029
+#: src/model/profileeditor.cpp:1157
 msgid "The large cell takes no long or double press"
 msgstr "A célula grande não aceita pressão longa nem dupla"
 
-#: src/model/profileeditor.cpp:1031
+#: src/model/profileeditor.cpp:1159
 msgid "A long or double press cannot be held"
 msgstr "Uma pressão longa ou dupla não pode ser mantida"
 
-#: src/model/profileeditor.cpp:1033
+#: src/model/profileeditor.cpp:1161
 msgid ""
 "Turn Hold off on the normal press first: a key with a long or double press "
 "acts when it comes up"
@@ -1733,7 +1778,7 @@ msgstr ""
 "Desligue primeiro o Manter na pressão normal: uma tecla com pressão longa ou "
 "dupla age quando é solta"
 
-#: src/model/profileeditor.cpp:1037
+#: src/model/profileeditor.cpp:1165
 msgid "There is no page to edit"
 msgstr "Não há página para editar"
 

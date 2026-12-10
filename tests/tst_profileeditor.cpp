@@ -38,6 +38,15 @@ DeckProfile baseProfile()
     return p;
 }
 
+// The key of a page at an index, or nullptr
+const DeckKeySpec *keyAtIndex(const DeckPage &page, int index)
+{
+    for (const DeckKeySpec &k : page.keys)
+        if (k.index == index)
+            return &k;
+    return nullptr;
+}
+
 // A small export from the other program, written to `path`: two pages, three keys of different kinds (invented content).
 QString writeStudioFile(const QString &dir, const QString &model = QStringLiteral("D200H"))
 {
@@ -1789,6 +1798,272 @@ private Q_SLOTS:
         e.setBase(baseProfile());
         e.setPresetStore(PresetStore({d.path()}));
         QVERIFY(e.loadPreset("p").isEmpty());
+        e.revert();
+        QVERIFY(e.profile() == baseProfile());
+        QVERIFY(!e.dirty());
+    }
+    // --- adding a ready-made profile as more pages --------------------------------------------------------------------------------
+    void aPresetCanBeAddedAsMorePagesAndEverythingElseOfTheUsersStays()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "p", R"({"version":2,"name":"Preset","brightness":5,"wrap":true,"start":"y","labelStyle":{"size":30},
+            "pages":[{"id":"x","name":"X page","keys":[{"index":0,"text":"X0"}]},{"id":"y","name":"Y page","folder":true,"keys":[{"index":1,"text":"Y1"}]}]})");
+        ProfileEditor e;
+        DeckProfile base = baseProfile();
+        base.brightness = 40;
+        base.wrap = false;
+        base.labelStyle.size = 14;
+        base.apps = {AppRule{QStringLiteral("firefox"), QString(), QStringLiteral("b")}};
+        e.setBase(base);
+        e.setPresetStore(PresetStore({d.path()}));
+        QSignalSpy sel(&e, &ProfileEditor::selectedPageChanged);
+        QSignalSpy changed(&e, &ProfileEditor::profileChanged);
+        QSignalSpy dirtied(&e, &ProfileEditor::dirtyChanged);
+        QVERIFY2(e.addPreset("p").isEmpty(), "add");
+        QVERIFY(changed.count() >= 1); // the panel is told, and its page buttons and the keys of the page that is shown follow
+        QCOMPARE(dirtied.count(), 1);
+        QCOMPARE(role(e.keys(), 0, "text").toString(), QString("X0"));
+        const DeckProfile p = e.profile();
+        QCOMPARE(p.pages.size(), 5); // the three of the user, then the two of the profile
+        QCOMPARE(p.pages[0].id, QString("a"));
+        QCOMPARE(p.pages[2].id, QString("c"));
+        QCOMPARE(p.pages[3].id, QString("x"));
+        QCOMPARE(p.pages[4].id, QString("y"));
+        QVERIFY(p.pages[4].folder); // a folder stays a folder
+        QCOMPARE(p.pages[3].keys.size(), 1);
+        QCOMPARE(p.pages[3].keys[0].text, QString("X0"));
+        QCOMPARE(p.pages[3].name, QString("X page"));
+        QCOMPARE(p.brightness, 40); // the user's own settings, the page shown first, and the rules stay
+        QCOMPARE(p.labelStyle.size, 14);
+        QVERIFY(!p.wrap);
+        QCOMPARE(p.start, QString("a"));
+        QCOMPARE(p.apps.size(), 1);
+        QVERIFY(p.name.isEmpty());
+        QCOMPARE(e.selectedPage(), QString("x")); // the first new page is shown, so the person sees what came
+        QVERIFY(sel.count() >= 1);
+        QVERIFY(e.dirty());
+        QCOMPARE(e.pages()->rowCount(), 5);
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+    }
+    void aPageIdThatIsTakenIsChangedAndTheLinksBetweenTheNewPagesFollow()
+    {
+        QTemporaryDir d;
+        // "a" is the user's page too; "z" leads to "a" with a press, a long press and a double press (a profile's links stay inside it: a link
+        // to a page it does not have is refused when it is read)
+        writePreset(d.path(), "p", R"({"version":2,"pages":[
+            {"id":"a","name":"Their A","keys":[{"index":0,"text":"A0"}]},
+            {"id":"z","name":"Z","keys":[
+                {"index":0,"text":"go","action":{"type":"page","op":"goto","page":"a"},"long":{"type":"page","op":"folder","page":"a"},"double":{"type":"page","op":"goto","page":"a"}}]}]})");
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setPresetStore(PresetStore({d.path()}));
+        const QString why = e.addPreset("p");
+        QVERIFY2(why.isEmpty(), qPrintable(why));
+        DeckProfile p = e.profile();
+        QCOMPARE(p.pages.size(), 5);
+        QCOMPARE(p.pages[0].id, QString("a")); // the user's page was not touched
+        QCOMPARE(p.pages[0].name, QString("A page"));
+        QCOMPARE(p.pages[3].id, QString("a-2")); // the new one, named as it was
+        QCOMPARE(p.pages[3].name, QString("Their A"));
+        QCOMPARE(p.pages[4].id, QString("z"));
+        const DeckKeySpec &go = p.pages[4].keys[0];
+        QVERIFY(go.nav && go.longPress.nav && go.doublePress.nav);
+        QCOMPARE(go.nav->page, QString("a-2")); // the links of the new pages lead to the new pages
+        QCOMPARE(go.longPress.nav->page, QString("a-2"));
+        QCOMPARE(go.doublePress.nav->page, QString("a-2"));
+        // the same profile again: the ids that are taken are taken by now, whatever renamed them
+        QVERIFY(e.addPreset("p").isEmpty());
+        p = e.profile();
+        QCOMPARE(p.pages.size(), 7);
+        QCOMPARE(p.pages[5].id, QString("a-3"));
+        QVERIFY(p.pages[6].id != QLatin1String("z") && p.pages[6].id.startsWith(QLatin1String("z")));
+        QCOMPARE(p.pages[6].keys[0].nav->page, p.pages[5].id);
+        QSet<QString> ids;
+        for (const DeckPage &pg : std::as_const(p.pages)) {
+            QVERIFY2(!ids.contains(pg.id), qPrintable(pg.id));
+            ids.insert(pg.id);
+        }
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+    }
+    void aRenamedPageNeverTakesTheIdOfAnotherNewPage()
+    {
+        QTemporaryDir d;
+        // "a" is the user's, so the new "a" must be renamed, and the first name it would get ("a-2") is the id of another new page
+        writePreset(d.path(), "p", R"({"version":2,"pages":[{"id":"a","name":"New A"},{"id":"a-2","name":"New A2"}]})");
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setPresetStore(PresetStore({d.path()}));
+        QVERIFY(e.addPreset("p").isEmpty());
+        const DeckProfile p = e.profile();
+        QCOMPARE(p.pages.size(), 5);
+        QSet<QString> ids;
+        for (const DeckPage &pg : p.pages) {
+            QVERIFY2(!ids.contains(pg.id), qPrintable(pg.id));
+            ids.insert(pg.id);
+        }
+        QCOMPARE(p.pages[3].name, QString("New A")); // the order of the profile is kept
+        QCOMPARE(p.pages[4].name, QString("New A2"));
+    }
+    // --- ... with a key for them on the page shown first -------------------------------------------------------------------------
+    void aKeyThatOpensTheNewPagesAsAFolderCanBePutOnThePageShownFirst()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "p", R"({"version":2,"name":"Replay","pages":[{"id":"x","name":"X page","keys":[{"index":0,"text":"X0"},{"index":10,"text":"mine"}]}]})");
+        ProfileEditor e;
+        e.setBase(baseProfile()); // page "a" is shown first and has a key 0
+        e.setPresetStore(PresetStore({d.path()}));
+        QVERIFY2(e.addPreset("p", true).isEmpty(), "add");
+        const DeckProfile p = e.profile();
+        const DeckPage *first = p.page("a");
+        QVERIFY(first);
+        const DeckKeySpec *key = keyAtIndex(*first, 1); // the lowest key that was free
+        QVERIFY(key && key->nav);
+        QCOMPARE(key->nav->op, NavAction::Folder);
+        QCOMPARE(key->nav->page, QString("x"));
+        QCOMPARE(key->text, QString("Replay")); // the profile's name
+        QVERIFY(key->iconPath.startsWith(QLatin1String("theme:"))); // a picture from the desktop's theme
+        QCOMPARE(keyAtIndex(*first, 0)->text, QString("a")); // what was there stays
+        const DeckPage *folder = p.page("x");
+        QVERIFY(folder && folder->folder); // so Next and Prev skip it and Back returns
+        QCOMPARE(keyAtIndex(*folder, 0)->text, QString("X0")); // the profile's own keys stay
+        QCOMPARE(keyAtIndex(*folder, 10)->text, QString("mine")); // even the one where a Back key would have gone best
+        const DeckKeySpec *bigBack = keyAtIndex(*folder, 13);
+        QVERIFY(bigBack && bigBack->nav && bigBack->nav->op == NavAction::Back); // the big cell goes back
+        const DeckKeySpec *smallBack = keyAtIndex(*folder, 1); // and so does the first small key that was free
+        QVERIFY(smallBack && smallBack->nav && smallBack->nav->op == NavAction::Back);
+        QVERIFY(!smallBack->text.isEmpty());
+        QCOMPARE(p.start, QString("a")); // the page shown first stays the one shown first
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+    }
+    void withoutTheOptionNoKeyIsAddedAndThePagesAreNotFolders()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "p", R"({"version":2,"pages":[{"id":"x","keys":[{"index":0,"text":"X0"}]}]})");
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setPresetStore(PresetStore({d.path()}));
+        QVERIFY(e.addPreset("p").isEmpty());
+        QVERIFY(!e.profile().page("x")->folder);
+        QCOMPARE(e.profile().page("a")->keys.size(), 1);
+        QCOMPARE(e.profile().page("x")->keys.size(), 1);
+    }
+    void theKeyLeadsToTheRenamedPageAndToTheEntryPageOfAProfileWithSeveralPages()
+    {
+        QTemporaryDir d;
+        // the profile starts on its second page, and its first page has the id of one of the user's
+        writePreset(d.path(), "p", R"({"version":2,"name":"A very long profile name","start":"a","pages":[
+            {"id":"b","name":"Not the entry","keys":[{"index":0,"text":"B0"}]},
+            {"id":"a","name":"The entry","keys":[{"index":0,"text":"A0","action":{"type":"page","op":"goto","page":"b"}}]}]})");
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setPresetStore(PresetStore({d.path()}));
+        QVERIFY(e.addPreset("p", true).isEmpty());
+        const DeckProfile p = e.profile();
+        const DeckKeySpec *key = keyAtIndex(*p.page("a"), 1);
+        QVERIFY(key && key->nav);
+        const DeckPage *entry = p.page(key->nav->page);
+        QVERIFY(entry);
+        QCOMPARE(entry->name, QString("The entry")); // the page the profile starts on, under the id it was given here
+        QCOMPARE(entry->id, QString("a-2")); // and not the user's page of that id
+        QVERIFY(entry->folder);
+        QVERIFY(key->text.size() <= 12); // a long name is shortened to fit the key
+        QVERIFY(!key->text.isEmpty());
+        QVERIFY(!p.page("b-2")->folder); // only the entry page is a folder; the other is reached from it, as the profile has it
+        QCOMPARE(keyAtIndex(*entry, 0)->nav->page, QString("b-2")); // and the link between the two follows the new id
+        const DeckKeySpec *back = keyAtIndex(*entry, 10); // the bottom left key was free, so the way back is there, as in the ready-made profile
+        QVERIFY(back && back->nav && back->nav->op == NavAction::Back);
+        QVERIFY(keyAtIndex(*entry, 13) && keyAtIndex(*entry, 13)->nav); // and the large cell goes back too
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+    }
+    void withNoRoomForTheKeyNothingChangesAndTheReasonIsGiven()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "p", R"({"version":2,"pages":[{"id":"x","keys":[{"index":0,"text":"X0"}]}]})");
+        ProfileEditor e;
+        DeckProfile base = baseProfile();
+        base.pages[0].keys.clear(); // the page shown first has all of its small keys in use
+        for (int i = 0; i < DeckStore::MaxKeyIndex; ++i) {
+            DeckKeySpec k;
+            k.index = i;
+            k.text = QString::number(i);
+            base.pages[0].keys.append(k);
+        }
+        e.setBase(base);
+        e.setPresetStore(PresetStore({d.path()}));
+        const QString why = e.addPreset("p", true);
+        QVERIFY(!why.isEmpty());
+        QVERIFY2(why.contains("key", Qt::CaseInsensitive), qPrintable(why));
+        QVERIFY(e.profile() == base);
+        QVERIFY(!e.dirty());
+        QVERIFY(e.addPreset("p").isEmpty()); // without the key it still goes in
+    }
+    void aProfileWhosePageHasNoRoomForBackKeysIsRefusedAsAFolderButOneBigCellIsEnough()
+    {
+        QTemporaryDir d;
+        QJsonArray keys; // a profile whose page uses all of its small keys
+        for (int i = 0; i < 13; ++i)
+            keys.append(QJsonObject{{"index", i}, {"text", QString("k%1").arg(i)}});
+        const QJsonObject page{{"id", "x"}, {"keys", keys}};
+        writePreset(d.path(), "p", QJsonDocument(QJsonObject{{"version", 2}, {"pages", QJsonArray{page}}}).toJson());
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setPresetStore(PresetStore({d.path()}));
+        QVERIFY(e.addPreset("p", true).isEmpty()); // every small key is the profile's, but the big cell is free: it goes back
+        const DeckPage *folder = e.profile().page("x");
+        QVERIFY(folder && folder->folder);
+        QCOMPARE(folder->keys.size(), 14); // the 13 of the profile and the big cell
+        const DeckKeySpec *back = keyAtIndex(*folder, 13);
+        QVERIFY(back && back->nav && back->nav->op == NavAction::Back);
+    }
+    void aNameThatIsTooLongForAKeyIsCutAndAPageWithNoRoomForAWayBackIsRefused()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "long", R"({"version":2,"name":"A very long profile name","pages":[{"id":"x","name":"An equally long page name","keys":[{"index":0,"text":"X0"}]}]})");
+        QJsonArray keys; // every key of the page in use, the large cell too: nothing is left for a way back
+        for (int i = 0; i <= 13; ++i)
+            keys.append(QJsonObject{{"index", i}, {"text", QString("k%1").arg(i)}});
+        writePreset(d.path(), "full", QJsonDocument(QJsonObject{{"version", 2}, {"pages", QJsonArray{QJsonObject{{"id", "y"}, {"keys", keys}}}}}).toJson());
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setPresetStore(PresetStore({d.path()}));
+        QVERIFY(e.addPreset("long", true).isEmpty());
+        const DeckKeySpec *key = keyAtIndex(*e.profile().page("a"), 1);
+        QVERIFY(key);
+        QCOMPARE(key->text.size(), 12); // neither name fits: the start of the profile's, and a mark that it was cut
+        QVERIFY(key->text.endsWith(QChar(0x2026)));
+        QVERIFY(key->text.startsWith(QLatin1String("A very long")));
+        e.revert();
+        const QString why = e.addPreset("full", true);
+        QVERIFY2(!why.isEmpty() && why.contains("way back", Qt::CaseInsensitive), qPrintable(why));
+        QVERIFY(e.profile() == baseProfile()); // nothing was added, not the pages and not the key
+        QVERIFY(!e.dirty());
+    }
+    void aFolderThatAlreadyGoesBackIsLeftAsItIs()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "p", R"({"version":2,"pages":[{"id":"x","folder":true,"keys":[{"index":0,"text":"X0"},{"index":5,"action":{"type":"page","op":"back"}}]}]})");
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setPresetStore(PresetStore({d.path()}));
+        QVERIFY(e.addPreset("p", true).isEmpty());
+        QCOMPARE(e.profile().page("x")->keys.size(), 2); // its own way back is enough: nothing was added
+        QVERIFY(keyAtIndex(*e.profile().page("a"), 1)); // but the key to it is there
+    }
+    void pagesThatWereAddedCanBeDiscardedWithResetAndAnUnknownPresetAddsNothing()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "p", R"({"version":2,"pages":[{"id":"only","keys":[{"index":0,"text":"Z"}]}]})");
+        writePreset(d.path(), "broken", "{oops");
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setPresetStore(PresetStore({d.path()}));
+        QVERIFY(!e.addPreset("nope").isEmpty());
+        QVERIFY(!e.addPreset("broken").isEmpty());
+        QVERIFY(!e.addPreset("../etc/passwd").isEmpty());
+        QVERIFY(e.profile() == baseProfile());
+        QVERIFY(!e.dirty());
+        QVERIFY(e.addPreset("p").isEmpty());
+        QVERIFY(e.dirty());
         e.revert();
         QVERIFY(e.profile() == baseProfile());
         QVERIFY(!e.dirty());

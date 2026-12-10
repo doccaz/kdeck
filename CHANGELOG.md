@@ -5,6 +5,12 @@ All notable changes are listed here, newest first. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Add pages** next to *Load* in the ready-made profile list: the pages of a profile are put after the person's own instead of replacing
+  them. Their settings, the page shown first and their rules stay; a page whose id is taken gets another one and the links between the
+  new pages follow it. A checkbox puts a key for them on the page shown first (on its first free key): it opens the new pages as a folder,
+  and the folder gets Back keys unless it has a way back of its own. If there is no room for the keys nothing changes and the panel says so.
+
 ## [0.5.0] - 2026-12-10
 
 The first public release.
