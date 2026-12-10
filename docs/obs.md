@@ -38,9 +38,20 @@ key pressed meanwhile says why nothing happened. A wrong password is shown as th
 These work on the normal press and also on the held and pressed-twice ways of pressing a key.
 
 A scene, an input, a source, a transition, a scene collection and a profile are matched **by name**, exactly as OBS shows it (a fresh
-OBS has the scene `Scene` and the inputs `Mic/Aux` and `Desktop Audio`). **Renaming one in OBS breaks its key**: the key then reports
+English OBS has the scene `Scene` and the inputs `Mic/Aux` and `Desktop Audio`). **Renaming one in OBS breaks its key**: the key then reports
 OBS's own message ("No scene was found by the name of …").
 
+**OBS in another language.** OBS translates the names of what it makes: a Portuguese OBS has the transitions *Cortar* and *Esmaecer*, and its own
+names for the audio devices, and the scene it starts with is called *Cena*. Two kinds of key are therefore matched by what the thing *is*, so the
+ready-made profiles work in any language:
+- a transition key whose name is one of OBS's English standard names (`Cut`, `Fade`, `Swipe`, `Slide`, `Stinger`, `Fade to Color`, `Luma Wipe`, in any
+  case) finds the transition of that **kind**, whatever it is called;
+- a mute key named `Mic/Aux`, `Mic/Aux 2`, `Mic/Aux 3`, `Mic/Aux 4`, `Desktop Audio` or `Desktop Audio 2` finds the **global audio device** with that role
+  in the current scene collection (OBS says which input that is, in every language).
+
+An exact name always wins: a transition you named `Cut` is that one, and an input you named `Mic/Aux` is that input. When nothing matches, the name
+goes to OBS as it is and OBS's own message comes back. Everything else (scenes, scene collections, profiles, sources, and any name you chose
+yourself) is the person's own text, which no id stands for: choose it from the key editor's list, which shows the names OBS really has.
 **Choosing instead of typing.** While KDeck is connected to OBS, the key editor lists what OBS has under the name field (*Choose from
 OBS…*), in OBS's own order: its scenes, audio inputs, transitions, scene collections and profiles, and, for a source, the sources of the
 scene named above it (choose or type the scene first). The ↻ button asks OBS again. A name can still be typed, and a key can be set up
@@ -100,8 +111,9 @@ are left out, and at most 1000 are returned.
 
 The preset chooser on the Deck tab has four for OBS (*Load* replaces your pages with one of them; *Add pages* puts its pages after your own, to have OBS next to your everyday pages) (the ones named *OBS …*): **OBS Studio** (record, stream, virtual camera, Studio Mode,
 a scene, the microphone and the desktop sound), **OBS Studio Mode**, **OBS Replay and clips** and **OBS Collections and sources**. They use the
-names of a fresh OBS (`Scene`, `Mic/Aux`, `Desktop Audio`, `Untitled`, `Video Capture Device`, the `Cut` and `Fade` transitions): change
-a key to yours with the editor's lists. They hold no address and no password.
+names of a fresh English OBS (`Scene`, `Untitled`, `Video Capture Device`, and the audio devices and the `Cut` and `Fade` transitions, which are found in
+any language: see above): in an OBS in another language the scene, scene collection, profile and source keys need their names changed to yours, which
+the editor's lists make a matter of a few clicks. They hold no address and no password.
 
 ## Not built yet
 

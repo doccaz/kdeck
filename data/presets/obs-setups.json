@@ -1,7 +1,7 @@
 {
   "version": 2,
   "name": "OBS Collections and sources",
-  "description": "A starting point for changing your whole OBS setup from the deck: switch scene collection and profile, show or hide a source in a scene, and choose the transition. The names are those of a fresh OBS: change each key to yours (the key editor lists what OBS has). Enable OBS's WebSocket server first (Tools > WebSocket Server Settings) and enter its address and password on the Settings tab. A key shows its second picture while that is on, live or active.",
+  "description": "A starting point for changing your whole OBS setup from the deck: switch scene collection and profile, show or hide a source in a scene, and choose the transition. The scene, collection, profile and source are named as in a fresh English OBS: change each key to yours (the key editor lists what OBS has). The transitions are found in any language. Enable OBS's WebSocket server first (Tools > WebSocket Server Settings) and enter its address and password on the Settings tab. A key shows its second picture while that is on, live or active.",
   "start": "obs",
   "pages": [
     {

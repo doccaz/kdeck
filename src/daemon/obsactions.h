@@ -59,6 +59,19 @@ public:
     using ListReply = std::function<void(bool ok, const QStringList &items, const QString &error)>;
     void list(const QString &kind, const QString &scene, ListReply done);
 
+    // OBS translates the names of what it makes: an OBS in Portuguese has the transitions Cortar and Esmaecer, and its own names for the global audio
+    // devices. A key that says "Cut" or "Mic/Aux" (the English names, as the ready-made profiles have them) is matched by what the thing IS: a
+    // transition by its kind (cut_transition, fade_transition ...), a global audio device by its role (mic1, desktop1 ...), which OBS reports in every
+    // language. An exact name always wins (a transition the person named "Cut" is that one), and when nothing matches the name goes to OBS as it is
+    // and OBS's own words come back. Scenes, scene collections, profiles and sources have no such id: they are the person's own names.
+    struct Transition {
+        QString name, kind;
+    };
+    static bool isTransitionAlias(const QString &wanted); // is it one of the English names of OBS's standard transitions?
+    static bool isInputAlias(const QString &wanted);      // is it one of the English names of the global audio devices?
+    static QString resolveTransition(const QList<Transition> &transitions, const QString &wanted);
+    static QString resolveInput(const QSet<QString> &inputs, const QHash<QString, QString> &roles, const QString &wanted); // roles: "mic1" -> its name
+
     // Where screenshots go (the Pictures folder, in KDeck, by default) and how the person is told one was saved (a desktop notification by
     // default). For tests.
     void setScreenshotFolder(const QString &folder) { m_screenshotFolder = folder; }
@@ -93,8 +106,14 @@ private:
     using Reply = ObsClient::Reply;
     void ask(const QString &type, const QJsonObject &data, Reply reply, int timeoutMs = 0);
     QSet<Action::ObsOp> usedStateOps() const; // the OBS ops of a normal press that show state: only what some key follows is read
+    void syncMutes();                          // the mute state of every input a key follows (found by name, or by role for the English default names)
+    void lookUpInputs(std::function<void()> then); // read the roles of the global audio devices and the names of the inputs, then go on
+    bool anyInputAlias() const;                // does a key name a global audio device by its English default name?
     void syncSources();                      // the scene item id and the state of every source a key follows
     void forgetWhatBelongsToTheCollection(); // after a switch: the scenes, inputs and items are not the ones that were
+    QList<Transition> m_transitions;           // what OBS has (read when a key follows the transition, and when one is chosen)
+    QSet<QString> m_inputNames;
+    QHash<QString, QString> m_roles;           // "mic1" -> the name OBS gives that input here
     static QString sourceKey(const QString &scene, const QString &source) { return scene + QLatin1Char('\x1f') + source; }
     void runSource(const Action &action, std::function<void(bool ok, const QJsonObject &, const QString &)> finish);
     void runScreenshot(std::function<void(const QString &error)> done);

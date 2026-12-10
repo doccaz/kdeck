@@ -22,6 +22,10 @@
 #include <algorithm>
 
 namespace {
+QList<ObsActions::Transition> transitionsIn(const QJsonObject &d); // (defined with the rest of the matching of names, below)
+} // namespace
+
+namespace {
 constexpr int LongRequestMs = 60000; // a scene collection or profile change, and a screenshot, may take a while: OBS answers when done
 constexpr int MaxPictureSide = 16384; // pixels: a screenshot beyond this is refused before it is decoded
 }
@@ -154,6 +158,9 @@ void ObsActions::forgetWhatBelongsToTheCollection()
     m_state.muted.clear();
     m_state.sourceOn.clear();
     m_sourceIds.clear();
+    m_transitions.clear();
+    m_inputNames.clear();
+    m_roles.clear();
 }
 
 void ObsActions::sync()
@@ -193,6 +200,7 @@ void ObsActions::sync()
         ask(QStringLiteral("GetSceneTransitionList"), {}, [this](bool ok, const QJsonObject &d, const QString &) {
             if (!ok)
                 return;
+            m_transitions = transitionsIn(d);
             m_state.transition = d.value(QStringLiteral("currentSceneTransitionName")).toString();
             applyLooks();
         });
@@ -210,18 +218,7 @@ void ObsActions::sync()
             m_state.profile = d.value(QStringLiteral("currentProfileName")).toString();
             applyLooks();
         });
-    QSet<QString> inputs;
-    forEachObsAction(m_service->profile(), [&](const DeckPage &, const DeckKeySpec &, const Action &a, bool) {
-        if (a.obsOp == Action::ObsMute)
-            inputs.insert(a.target);
-    });
-    for (const QString &input : std::as_const(inputs))
-        ask(QStringLiteral("GetInputMute"), {{QStringLiteral("inputName"), input}}, [this, input](bool ok, const QJsonObject &d, const QString &) {
-            if (!ok)
-                return;
-            m_state.muted.insert(input, d.value(QStringLiteral("inputMuted")).toBool());
-            applyLooks();
-        });
+    syncMutes();
     syncSources();
 }
 
@@ -338,6 +335,10 @@ void ObsActions::onEvent(const QString &type, const QJsonObject &d)
         m_state.preview = d.value(QStringLiteral("sceneName")).toString();
     } else if (type == QLatin1String("CurrentSceneTransitionChanged")) {
         m_state.transition = d.value(QStringLiteral("transitionName")).toString();
+    } else if (type == QLatin1String("InputCreated") || type == QLatin1String("InputRemoved") || type == QLatin1String("InputNameChanged")) {
+        if (anyInputAlias()) // the global audio devices may be other inputs now: the keys that name them by their English default name look again
+            syncMutes();
+        return;
     } else if (type == QLatin1String("InputMuteStateChanged")) {
         m_state.muted.insert(d.value(QStringLiteral("inputName")).toString(), d.value(QStringLiteral("inputMuted")).toBool());
     } else if (type == QLatin1String("SceneItemEnableStateChanged")) {
@@ -372,9 +373,9 @@ bool ObsActions::isOn(const Action &a) const
     case Action::ObsVirtualCam: return m_state.virtualCam;
     case Action::ObsStudioMode: return m_state.studioMode;
     case Action::ObsScene: return !m_state.scene.isEmpty() && m_state.scene == a.target;
-    case Action::ObsMute: return m_state.muted.value(a.target);
+    case Action::ObsMute: return m_state.muted.value(resolveInput(m_inputNames, m_roles, a.target));
     case Action::ObsReplayBuffer: return m_state.replay;
-    case Action::ObsSceneTransition: return !m_state.transition.isEmpty() && m_state.transition == a.target;
+    case Action::ObsSceneTransition: return !m_state.transition.isEmpty() && m_state.transition == resolveTransition(m_transitions, a.target);
     case Action::ObsPreviewScene: return m_state.studioMode && !m_state.preview.isEmpty() && m_state.preview == a.target;
     case Action::ObsSceneCollection: return !m_state.collection.isEmpty() && m_state.collection == a.target;
     case Action::ObsProfile: return !m_state.profile.isEmpty() && m_state.profile == a.target;
@@ -397,6 +398,119 @@ void ObsActions::applyLooks()
         if (m_service->keyLook(page.id, key.index) != want)
             m_service->setKeyLook(page.id, key.index, want);
     });
+}
+
+// --- names in another language ------------------------------------------------------------------------------------------------
+
+namespace {
+// What OBS calls its standard transitions and its global audio devices in English (the names a ready-made profile has), and what they are.
+const QHash<QString, QString> &transitionKinds()
+{
+    static const QHash<QString, QString> kinds{{QStringLiteral("cut"), QStringLiteral("cut_transition")},
+                                               {QStringLiteral("fade"), QStringLiteral("fade_transition")},
+                                               {QStringLiteral("swipe"), QStringLiteral("swipe_transition")},
+                                               {QStringLiteral("slide"), QStringLiteral("slide_transition")},
+                                               {QStringLiteral("stinger"), QStringLiteral("obs_stinger_transition")},
+                                               {QStringLiteral("fade to color"), QStringLiteral("fade_to_color_transition")},
+                                               {QStringLiteral("luma wipe"), QStringLiteral("wipe_transition")}};
+    return kinds;
+}
+const QHash<QString, QString> &inputRoles()
+{
+    static const QHash<QString, QString> roles{{QStringLiteral("desktop audio"), QStringLiteral("desktop1")}, {QStringLiteral("desktop audio 2"), QStringLiteral("desktop2")},
+                                               {QStringLiteral("mic/aux"), QStringLiteral("mic1")},           {QStringLiteral("mic/aux 2"), QStringLiteral("mic2")},
+                                               {QStringLiteral("mic/aux 3"), QStringLiteral("mic3")},         {QStringLiteral("mic/aux 4"), QStringLiteral("mic4")}};
+    return roles;
+}
+QList<ObsActions::Transition> transitionsIn(const QJsonObject &d)
+{
+    QList<ObsActions::Transition> out;
+    for (const QJsonValue &v : d.value(QStringLiteral("transitions")).toArray()) {
+        const QJsonObject o = v.toObject();
+        if (const QString name = o.value(QStringLiteral("transitionName")).toString(); !name.isEmpty())
+            out.append({name, o.value(QStringLiteral("transitionKind")).toString()});
+    }
+    return out;
+}
+} // namespace
+
+bool ObsActions::isTransitionAlias(const QString &wanted) { return transitionKinds().contains(wanted.trimmed().toLower()); }
+bool ObsActions::isInputAlias(const QString &wanted) { return inputRoles().contains(wanted.trimmed().toLower()); }
+
+QString ObsActions::resolveTransition(const QList<Transition> &transitions, const QString &wanted)
+{
+    for (const Transition &t : transitions)
+        if (t.name == wanted)
+            return wanted; // an exact name is what was meant, whatever kind it is
+    if (const QString kind = transitionKinds().value(wanted.trimmed().toLower()); !kind.isEmpty())
+        for (const Transition &t : transitions)
+            if (t.kind == kind)
+                return t.name;
+    return wanted; // nothing matches: OBS is asked for it as it is, and says so
+}
+
+QString ObsActions::resolveInput(const QSet<QString> &inputs, const QHash<QString, QString> &roles, const QString &wanted)
+{
+    if (inputs.contains(wanted))
+        return wanted;
+    if (const QString role = inputRoles().value(wanted.trimmed().toLower()); !role.isEmpty())
+        if (const QString name = roles.value(role); !name.isEmpty())
+            return name;
+    return wanted;
+}
+
+bool ObsActions::anyInputAlias() const
+{
+    bool any = false;
+    forEachObsAction(m_service->profile(), [&](const DeckPage &, const DeckKeySpec &, const Action &a, bool) { any = any || (a.obsOp == Action::ObsMute && isInputAlias(a.target)); });
+    return any;
+}
+
+// The roles of the global audio devices and the names of the inputs: what a key that says "Mic/Aux" is matched against.
+void ObsActions::lookUpInputs(std::function<void()> then)
+{
+    ask(QStringLiteral("GetSpecialInputs"), {}, [this, then](bool ok, const QJsonObject &d, const QString &) {
+        if (ok) {
+            m_roles.clear();
+            for (auto it = d.constBegin(); it != d.constEnd(); ++it)
+                if (it.value().isString() && !it.value().toString().isEmpty())
+                    m_roles.insert(it.key(), it.value().toString());
+        }
+        ask(QStringLiteral("GetInputList"), {}, [this, then](bool listed, const QJsonObject &e, const QString &) {
+            if (listed) {
+                m_inputNames.clear();
+                for (const QJsonValue &v : e.value(QStringLiteral("inputs")).toArray())
+                    m_inputNames.insert(v.toObject().value(QStringLiteral("inputName")).toString());
+            }
+            then(); // (what could not be read is not in the way: the name goes to OBS as it is)
+        });
+    });
+}
+
+void ObsActions::syncMutes()
+{
+    QSet<QString> wanted;
+    forEachObsAction(m_service->profile(), [&](const DeckPage &, const DeckKeySpec &, const Action &a, bool) {
+        if (a.obsOp == Action::ObsMute)
+            wanted.insert(a.target);
+    });
+    if (wanted.isEmpty())
+        return;
+    auto readThem = [this, wanted] {
+        for (const QString &w : wanted) {
+            const QString input = resolveInput(m_inputNames, m_roles, w);
+            ask(QStringLiteral("GetInputMute"), {{QStringLiteral("inputName"), input}}, [this, input](bool ok, const QJsonObject &d, const QString &) {
+                if (!ok)
+                    return;
+                m_state.muted.insert(input, d.value(QStringLiteral("inputMuted")).toBool());
+                applyLooks();
+            });
+        }
+    };
+    if (anyInputAlias())
+        lookUpInputs(readThem);
+    else
+        readThem();
 }
 
 // --- what OBS has, for the choosers -----------------------------------------------------------------------------------------
@@ -503,14 +617,17 @@ void ObsActions::run(const Action &action, std::function<void(const QString &)> 
         return;
     }
     // One request that ends the action, and what it tells us about the state on the way.
-    auto finish = [this, action, done](bool ok, const QJsonObject &answer, const QString &error) {
-        if (!ok) {
-            done(error);
-            return;
-        }
-        toggled(action, answer);
-        done(QString());
+    auto finishFor = [this, done](const Action &which) {
+        return [this, which, done](bool ok, const QJsonObject &answer, const QString &error) {
+            if (!ok) {
+                done(error);
+                return;
+            }
+            toggled(which, answer);
+            done(QString());
+        };
     };
+    auto finish = finishFor(action);
     switch (action.obsOp) {
     case Action::ObsRecord: ask(QStringLiteral("ToggleRecord"), {}, finish); break;
     case Action::ObsStream: ask(QStringLiteral("ToggleStream"), {}, finish); break;
@@ -520,8 +637,31 @@ void ObsActions::run(const Action &action, std::function<void(const QString &)> 
     case Action::ObsTransition: ask(QStringLiteral("TriggerStudioModeTransition"), {}, finish); break;
     case Action::ObsScene: ask(QStringLiteral("SetCurrentProgramScene"), {{QStringLiteral("sceneName"), action.target}}, finish); break;
     case Action::ObsPreviewScene: ask(QStringLiteral("SetCurrentPreviewScene"), {{QStringLiteral("sceneName"), action.target}}, finish); break;
-    case Action::ObsSceneTransition: ask(QStringLiteral("SetCurrentSceneTransition"), {{QStringLiteral("transitionName"), action.target}}, finish); break;
-    case Action::ObsMute: ask(QStringLiteral("ToggleInputMute"), {{QStringLiteral("inputName"), action.target}}, finish); break;
+    case Action::ObsSceneTransition:
+        if (!isTransitionAlias(action.target)) { // a name the person typed or chose from OBS's own list: no lookup
+            ask(QStringLiteral("SetCurrentSceneTransition"), {{QStringLiteral("transitionName"), action.target}}, finish);
+            break;
+        }
+        ask(QStringLiteral("GetSceneTransitionList"), {}, [this, action, finishFor](bool ok, const QJsonObject &d, const QString &) {
+            Action which = action;
+            if (ok) {
+                m_transitions = transitionsIn(d);
+                which.target = resolveTransition(m_transitions, action.target);
+            }
+            ask(QStringLiteral("SetCurrentSceneTransition"), {{QStringLiteral("transitionName"), which.target}}, finishFor(which));
+        });
+        break;
+    case Action::ObsMute:
+        if (!isInputAlias(action.target)) {
+            ask(QStringLiteral("ToggleInputMute"), {{QStringLiteral("inputName"), action.target}}, finish);
+            break;
+        }
+        lookUpInputs([this, action, finishFor] {
+            Action which = action;
+            which.target = resolveInput(m_inputNames, m_roles, action.target);
+            ask(QStringLiteral("ToggleInputMute"), {{QStringLiteral("inputName"), which.target}}, finishFor(which));
+        });
+        break;
     case Action::ObsSceneCollection:
         ask(QStringLiteral("SetCurrentSceneCollection"), {{QStringLiteral("sceneCollectionName"), action.target}}, finish, LongRequestMs);
         break;

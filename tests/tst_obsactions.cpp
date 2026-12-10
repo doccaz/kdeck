@@ -15,6 +15,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <memory>
 
 using namespace DeckWorld;
 
@@ -44,6 +45,11 @@ struct ObsWorld {
     QByteArray screenshot;          // the PNG a screenshot request gets back
     QSet<QString> missingInputs;    // inputs this collection does not have
     bool itemEvents = true;         // OBS announces a scene item shown or hidden (it does; a test may turn it off to see the answer alone)
+    // What OBS has, by its own names: an OBS in another language has other names for the same things (the kinds are the same everywhere).
+    QList<QPair<QString, QString>> transitions{{"Cut", "cut_transition"}, {"Fade", "fade_transition"}}; // name, kind
+    QStringList inputs{"Mic/Aux", "Desktop Audio"};
+    QString mic1 = "Mic/Aux", desktop1 = "Desktop Audio"; // the global audio devices, by role (empty: not set)
+    bool specialInputsFail = false;                        // OBS cannot say which inputs are the global audio devices
 };
 
 // A small PNG, and a big one (noise does not compress: a few MB, like a real screenshot).
@@ -134,11 +140,18 @@ class TstObsActions : public QObject
                 return fail("No scene was found by the name of \"Nope\".");
             m_o.preview = d.value("sceneName").toString();
         } else if (type == "GetSceneTransitionList") {
-            a.data = {{"currentSceneTransitionName", m_o.transition}, {"transitions", QJsonArray{QJsonObject{{"transitionName", "Cut"}}, QJsonObject{{"transitionName", "Fade"}}}}};
+            QJsonArray list;
+            for (const auto &tr : std::as_const(m_o.transitions))
+                list.append(QJsonObject{{"transitionName", tr.first}, {"transitionKind", tr.second}});
+            a.data = {{"currentSceneTransitionName", m_o.transition}, {"transitions", list}};
         } else if (type == "SetCurrentSceneTransition") {
-            if (d.value("transitionName").toString() == "Nope")
-                return fail("No transition was found by the name of \"Nope\".");
-            m_o.transition = d.value("transitionName").toString();
+            const QString name = d.value("transitionName").toString();
+            bool known = false;
+            for (const auto &tr : std::as_const(m_o.transitions))
+                known = known || tr.first == name;
+            if (!known)
+                return fail("No scene transition was found by that name.");
+            m_o.transition = name;
         } else if (type == "GetSceneCollectionList") {
             a.data = {{"currentSceneCollectionName", m_o.collection}, {"sceneCollections", QJsonArray{"Untitled", "Streaming"}}};
         } else if (type == "SetCurrentSceneCollection") {
@@ -161,7 +174,16 @@ class TstObsActions : public QObject
             // newest first, as OBS answers: the index says where each stands in OBS's own list
             a.data = {{"currentProgramSceneName", m_o.scene}, {"scenes", QJsonArray{QJsonObject{{"sceneName", "Talk"}, {"sceneIndex", 1}}, QJsonObject{{"sceneName", "Game"}, {"sceneIndex", 0}}}}};
         } else if (type == "GetInputList") {
-            a.data = {{"inputs", QJsonArray{QJsonObject{{"inputName", "Mic/Aux"}, {"inputKind", "pulse_input_capture"}}, QJsonObject{{"inputName", "Desktop Audio"}, {"inputKind", "pulse_output_capture"}}}}};
+            QJsonArray list;
+            for (const QString &n : std::as_const(m_o.inputs))
+                list.append(QJsonObject{{"inputName", n}, {"inputKind", "pulse_input_capture"}});
+            a.data = {{"inputs", list}};
+        } else if (type == "GetSpecialInputs") {
+            if (m_o.specialInputsFail)
+                return fail("Unknown request.");
+            auto role = [](const QString &n) { return n.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(n); };
+            a.data = {{"desktop1", role(m_o.desktop1)}, {"desktop2", QJsonValue(QJsonValue::Null)}, {"mic1", role(m_o.mic1)}, {"mic2", QJsonValue(QJsonValue::Null)},
+                      {"mic3", QJsonValue(QJsonValue::Null)}, {"mic4", QJsonValue(QJsonValue::Null)}};
         } else if (type == "GetSceneItemList") {
             if (d.value("sceneName").toString() == "Nope")
                 return fail("No scene was found by the name of \"Nope\".");
@@ -260,6 +282,49 @@ class TstObsActions : public QObject
         return p;
     }
 
+    void inAnotherLanguage()
+    {
+        m_o.transitions = {{"Esmaecer", "fade_transition"}, {"Cortar", "cut_transition"}};
+        m_o.transition = "Esmaecer";
+        m_o.inputs = {QString::fromUtf8("Microfone"), QString::fromUtf8("Áudio do desktop"), QString::fromUtf8("Câmera")};
+        m_o.mic1 = QString::fromUtf8("Microfone");
+        m_o.desktop1 = QString::fromUtf8("Áudio do desktop");
+    }
+    DeckProfile namesProfile(bool withLooks = true) const
+    {
+        DeckProfile p = DeckStore::defaultProfile();
+        p.pages.clear();
+        DeckPage a;
+        a.id = "a";
+        const int looks = withLooks ? 2 : 1;
+        a.keys = {obsKey(0, Action::ObsSceneTransition, "Cut", looks), obsKey(1, Action::ObsSceneTransition, "Fade", looks), obsKey(2, Action::ObsMute, "Mic/Aux", looks),
+                  obsKey(3, Action::ObsMute, "Desktop Audio", looks), obsKey(4, Action::ObsMute, QString::fromUtf8("Câmera"), looks),
+                  obsKey(5, Action::ObsSceneTransition, "Cortar", looks)};
+        p.pages = {a};
+        p.start = "a";
+        return p;
+    }
+    // Runs an action and waits for its answer. (The callback fills a result that lives as long as it needs to: `run()` above fills the one it returns,
+    // which only works when that is the variable the caller keeps, and not when the caller assigns to a variable it already had.)
+    Got runWait(const Action &a)
+    {
+        auto g = std::make_shared<Got>();
+        m_act->run(a, [g](const QString &err) {
+            g->called = true;
+            g->error = err;
+            ++g->times;
+        });
+        for (int i = 0; i < 1000 && !g->called; ++i)
+            QTest::qWait(5);
+        return *g;
+    }
+    QJsonObject lastRequest(const char *type) const
+    {
+        for (int i = m_obs->requests.size() - 1; i >= 0; --i)
+            if (m_obs->requests[i].first == QLatin1String(type))
+                return m_obs->requests[i].second;
+        return {};
+    }
 private Q_SLOTS:
     void init()
     {
@@ -1338,6 +1403,195 @@ private Q_SLOTS:
         QVERIFY(l.ok);
         QCOMPARE(l.items.size(), ObsActions::MaxListed);
         QCOMPARE(l.items.first(), QString("Collection 0"));
+    }
+
+    // --- names in another language ------------------------------------------------------------------------------------------------
+    // OBS translates the names of what it makes: an OBS in Portuguese has the transitions Cortar and Esmaecer and its own names for the global audio
+    // devices. A key that says "Cut" or "Mic/Aux" is matched by what the thing IS (its kind, its role), unless an exact name says otherwise.
+    void theTransitionKeysOfAnOBSInAnotherLanguageFindTheirTransitionsByKind()
+    {
+        inAnotherLanguage();
+        setUp(namesProfile(), true);
+        QTRY_VERIFY(m_act->client()->connected());
+        QTRY_COMPARE(look("a", 1), 1); // "Fade" is on: the current transition is Esmaecer, a fade
+        QCOMPARE(look("a", 0), 0);
+        QCOMPARE(look("a", 5), 0);     // and a key that names Cortar itself is off
+        const Got g = runWait(*Action::fromObs(Action::ObsSceneTransition, "Cut"));
+        QTRY_VERIFY(g.called);
+        QVERIFY2(g.error.isEmpty(), qPrintable(g.error));
+        QCOMPARE(lastRequest("SetCurrentSceneTransition").value("transitionName").toString(), QString("Cortar"));
+        QCOMPARE(m_o.transition, QString("Cortar"));
+        QTRY_COMPARE(look("a", 0), 1); // Cut is on now, however OBS spells it
+        QCOMPARE(look("a", 1), 0);
+        QCOMPARE(look("a", 5), 1);     // and so is the key that names it
+        m_obs->sendEvent("CurrentSceneTransitionChanged", {{"transitionName", "Esmaecer"}}); // changed in OBS itself
+        QTRY_COMPARE(look("a", 1), 1);
+        QCOMPARE(look("a", 0), 0);
+    }
+    void theMuteKeysOfAnOBSInAnotherLanguageFindTheGlobalAudioDevicesByRole()
+    {
+        inAnotherLanguage();
+        m_o.muted[QString::fromUtf8("Microfone")] = true;
+        setUp(namesProfile(), true);
+        QTRY_VERIFY(m_act->client()->connected());
+        QTRY_COMPARE(look("a", 2), 1); // the microphone is muted: read under its own name, not under the English one
+        QCOMPARE(look("a", 3), 0);
+        bool askedForTheEnglishName = false;
+        for (const auto &r : std::as_const(m_obs->requests))
+            askedForTheEnglishName = askedForTheEnglishName || (r.first == QLatin1String("GetInputMute") && r.second.value("inputName").toString() == QLatin1String("Mic/Aux"));
+        QVERIFY2(!askedForTheEnglishName, "OBS has no input of that name: it was asked for the microphone by its own");
+        Got g = runWait(*Action::fromObs(Action::ObsMute, "Mic/Aux"));
+        QTRY_VERIFY(g.called);
+        QVERIFY2(g.error.isEmpty(), qPrintable(g.error));
+        QCOMPARE(lastRequest("ToggleInputMute").value("inputName").toString(), QString::fromUtf8("Microfone"));
+        QVERIFY(!m_o.muted.value(QString::fromUtf8("Microfone")));
+        QTRY_COMPARE(look("a", 2), 0);
+        g = runWait(*Action::fromObs(Action::ObsMute, "Desktop Audio"));
+        QTRY_VERIFY(g.called);
+        QCOMPARE(lastRequest("ToggleInputMute").value("inputName").toString(), QString::fromUtf8("Áudio do desktop"));
+        QTRY_COMPARE(look("a", 3), 1);
+        m_obs->sendEvent("InputMuteStateChanged", {{"inputName", QString::fromUtf8("Áudio do desktop")}, {"inputMuted", false}}); // by OBS, under its name
+        QTRY_COMPARE(look("a", 3), 0);
+    }
+    void anExactNameAlwaysWinsOverTheKindAndTheRole()
+    {
+        // an OBS whose transition called "Cut" is a fade, and whose input "Mic/Aux" is not the global microphone: what the key says is meant
+        m_o.transitions = {{"Cut", "fade_transition"}, {"Cortar", "cut_transition"}};
+        m_o.transition = "Cortar";
+        m_o.inputs = {"Mic/Aux", "Other mic"};
+        m_o.mic1 = "Other mic";
+        setUp(namesProfile(false), true);
+        QTRY_VERIFY(m_act->client()->connected());
+        Got g = runWait(*Action::fromObs(Action::ObsSceneTransition, "Cut"));
+        QTRY_VERIFY(g.called);
+        QCOMPARE(lastRequest("SetCurrentSceneTransition").value("transitionName").toString(), QString("Cut"));
+        g = runWait(*Action::fromObs(Action::ObsMute, "Mic/Aux"));
+        QTRY_VERIFY(g.called);
+        QCOMPARE(lastRequest("ToggleInputMute").value("inputName").toString(), QString("Mic/Aux"));
+    }
+    void whenNothingMatchesTheNameGoesToOBSAsItIsAndOBSsOwnWordsComeBack()
+    {
+        inAnotherLanguage();
+        m_o.mic1.clear(); // no global microphone set
+        setUp(namesProfile(false), true);
+        QTRY_VERIFY(m_act->client()->connected());
+        Got g = runWait(*Action::fromObs(Action::ObsSceneTransition, "Swipe")); // OBS here has no swipe
+        QTRY_VERIFY(g.called);
+        QCOMPARE(lastRequest("SetCurrentSceneTransition").value("transitionName").toString(), QString("Swipe"));
+        QVERIFY2(g.error.contains("No scene transition"), qPrintable(g.error));
+        g = runWait(*Action::fromObs(Action::ObsMute, "Mic/Aux"));
+        QTRY_VERIFY(g.called);
+        QCOMPARE(lastRequest("ToggleInputMute").value("inputName").toString(), QString("Mic/Aux"));
+    }
+    void aNameThatIsNotAnEnglishDefaultCostsNoExtraRequest()
+    {
+        inAnotherLanguage();
+        setUp(namesProfile(false), true); // no key has a state to follow: nothing is read after connecting
+        QTRY_VERIFY(m_act->client()->connected());
+        QTest::qWait(150);
+        m_obs->requests.clear();
+        Got g = runWait(*Action::fromObs(Action::ObsSceneTransition, "Cortar"));
+        QTRY_VERIFY(g.called);
+        g = runWait(*Action::fromObs(Action::ObsMute, QString::fromUtf8("Câmera")));
+        QTRY_VERIFY(g.called);
+        QStringList types;
+        for (const auto &r : std::as_const(m_obs->requests))
+            types << r.first;
+        QCOMPARE(types, (QStringList{"SetCurrentSceneTransition", "ToggleInputMute"}));
+    }
+    void theEnglishNamesAreMatchedWhateverTheirCase()
+    {
+        inAnotherLanguage();
+        setUp(namesProfile(false), true);
+        QTRY_VERIFY(m_act->client()->connected());
+        Got g = runWait(*Action::fromObs(Action::ObsSceneTransition, "cut"));
+        QTRY_VERIFY(g.called);
+        QCOMPARE(lastRequest("SetCurrentSceneTransition").value("transitionName").toString(), QString("Cortar"));
+        g = runWait(*Action::fromObs(Action::ObsSceneTransition, "FADE"));
+        QTRY_VERIFY(g.called);
+        QCOMPARE(lastRequest("SetCurrentSceneTransition").value("transitionName").toString(), QString("Esmaecer"));
+        g = runWait(*Action::fromObs(Action::ObsMute, "mic/aux"));
+        QTRY_VERIFY(g.called);
+        QCOMPARE(lastRequest("ToggleInputMute").value("inputName").toString(), QString::fromUtf8("Microfone"));
+    }
+    void whatWasKnownOfTheOldCollectionsDevicesIsNotUsedWhenTheNewOnesCannotBeRead()
+    {
+        inAnotherLanguage();
+        m_o.muted[QString::fromUtf8("Microfone")] = true;
+        setUp(namesProfile(), true);
+        QTRY_COMPARE(look("a", 2), 1);
+        // the new collection has no input of that name, and OBS cannot tell which inputs are the global devices: the old microphone is not it, so the
+        // name goes to OBS as the key has it
+        m_o.inputs = {"Mic novo"};
+        m_o.specialInputsFail = true;
+        m_o.muted["Mic/Aux"] = false;
+        m_o.collection = "Streaming";
+        m_obs->requests.clear();
+        m_obs->sendEvent("CurrentSceneCollectionChanging", {{"sceneCollectionName", "Untitled"}});
+        m_obs->sendEvent("CurrentSceneCollectionChanged", {{"sceneCollectionName", "Streaming"}});
+        QTRY_COMPARE(look("a", 2), 0);
+        bool askedForTheOldOne = false;
+        for (const auto &r : std::as_const(m_obs->requests))
+            askedForTheOldOne = askedForTheOldOne || (r.first == QLatin1String("GetInputMute") && r.second.value("inputName").toString() == QString::fromUtf8("Microfone"));
+        QVERIFY2(!askedForTheOldOne, "the microphone of the other collection was asked for");
+        bool askedAsTheKeySays = false;
+        for (const auto &r : std::as_const(m_obs->requests))
+            askedAsTheKeySays = askedAsTheKeySays || (r.first == QLatin1String("GetInputMute") && r.second.value("inputName").toString() == QLatin1String("Mic/Aux"));
+        QVERIFY(askedAsTheKeySays);
+    }
+    void theRolesAreReadAgainWhenTheCollectionChangesAndWhenAnInputIsRenamed()
+    {
+        inAnotherLanguage();
+        m_o.muted[QString::fromUtf8("Microfone")] = true;
+        setUp(namesProfile(), true);
+        QTRY_COMPARE(look("a", 2), 1);
+        // another collection: its microphone is another input, which is not muted
+        m_o.mic1 = "Mic 2";
+        m_o.inputs = {"Mic 2"};
+        m_o.muted["Mic 2"] = false;
+        m_o.collection = "Streaming";
+        m_obs->sendEvent("CurrentSceneCollectionChanging", {{"sceneCollectionName", "Untitled"}});
+        m_obs->sendEvent("CurrentSceneCollectionChanged", {{"sceneCollectionName", "Streaming"}});
+        QTRY_COMPARE(look("a", 2), 0);
+        bool readTheNewOne = false;
+        for (const auto &r : std::as_const(m_obs->requests))
+            readTheNewOne = readTheNewOne || (r.first == QLatin1String("GetInputMute") && r.second.value("inputName").toString() == QLatin1String("Mic 2"));
+        QVERIFY2(readTheNewOne, "the microphone of the new collection was read, by the name it has there");
+        // and the person renames it in OBS: the key follows the input that has the role
+        m_o.mic1 = "Mic new";
+        m_o.inputs = {"Mic new"};
+        m_o.muted["Mic new"] = true;
+        m_obs->sendEvent("InputNameChanged", {{"oldInputName", "Mic 2"}, {"inputName", "Mic new"}});
+        QTRY_COMPARE(look("a", 2), 1);
+    }
+
+    void theRulesThatMatchATransitionByItsKind()
+    {
+        using T = ObsActions::Transition;
+        const QList<T> pt{{"Esmaecer", "fade_transition"}, {"Cortar", "cut_transition"}, {"Deslizar", "slide_transition"}, {"Varrer", "swipe_transition"},
+                          {"Dissolver", "obs_stinger_transition"}, {"Esmaecer para cor", "fade_to_color_transition"}, {"Cunha", "wipe_transition"}};
+        const QList<QPair<QString, QString>> wanted{{"Cut", "Cortar"},       {"cut", "Cortar"},   {" CUT ", "Cortar"},       {"Fade", "Esmaecer"},   {"Slide", "Deslizar"},
+                                                    {"Swipe", "Varrer"},     {"Stinger", "Dissolver"}, {"Fade to Color", "Esmaecer para cor"}, {"Luma Wipe", "Cunha"},
+                                                    {"Cortar", "Cortar"},    {"Something else", "Something else"}, {"", ""}};
+        for (const auto &w : wanted)
+            QCOMPARE(ObsActions::resolveTransition(pt, w.first), w.second);
+        QCOMPARE(ObsActions::resolveTransition({}, "Cut"), QString("Cut"));                         // nothing known: as it is
+        QCOMPARE(ObsActions::resolveTransition({{"Cut", "fade_transition"}, {"Cortar", "cut_transition"}}, "Cut"), QString("Cut")); // an exact name wins
+        QCOMPARE(ObsActions::resolveTransition({{"Esmaecer", "fade_transition"}}, "Cut"), QString("Cut"));                           // no such kind here
+        QVERIFY(ObsActions::isTransitionAlias("Cut") && ObsActions::isTransitionAlias("  luma wipe ") && ObsActions::isTransitionAlias("FADE TO COLOR"));
+        QVERIFY(!ObsActions::isTransitionAlias("Cortar") && !ObsActions::isTransitionAlias("") && !ObsActions::isTransitionAlias("Cutscene"));
+    }
+    void theRulesThatMatchAGlobalAudioDeviceByItsRole()
+    {
+        const QHash<QString, QString> roles{{"mic1", "Microfone"}, {"mic2", "Mic dois"}, {"desktop1", "Áudio do desktop"}, {"desktop2", "Desktop dois"}};
+        const QSet<QString> inputs{"Microfone", "Mic dois", "Áudio do desktop", "Desktop dois", "Câmera"};
+        const QList<QPair<QString, QString>> wanted{{"Mic/Aux", "Microfone"},         {"mic/aux", "Microfone"},     {" Mic/Aux 2 ", "Mic dois"}, {"Desktop Audio", "Áudio do desktop"},
+                                                    {"Desktop Audio 2", "Desktop dois"}, {"Mic/Aux 3", "Mic/Aux 3"},   {"Câmera", "Câmera"},     {"Mic", "Mic"}};
+        for (const auto &w : wanted)
+            QCOMPARE(ObsActions::resolveInput(inputs, roles, w.first), w.second); // (Mic/Aux 3 has no role set here: it stays as it is)
+        QCOMPARE(ObsActions::resolveInput({"Mic/Aux", "Other"}, {{"mic1", "Other"}}, "Mic/Aux"), QString("Mic/Aux")); // an input of that very name wins
+        QCOMPARE(ObsActions::resolveInput({}, {}, "Mic/Aux"), QString("Mic/Aux"));
+        QVERIFY(ObsActions::isInputAlias("Mic/Aux") && ObsActions::isInputAlias("desktop audio 2") && !ObsActions::isInputAlias("Mic") && !ObsActions::isInputAlias("Câmera"));
     }
 
     // --- the screenshot ------------------------------------------------------------------------------------------------------------

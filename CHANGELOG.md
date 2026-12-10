@@ -5,6 +5,12 @@ All notable changes are listed here, newest first. The format follows
 
 ## [Unreleased]
 
+### Changed
+- Keys that name OBS's standard transitions (`Cut`, `Fade`, `Swipe`, ...) and its global audio devices (`Mic/Aux`, `Desktop Audio`, ...) now work in an OBS
+  in any language: they are matched by the transition's kind and the device's role, which OBS reports in every language, unless a name matches exactly
+  (a Portuguese OBS calls them Cortar, Esmaecer and its own names). The ready-made OBS profiles use them. Scenes, scene collections, profiles and sources
+  have no such id and stay matched by name.
+
 ### Added
 - **Add pages** next to *Load* in the ready-made profile list: the pages of a profile are put after the person's own instead of replacing
   them. Their settings, the page shown first and their rules stay; a page whose id is taken gets another one and the links between the
