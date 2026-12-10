@@ -4,12 +4,14 @@ SPDX-License-Identifier: CC0-1.0
 -->
 # Packaging
 
-- `kdeck.spec`, `kdeck.changes`: openSUSE and Fedora RPMs. `_service` is an OBS source service that builds the tarball from a git tag
-  and takes the spec and the changes file from `packaging/` in the same commit. No OBS project or CI job is set up from this repository
-  yet; Debian and Arch files do not exist yet.
+- `kdeck.spec`, `kdeck.changes`: openSUSE and Fedora RPMs. `debian/` (with `debian.tar.xz`, made by `make-debian-tarball.sh`) and `kdeck.dsc`:
+  Debian and Ubuntu. `PKGBUILD`: Arch. `_service` is an OBS source service that builds the tarball from a git tag and takes all of these
+  from `packaging/` in the same commit. The project is `home:emendonca:kdeck` on build.opensuse.org, with the same repositories as
+  kspacemouse (the maintainer line of the Debian and Arch files is GitHub's no-reply address: change it to a real one if you take the
+  package over). The Debian tests are not run while building (they need a session bus and a font); the RPM builds run them.
 - `check-consistency.sh` (the `packaging_consistency` test) fails when a packaging file does not carry the project version.
 - Release checklist: bump `project(... VERSION)` in `CMakeLists.txt` **and** `"Version"` in `src/kcm/kcm_kdeck.json` (CMake refuses to
-  configure when they differ), then the spec, the `.changes` file and the metainfo `<releases>`; run the tests (`packaging_consistency`
+  configure when they differ), then the spec, the `.changes` file, `kdeck.dsc`, `PKGBUILD`, `debian/changelog` (and `sh packaging/make-debian-tarball.sh`) and the metainfo `<releases>`; run the tests (`packaging_consistency`
   tells you what you missed); commit; tag `vX.Y.Z`.
 - **Notes for a distribution reviewer.** The spec runs the unit tests in `%check` (under `dbus-run-session`, offscreen); the QML tests and
   the checks that read the source tree are left out. `70-ulanzi-d200.rules` tags the deck's hidraw node with `uaccess` and

@@ -1,0 +1,8 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: kdeck
+Source: https://github.com/doccaz/kdeck
+
+Files: *
+Copyright: 2026 KDeck contributors
+License: GPL-2.0-only or GPL-3.0-only
+ On Debian systems the full text is in /usr/share/common-licenses/GPL-2 and GPL-3.

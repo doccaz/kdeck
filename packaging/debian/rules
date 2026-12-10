@@ -1,0 +1,6 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+override_dh_auto_test:
+	# the unit tests need a session bus and a font; they are run by the RPM builds (%check) and by ctest

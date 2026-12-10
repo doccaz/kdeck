@@ -1,0 +1,6 @@
+kdeck (0.0.1-1) unstable; urgency=medium
+
+  * First packaged release: pages of keys, key actions, per-application
+    pages, ready-made profiles and OBS Studio control for the Ulanzi D200.
+
+ -- Erico Mendonca <doccaz@users.noreply.github.com>  Thu, 10 Dec 2026 12:00:00 +0000

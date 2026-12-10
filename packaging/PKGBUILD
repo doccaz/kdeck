@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 KDeck contributors
+# SPDX-License-Identifier: CC0-1.0
+# Maintainer: Erico Mendonca <doccaz@users.noreply.github.com>
+pkgname=kdeck
+pkgver=0.0.1
+pkgrel=1
+pkgdesc='Pages, key actions and OBS Studio control for the Ulanzi D200 stream deck'
+arch=(x86_64 aarch64)
+url='https://github.com/doccaz/kdeck'
+license=(GPL-2.0-only GPL-3.0-only)
+depends=(qt6-base qt6-declarative qt6-websockets zlib kcoreaddons kdbusaddons ki18n knotifications kstatusnotifieritem
+         kcmutils kirigami kiconthemes)
+makedepends=(cmake extra-cmake-modules gettext)
+optdepends=('plasma-workspace: typed text goes through Klipper, and per-application pages follow the focused window'
+            'qt6-imageformats: pictures in WebP, in profiles imported from Ulanzi'"'"'s software')
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cmake -S "$pkgname-$pkgver" -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}

@@ -9,6 +9,9 @@
     <param name="filename">kdeck</param>
     <param name="extract">packaging/kdeck.spec</param>
     <param name="extract">packaging/kdeck.changes</param>
+    <param name="extract">packaging/kdeck.dsc</param>
+    <param name="extract">packaging/debian.tar.xz</param>
+    <param name="extract">packaging/PKGBUILD</param>
   </service>
   <service name="recompress">
     <param name="file">*.tar</param>
