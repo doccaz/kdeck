@@ -1,3 +1,12 @@
+kdeck (0.6.0-1) unstable; urgency=medium
+
+  * Badges and flashing: a look can carry a badge (REC, LIVE, PVW, ON,
+    MUTED, REPLAY) that may flash, and the ready-made OBS profiles use
+    them. Add pages next to Load in the ready-made profile list. OBS's
+    standard transitions and global audio devices are found in any language.
+
+ -- Erico Mendonca <doccaz@users.noreply.github.com>  Fri, 11 Dec 2026 12:00:00 +0000
+
 kdeck (0.5.0-1) unstable; urgency=medium
 
   * First public release: pages and folders, key actions, per-application

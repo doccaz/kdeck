@@ -1,4 +1,15 @@
 -------------------------------------------------------------------
+Fri Dec 11 12:00:00 UTC 2026 - Erico Mendonca <erico.mendonca@gmail.com>
+
+- Update to 0.6.0:
+  * Badges and flashing: a look can carry a badge (a coloured strip with
+    REC, LIVE, PVW, ON, MUTED or REPLAY) that may flash once a second; the
+    ready-made OBS profiles use them, and the key editor has a chooser
+  * Add pages next to Load in the ready-made profile list
+  * OBS's standard transitions and global audio devices are found in any
+    language of OBS
+
+-------------------------------------------------------------------
 Thu Dec 10 12:00:00 UTC 2026 - Erico Mendonca <erico.mendonca@gmail.com>
 
 - Update to 0.5.0:

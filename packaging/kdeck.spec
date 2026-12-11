@@ -20,7 +20,7 @@
 # One spec for openSUSE (Tumbleweed, Leap, Slowroll) and Fedora; OBS picks the distribution.
 
 Name:           kdeck
-Version:        0.5.0
+Version:        0.6.0
 Release:        0
 Summary:        Pages, key actions and OBS Studio control for the Ulanzi Stream Deck D200
 License:        GPL-2.0-only OR GPL-3.0-only

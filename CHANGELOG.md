@@ -5,6 +5,8 @@ All notable changes are listed here, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-11
+
 ### Changed
 - Keys that name OBS's standard transitions (`Cut`, `Fade`, `Swipe`, ...) and its global audio devices (`Mic/Aux`, `Desktop Audio`, ...) now work in an OBS
   in any language: they are matched by the transition's kind and the device's role, which OBS reports in every language, unless a name matches exactly
