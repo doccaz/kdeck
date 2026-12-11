@@ -834,6 +834,109 @@ private Q_SLOTS:
         c.page[0].cycle = true; // the same looks, but pressing now moves on
         QVERIFY(!(b == c));
     }
+    // --- badges: a mark over the key's picture that says what a look means ----------------------------------------------------------
+    void aLookCanCarryABadgeThatMayFlash()
+    {
+        const auto r = parseKey(J("{'index':3,'text':'Rec','looks':[{'badge':'rec','blink':true},{'text':'Live','badge':'live'},{'text':'x'}]}"));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        const DeckKeySpec &k = r.settings.page[0];
+        QCOMPARE(k.looks[0].badge, QString("rec"));
+        QVERIFY(k.looks[0].blink);
+        QVERIFY(k.looks[0].text.isEmpty() && k.looks[0].iconPath.isEmpty()); // a badge and nothing else: the key's own face with the badge
+        QCOMPARE(k.looks[1].badge, QString("live"));
+        QVERIFY(!k.looks[1].blink); // steady unless it says so
+        QVERIFY(k.looks[2].badge.isEmpty() && !k.looks[2].blink);
+        QVERIFY(k.badge.isEmpty() && !k.blink); // the key's own face has none
+    }
+    void badgesAreWrittenOnlyWhenSetAndReadBack()
+    {
+        DeckSettings s;
+        DeckKeySpec k;
+        k.index = 2;
+        k.text = "Rec";
+        KeyFace plain{"Off", {}}, steady{{}, {}}, flashing{{}, {}};
+        steady.badge = "on";
+        flashing.badge = "rec";
+        flashing.blink = true;
+        k.looks = {plain, steady, flashing};
+        s.page = {k};
+        const QJsonArray looks = QJsonDocument::fromJson(DeckStore::serialize(s)).object()["page"].toArray()[0].toObject()["looks"].toArray();
+        QVERIFY(!looks[0].toObject().contains("badge") && !looks[0].toObject().contains("blink")); // nothing is written that was not set
+        QCOMPARE(looks[1].toObject()["badge"].toString(), QString("on"));
+        QVERIFY(!looks[1].toObject().contains("blink"));
+        QCOMPARE(looks[2].toObject()["badge"].toString(), QString("rec"));
+        QCOMPARE(looks[2].toObject()["blink"].toBool(), true);
+        const auto back = DeckStore::parse(DeckStore::serialize(s));
+        QVERIFY2(back.ok(), qPrintable(back.error));
+        QVERIFY(back.settings == s);
+    }
+    void badBadgesAreRefusedWithAReason()
+    {
+        for (const char *bad : {"{'badge':'green'}", "{'badge':'REC'}", "{'badge':5}", "{'badge':''}", "{'badge':'rec','blink':'yes'}", "{'blink':true}",
+                                "{'text':'x','blink':true}", "{'badge':'rec','blink':1}"}) {
+            const auto r = parseKey(J("{'index':3,'text':'a','looks':[") + J(bad) + "]}");
+            QVERIFY2(!r.ok(), bad);
+            QVERIFY2(r.error.contains("key 3") && (r.error.contains("badge") || r.error.contains("blink")), qPrintable(QString(bad) + ": " + r.error));
+        }
+        QVERIFY(parseKey(J("{'index':3,'text':'a','looks':[{'badge':'rec','blink':false}]}")).ok()); // a flag that is off is fine
+        const auto named = parseKey(J("{'index':3,'text':'a','looks':[{'badge':'green'}]}"));
+        for (const QString &known : DeckStore::badgeNames())
+            QVERIFY2(named.error.contains(known), qPrintable(known + " is not named in: " + named.error)); // the reason says which there are
+    }
+    void aLookWithOnlyABadgeShowsTheKeysOwnFaceAndTheBadge()
+    {
+        DeckKeySpec k;
+        k.index = 2;
+        k.text = "Rec";
+        k.iconPath = "theme:media-record";
+        KeyFace onlyBadge{{}, {}}, withFace{"Live", "/live.png"}, empty{{}, {}};
+        onlyBadge.badge = "rec";
+        onlyBadge.blink = true;
+        withFace.badge = "live";
+        k.looks = {onlyBadge, withFace, empty};
+        const DeckKeySpec own = k.shownAs(0);
+        QVERIFY(own.badge.isEmpty() && !own.blink);
+        QCOMPARE(own.text, QString("Rec"));
+        const DeckKeySpec one = k.shownAs(1); // a badge and nothing else: the key itself, marked
+        QCOMPARE(one.text, QString("Rec"));
+        QCOMPARE(one.iconPath, QString("theme:media-record"));
+        QCOMPARE(one.badge, QString("rec"));
+        QVERIFY(one.blink);
+        const DeckKeySpec two = k.shownAs(2); // a look with a face of its own keeps it, and the badge goes on it
+        QCOMPARE(two.text, QString("Live"));
+        QCOMPARE(two.iconPath, QString("/live.png"));
+        QCOMPARE(two.badge, QString("live"));
+        QVERIFY(!two.blink);
+        const DeckKeySpec three = k.shownAs(3); // an empty look with no badge is what it always was: a blank key
+        QVERIFY(three.text.isEmpty() && three.iconPath.isEmpty() && three.badge.isEmpty());
+        QCOMPARE(k.shownAs(9).text, QString("Rec")); // a look that does not exist is the first
+        QVERIFY(k.shownAs(9).badge.isEmpty());
+        QVERIFY(one.looks.isEmpty() && !one.cycle); // and what is shown is a plain key
+    }
+    void aBadgeAndWhetherItIsLitAreWhatAKeyShowsButTheFlashFlagIsNot()
+    {
+        DeckSettings a, b;
+        DeckKeySpec k;
+        k.index = 4;
+        k.text = "Go";
+        a.page = {k};
+        k.badge = "rec";
+        b.page = {k};
+        QVERIFY(!DeckStore::samePageContent(a, b)); // a badge is a change of the picture
+        QVERIFY(!(a == b));
+        DeckSettings unlit = b;
+        unlit.page[0].badgeLit = false; // the dark half of a flash is the key without it
+        QVERIFY(DeckStore::samePageContent(a, unlit));
+        QVERIFY(!(b == unlit));
+        DeckSettings flashes = b;
+        flashes.page[0].blink = true; // only says whether it will flash: nothing to draw yet
+        QVERIFY(DeckStore::samePageContent(b, flashes));
+        QVERIFY(!(b == flashes));
+        DeckSettings other = b;
+        other.page[0].badge = "live";
+        QVERIFY(!DeckStore::samePageContent(b, other));
+    }
+
     void badLooksAreRefusedWithAReason()
     {
         for (const char *bad : {"5", "'x'", "[5]", "[{'text':5}]", "[{'icon':[]}]", "{}", "null"}) {

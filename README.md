@@ -41,8 +41,8 @@ real device) and puts the setup where a Plasma user looks for it: a page in Syst
 - **Pages, page keys and folders**: next, previous, back, go to a page, open a page as a folder, and a home page that is shown first.
 - **Pages that follow the application you are working in**, by application, on KDE Plasma (it watches the focused window through KWin).
 - **Your own labels and pictures**: a picture file, or an icon from your desktop's icon theme drawn at upload time. A key can have
-  up to eight pictures ("looks"), advanced by pressing it or set by a script, and the large cell can show a clock, the machine's
-  stats, or a picture.
+  up to eight pictures ("looks"), advanced by pressing it or set by a script, a look can carry a **badge** (a coloured strip with
+  REC, LIVE, PVW, ON, MUTED or REPLAY) that may flash, and the large cell can show a clock, the machine's stats, or a picture.
 - **Key actions**: key combinations, mouse clicks and scrolling, run a command, macros (`ctrl+a; wait 100; click left`), typed text,
   open a web address or a file, start an application, show a notification, and the OBS actions below. A key can mean three things:
   pressed, held, or pressed twice.

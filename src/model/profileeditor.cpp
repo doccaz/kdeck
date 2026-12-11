@@ -237,7 +237,10 @@ QVariant KeysModel::data(const QModelIndex &index, int role) const
         QVariantList faces;
         if (k)
             for (const KeyFace &f : k->looks)
-                faces.append(QVariantMap{{QStringLiteral("text"), f.text}, {QStringLiteral("iconPath"), f.iconPath}});
+                faces.append(QVariantMap{{QStringLiteral("text"), f.text},
+                                         {QStringLiteral("iconPath"), f.iconPath},
+                                         {QStringLiteral("badge"), f.badge},
+                                         {QStringLiteral("blink"), f.blink}});
         return faces;
     }
     case CycleRole: return k && k->cycle;
@@ -648,14 +651,33 @@ QString ProfileEditor::removeKeyLook(int index, int look)
         return i18n("This key has no look %1", look + 1);
     DeckKeySpec *k = keyForEdit(index);
     if (look == 0) {
-        k->text = k->looks.first().text; // the next look takes its place
-        k->iconPath = k->looks.first().iconPath;
+        const KeyFace &next = k->looks.first();
+        if (!next.text.isEmpty() || !next.iconPath.isEmpty() || next.badge.isEmpty()) { // the next look takes its place
+            k->text = next.text; // (a look that is only a badge IS the key's own words and picture, so they stay)
+            k->iconPath = next.iconPath;
+        }
         k->looks.removeFirst();
     } else {
         k->looks.removeAt(look - 1);
     }
     if (k->looks.isEmpty())
         k->cycle = false; // nothing to move on to
+    edited(index);
+    return {};
+}
+
+QString ProfileEditor::setKeyBadge(int index, int look, const QString &badge, bool blink)
+{
+    if (look == 0)
+        return i18n("The key's first look has no badge: add another look for it");
+    if (const QString why = lookProblem(index, look); !why.isEmpty())
+        return why;
+    if (!badge.isEmpty() && !DeckStore::isBadge(badge))
+        return i18n("There is no badge called %1", badge);
+    if (DeckKeySpec *k = keyForEdit(index)) {
+        k->looks[look - 1].badge = badge;
+        k->looks[look - 1].blink = blink && !badge.isEmpty();
+    }
     edited(index);
     return {};
 }

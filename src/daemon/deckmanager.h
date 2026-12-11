@@ -48,6 +48,9 @@ public:
     void scanNow();
 
     State state() const { return m_state; }
+    // Is the deck showing something that a new picture must not cut short: a page that is still coming in column by column, or a key that is
+    // held with its highlight on? (A badge that flashes waits for these, see DeckService::tickFlash.)
+    bool busyDrawing() const { return !m_wipe.isEmpty() || m_wipeTimer.isActive() || !m_flashed.isEmpty(); }
     QString devicePath() const { return m_path; }
     D200Client *client() { return &m_client; }
 

@@ -31,10 +31,17 @@ struct KeyBinding {
 };
 
 // What a key looks like: its words and its picture. A key has one of its own and may have more (see DeckKeySpec::looks).
+//
+// A look may carry a badge: a small coloured mark drawn over the corner of the picture (see DeckStore::badgeNames and keybadge.h), which says
+// what the look means (recording, live, preview, on, muted, running), with `blink` to flash it. A look that has a badge and no text and no picture
+// is the key's OWN face with the badge on it, so the words and the picture are written once and a look says only what is different. (A look with
+// nothing at all is still a blank key.)
 struct KeyFace {
     QString text;
     QString iconPath;
-    bool operator==(const KeyFace &o) const { return text == o.text && iconPath == o.iconPath; }
+    QString badge;
+    bool blink = false;
+    bool operator==(const KeyFace &o) const { return text == o.text && iconPath == o.iconPath && badge == o.badge && blink == o.blink; }
 };
 
 struct DeckKeySpec {
@@ -52,6 +59,11 @@ struct DeckKeySpec {
     static constexpr int MaxExtraLooks = 7;
     QList<KeyFace> looks;
     bool cycle = false;
+    // Set only on the copy that shownAs() makes, never in the file: the badge of the look that is shown, whether it flashes, and whether the
+    // dark half of the flash is not showing it just now (the daemon turns this, see DeckService).
+    QString badge;
+    bool blink = false;
+    bool badgeLit = true;
     int lookCount() const { return 1 + int(looks.size()); }
     // The key as the deck should show it for look `look` (0 = its own): that look's text and picture, everything else as it is. A look
     // that does not exist is the first. The result is a plain key (no looks of its own), which is all the display and the manager know.
@@ -59,8 +71,14 @@ struct DeckKeySpec {
     {
         DeckKeySpec k = *this;
         if (look > 0 && look <= int(looks.size())) {
-            k.text = looks[look - 1].text;
-            k.iconPath = looks[look - 1].iconPath;
+            const KeyFace &f = looks[look - 1];
+            const bool onlyABadge = f.text.isEmpty() && f.iconPath.isEmpty() && !f.badge.isEmpty();
+            if (!onlyABadge) { // (a badge and nothing else keeps the key's own words and picture)
+                k.text = f.text;
+                k.iconPath = f.iconPath;
+            }
+            k.badge = f.badge;
+            k.blink = f.blink;
         }
         k.looks.clear();
         k.cycle = false;
@@ -69,7 +87,8 @@ struct DeckKeySpec {
     bool operator==(const DeckKeySpec &o) const
     {
         return index == o.index && text == o.text && iconPath == o.iconPath && action == o.action && nav == o.nav
-            && longPress == o.longPress && doublePress == o.doublePress && looks == o.looks && cycle == o.cycle;
+            && longPress == o.longPress && doublePress == o.doublePress && looks == o.looks && cycle == o.cycle && badge == o.badge && blink == o.blink
+            && badgeLit == o.badgeLit;
     }
 };
 
@@ -224,6 +243,13 @@ GestureLayout gestureLayoutFrom(const DeckSettings &settings);
 // Do the two settings put the same thing on the keys' displays? Actions do not count, and neither do keys that
 // show nothing. A page upload is only needed when this is false.
 bool samePageContent(const DeckSettings &a, const DeckSettings &b);
+
+// The badges a look may carry, by the names the file uses: "rec" (a red dot: recording), "live" (a red LIVE mark: on air), "preview" (a green PVW mark:
+// the scene that is next), "on" (a blue ON mark: a mode that is on), "muted" (a red crossed circle) and "buffer" (an amber dot: running without being on
+// air, such as OBS's replay buffer). Red is on air, green is preview and amber is running but not on air, as in a broadcast tally; blue is neutral. What a
+// badge is drawn as is in keybadge.h.
+const QStringList &badgeNames();
+bool isBadge(const QString &name);
 
 // The picture a key shows while it is held, made from the picture it shows now. An empty iconData means the key does not light up:
 // it is the large cell, an empty key (plain black, no text) or a picture that cannot be read.

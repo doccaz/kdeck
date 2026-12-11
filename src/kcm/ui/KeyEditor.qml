@@ -27,6 +27,25 @@ ColumnLayout {
     // The role lists change a moment apart, so a look may be asked for that the list does not have yet: that is an empty one.
     function faceOfLook(c) { return c && look >= 1 && look <= c.looks.length ? c.looks[look - 1] : null }
     function labelOfLook(c) { return !c ? "" : (look === 0 ? c.label : (faceOfLook(c) ? faceOfLook(c).text : "")) }
+    function badgeOfLook(c) { return faceOfLook(c) ? faceOfLook(c).badge : "" }
+    function blinkOfLook(c) { return faceOfLook(c) ? faceOfLook(c).blink : false }
+    // The badges a look may carry: what the deck draws over the key, as a strip with a word. The words are the marks of broadcast and recording
+    // equipment and are not translated.
+    readonly property var badgeChoices: [
+        { value: "", word: "", colour: "transparent" },
+        { value: "rec", word: "REC", colour: "#e5484d" },
+        { value: "live", word: "LIVE", colour: "#e5484d" },
+        { value: "preview", word: "PVW", colour: "#30a46c" },
+        { value: "on", word: "ON", colour: "#3daee9" },
+        { value: "muted", word: "MUTED", colour: "#e5484d" },
+        { value: "buffer", word: "REPLAY", colour: "#f5a524" }
+    ]
+    function badgeIndex(value) {
+        for (let i = 0; i < badgeChoices.length; ++i)
+            if (badgeChoices[i].value === value)
+                return i
+        return 0
+    }
     function iconOfLook(c) { return !c ? "" : (look === 0 ? c.iconPath : (faceOfLook(c) ? faceOfLook(c).iconPath : "")) }
     readonly property string kindLabel: slot === 1 ? i18n("When held:") : (slot === 2 ? i18n("When pressed twice:") : i18n("When pressed:"))
     function kindOfSlot(c) { return !c ? "none" : (slot === 1 ? c.longKind : (slot === 2 ? c.doubleKind : c.kind)) }
@@ -181,6 +200,8 @@ ColumnLayout {
         if (c && look >= c.lookCount)
             lookBar.currentIndex = 0 // the look that was chosen is gone
         labelField.text = labelOfLook(c)
+        badgeBox.currentIndex = badgeIndex(badgeOfLook(c))
+        flashBox.checked = blinkOfLook(c)
         keysField.text = k === "keys" ? text : ""
         runField.text = k === "run" ? text : ""
         macroField.text = k === "macro" ? text : ""
@@ -419,6 +440,55 @@ ColumnLayout {
             text: i18n("Pressing the key shows its next look")
             checked: ed.cell ? ed.cell.cycle : false
             onClicked: ed.error = ed.editor.setKeyCycle(ed.keyIndex, checked)
+        }
+        // The badge of the chosen look: a coloured strip with a word across the top of the key, while this look is shown. Flashing is for what is
+        // running (recording, streaming), as on recording equipment.
+        RowLayout {
+            Kirigami.FormData.label: i18n("Badge:")
+            visible: ed.cell !== null && !ed.cell.isLarge && ed.look >= 1
+            QQC2.ComboBox {
+                id: badgeBox
+                objectName: "badgeBox"
+                model: ed.badgeChoices
+                textRole: "word"
+                displayText: currentIndex <= 0 ? i18n("None") : ed.badgeChoices[currentIndex].word
+                delegate: QQC2.ItemDelegate {
+                    required property var modelData
+                    width: badgeBox.width
+                    text: modelData.value === "" ? i18n("None") : modelData.word
+                }
+                onActivated: ed.error = ed.editor.setKeyBadge(ed.keyIndex, ed.look, ed.badgeChoices[currentIndex].value, flashBox.checked)
+            }
+            QQC2.CheckBox {
+                id: flashBox
+                objectName: "flashBox"
+                text: i18n("Flash")
+                enabled: badgeBox.currentIndex > 0
+                onClicked: ed.error = ed.editor.setKeyBadge(ed.keyIndex, ed.look, ed.badgeChoices[badgeBox.currentIndex].value, checked)
+            }
+            Rectangle {
+                objectName: "badgeChip"
+                visible: badgeBox.currentIndex > 0
+                implicitWidth: Kirigami.Units.gridUnit * 5
+                implicitHeight: Kirigami.Units.gridUnit * 1.4
+                radius: 2
+                color: ed.badgeChoices[Math.max(0, badgeBox.currentIndex)].colour
+                QQC2.Label {
+                    anchors.centerIn: parent
+                    text: ed.badgeChoices[Math.max(0, badgeBox.currentIndex)].word
+                    font.bold: true
+                    color: "white"
+                }
+            }
+        }
+        QQC2.Label {
+            objectName: "badgeHint"
+            Layout.fillWidth: true
+            visible: ed.cell !== null && !ed.cell.isLarge && ed.look >= 1 && badgeBox.currentIndex > 0 && labelField.text === "" && ed.iconOfLook(ed.cell) === ""
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            opacity: 0.8
+            text: i18n("With no label or picture of its own, this look shows the key's first look with the badge on it.")
         }
         QQC2.TextField {
             id: labelField
@@ -707,7 +777,7 @@ ColumnLayout {
             readonly property string reach: i18n("KDeck reaches OBS through its WebSocket server: enable it in OBS under Tools ▸ WebSocket Server Settings, then enter its address and password on the Settings tab.")
             text: ed.slot !== 0 || !ed.obsShowsState
                 ? reach + (ed.draftKind === "obs-screenshot" ? " " + i18n("The picture is saved in the Pictures/KDeck folder of this computer.") : "")
-                : reach + " " + i18n("To show what OBS is doing on this key, give it a second look: it is shown while recording, streaming, on, live or muted, and the first look otherwise.")
+                : reach + " " + i18n("To show what OBS is doing on this key, give it a second look: it is shown while recording, streaming, on, live or muted, and the first look otherwise.") + " " + i18n("Give that look a badge to mark it on the deck, and make the badge flash for what is running.")
         }
         QQC2.ScrollView {
             Kirigami.FormData.label: i18n("Text:")

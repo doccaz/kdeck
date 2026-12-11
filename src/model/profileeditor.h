@@ -185,6 +185,10 @@ public:
     Q_INVOKABLE QString setLargeCellThemeIcon(const QString &spec);
     // An icon from the desktop's theme (written theme:name); fallbacks are separated by |, as in theme:chromium|internet-web-browser.
     Q_INVOKABLE QString setKeyThemeIcon(int index, const QString &spec, int look = 0);
+    // Puts a badge (one of DeckStore::badgeNames, or "" for none) on a look, flashing or not. Only the extra looks (1..) have one: the key's own look
+    // is the key as it is. A look with a badge and no words and no picture shows the key's own, with the badge on it. Clearing the badge stops the
+    // flashing. The reason when it cannot be done.
+    Q_INVOKABLE QString setKeyBadge(int index, int look, const QString &badge, bool blink = false);
     // Adds an empty look to the key and returns its number (1..7), or -1 when there is no room or the key cannot have looks.
     Q_INVOKABLE int addKeyLook(int index);
     // Removes a look; the ones after it close up, and removing the key's own look (0) lets the next one take its place. Taking the last

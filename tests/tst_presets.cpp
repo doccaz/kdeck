@@ -426,9 +426,19 @@ private Q_SLOTS:
                     continue;
                 }
                 QVERIFY2(k.lookCount() == 2, qPrintable(where)); // off and on
-                QVERIFY2(!k.looks[0].text.isEmpty() && k.looks[0].text != k.text, qPrintable(where + ": the second look must read differently"));
-                QVERIFY2(k.looks[0].text.size() <= 12, qPrintable(where));
-                QVERIFY2(isThemeIcon(k.looks[0].iconPath), qPrintable(where + ": " + k.looks[0].iconPath));
+                // The on look is the key itself with a badge over it (its own words and picture are kept), and the badge is the one that means
+                // what the action is: red flashing for recording and streaming, amber flashing for the replay buffer, red when muted or on air,
+                // green for the preview scene, and blue for any other mode that is on. Only what is running flashes.
+                QVERIFY2(k.looks[0].text.isEmpty() && k.looks[0].iconPath.isEmpty(), qPrintable(where + ": the badge goes on the key's own face"));
+                static const QHash<Action::ObsOp, QString> badges{
+                    {Action::ObsRecord, "rec"},        {Action::ObsStream, "live"},       {Action::ObsReplayBuffer, "buffer"},
+                    {Action::ObsVirtualCam, "on"},     {Action::ObsStudioMode, "on"},     {Action::ObsMute, "muted"},
+                    {Action::ObsScene, "live"},        {Action::ObsPreviewScene, "preview"}, {Action::ObsSource, "on"},
+                    {Action::ObsSceneTransition, "on"}, {Action::ObsSceneCollection, "on"}, {Action::ObsProfile, "on"}};
+                QVERIFY2(badges.contains(k.action->obsOp), qPrintable(where + ": no badge is chosen for this action"));
+                QCOMPARE(k.looks[0].badge, badges.value(k.action->obsOp));
+                const bool running = k.action->obsOp == Action::ObsRecord || k.action->obsOp == Action::ObsStream || k.action->obsOp == Action::ObsReplayBuffer;
+                QVERIFY2(k.looks[0].blink == running, qPrintable(where + ": only what is running flashes"));
             }
         }
     }

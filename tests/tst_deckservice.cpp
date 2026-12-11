@@ -202,6 +202,55 @@ struct Rig {
     }
 };
 
+// Page a: key 2 has a look that flashes a recording badge, key 3 one with a steady badge, key 4 none; page b has no looks at all.
+DeckProfile profileWithBadges(const QString &iconDir)
+{
+    QImage img(196, 196, QImage::Format_RGB32);
+    img.fill(QColor("#224466"));
+    img.save(iconDir + "/k.png");
+    DeckProfile p = DeckStore::defaultProfile();
+    p.pages.clear();
+    DeckPage a, b;
+    a.id = "a";
+    b.id = "b";
+    auto key = [&](int index, const QString &text) {
+        DeckKeySpec k;
+        k.index = index;
+        k.text = text;
+        k.iconPath = iconDir + "/k.png";
+        return k;
+    };
+    DeckKeySpec flashing = key(2, "Rec"), steady = key(3, "On");
+    KeyFace flash, hold;
+    flash.badge = "rec";
+    flash.blink = true;
+    hold.badge = "on";
+    flashing.looks = {flash};
+    steady.looks = {hold};
+    a.keys = {flashing, steady, key(4, "Plain")};
+    b.keys = {textKey(0, "B")};
+    p.pages = {a, b};
+    p.start = "a";
+    return p;
+}
+// What the flash tests share: a rig with a deck connected, the badge profile, and the file name key 2 has without its badge.
+struct Flash {
+    QTemporaryDir icons;
+    std::unique_ptr<Rig> r;
+    FakeD200 *f = nullptr;
+    QString plain; // the file name of key 2 as it is without its badge
+    Flash()
+    {
+        r = std::make_unique<Rig>(profileWithBadges(icons.path()));
+        r->s->setFlashInterval(3600 * 1000);
+        r->w.paths = {"/dev/hidraw15"};
+        r->s->manager()->scanNow();
+        f = r->w.last();
+        plain = uploadedKeys(f->written, D200::SetButtons).first().value(2);
+        f->written.clear();
+    }
+    QList<QMap<int, QString>> partials() const { return uploadedKeys(f->written, D200::PartialUpdateButtons); }
+};
 } // namespace
 
 class TstDeckService : public QObject
@@ -433,6 +482,104 @@ private Q_SLOTS:
         QTest::qWait(200);
         QCOMPARE(uploadedKeys(f->written, D200::PartialUpdateButtons).size(), 3); // and never a wipe
     }
+    // --- badges that flash --------------------------------------------------------------------------------------------------------
+    // The flash is a runtime phase kept by the service and put into what the manager is given: it is never in the settings, the profile, a signal or
+    // a bus property. The tests drive the ticks themselves (the timer's interval is made too long to fire) and read what went to the fake deck.
+    void aKeyOnAFlashingLookFlashesItsBadgeAndNothingElseDoes()
+    {
+        Flash x;
+        QVERIFY(!x.r->s->flashing());
+        QVERIFY(x.r->s->setKeyLook("a", 2, 1));
+        QVERIFY(x.r->s->flashing());
+        QVERIFY(x.r->s->badgeLit()); // it starts lit: the badge is there at once
+        QCOMPARE(x.partials().size(), 1);
+        const QString lit = x.partials().last().value(2);
+        QVERIFY(!lit.isEmpty() && lit != x.plain); // the badge is in the picture
+        for (int i = 0; i < 6; ++i) {
+            x.f->written.clear();
+            x.r->s->tickFlash();
+            QCOMPARE(x.r->s->badgeLit(), i % 2 == 1);
+            QCOMPARE(x.partials().size(), 1);
+            QCOMPARE(x.partials()[0].keys(), (QList<int>{2})); // only the key that flashes is sent
+            QCOMPARE(x.partials()[0].value(2), i % 2 == 0 ? x.plain : lit); // dark is the key as it is, lit is the key with its badge
+        }
+    }
+    void aTickIsNotAChangeAnyoneIsToldAbout()
+    {
+        Flash x;
+        QVERIFY(x.r->s->setKeyLook("a", 2, 1));
+        const DeckSettings before = x.r->s->settings();
+        const DeckProfile profile = x.r->s->profile();
+        QSignalSpy settings(x.r->s.get(), &DeckService::settingsChanged), looks(x.r->s.get(), &DeckService::keyLookChanged),
+            profileChanged(x.r->s.get(), &DeckService::profileChanged), page(x.r->s.get(), &DeckService::currentPageChanged);
+        for (int i = 0; i < 6; ++i)
+            x.r->s->tickFlash();
+        QCOMPARE(settings.count(), 0);
+        QCOMPARE(looks.count(), 0);
+        QCOMPARE(profileChanged.count(), 0);
+        QCOMPARE(page.count(), 0);
+        QVERIFY(x.r->s->settings() == before);
+        QVERIFY(x.r->s->profile() == profile);
+        QCOMPARE(x.r->s->keyLook("a", 2), 1);
+    }
+    void aSteadyBadgeAndAKeyWithNoBadgeDoNotMakeTheDeckFlash()
+    {
+        Flash x;
+        QVERIFY(x.r->s->setKeyLook("a", 3, 1)); // a badge that stays lit
+        QCOMPARE(x.partials().size(), 1);       // drawn once
+        QVERIFY(!x.r->s->flashing());
+        x.f->written.clear();
+        x.r->s->tickFlash(); // nothing is flashing: nothing to do
+        QCOMPARE(x.partials().size(), 0);
+        QVERIFY(x.r->s->badgeLit());
+    }
+    void theFlashStopsWhereItsLookStopsAndStartsLitWhenItComesBack()
+    {
+        Flash x;
+        QVERIFY(x.r->s->setKeyLook("a", 2, 1));
+        x.r->s->tickFlash(); // dark
+        QVERIFY(!x.r->s->badgeLit());
+        QVERIFY(x.r->s->setKeyLook("a", 2, 0)); // the look goes: the flash stops, and the key is its own face
+        QVERIFY(!x.r->s->flashing());
+        QCOMPARE(x.partials().last().value(2), x.plain);
+        QVERIFY(x.r->s->setKeyLook("a", 2, 1)); // and when it comes back it starts lit, not where it left off
+        QVERIFY(x.r->s->flashing() && x.r->s->badgeLit());
+        // another page has nothing that flashes: the timer stops there, and the page we come back to starts lit
+        x.r->s->tickFlash();
+        QVERIFY(!x.r->s->badgeLit());
+        QVERIFY(x.r->s->navigate(navAction(NavAction::Goto, "b")));
+        QVERIFY(!x.r->s->flashing());
+        QVERIFY(x.r->s->navigate(navAction(NavAction::Goto, "a")));
+        QVERIFY(x.r->s->flashing() && x.r->s->badgeLit());
+    }
+    void theFlashFollowsTheDeckBeingThere()
+    {
+        Flash x;
+        QVERIFY(x.r->s->setKeyLook("a", 2, 1));
+        QVERIFY(x.r->s->flashing());
+        x.f->unplug(); // nothing to flash on
+        QTRY_VERIFY(!x.r->s->flashing());
+        x.r->w.paths = {"/dev/hidraw15"};
+        x.r->s->manager()->scanNow(); // and it is back, with the look as it was
+        QTRY_VERIFY(x.r->s->flashing());
+        QVERIFY(x.r->s->badgeLit());
+    }
+    void aTickWaitsWhileAKeyIsHeldDown()
+    {
+        Flash x;
+        QVERIFY(x.r->s->setKeyLook("a", 2, 1));
+        x.f->inject(keyReport(4, true)); // a key is held: its highlight is on the deck
+        x.f->written.clear();
+        x.r->s->tickFlash(); // would put the page back over the highlight
+        QCOMPARE(x.partials().size(), 0);
+        QVERIFY(x.r->s->badgeLit()); // and the phase is where it was: the next tick tries again
+        x.f->inject(keyReport(4, false));
+        QTest::qWait(400); // the highlight is let go
+        x.r->s->tickFlash();
+        QVERIFY(!x.r->s->badgeLit());
+        QCOMPARE(x.partials().size() >= 1, true);
+    }
+
     void sayingTheSameLookAgainDoesNothing()
     {
         QTemporaryDir icons;

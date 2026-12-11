@@ -18,8 +18,7 @@
           },
           "looks": [
             {
-              "text": "Studio on",
-              "icon": "theme:view-split-left-right"
+              "badge": "on"
             }
           ]
         },
@@ -43,8 +42,7 @@
           },
           "looks": [
             {
-              "text": "Cut chosen",
-              "icon": "theme:edit-cut"
+              "badge": "on"
             }
           ]
         },
@@ -59,8 +57,7 @@
           },
           "looks": [
             {
-              "text": "Fade chosen",
-              "icon": "theme:layer-visible-off"
+              "badge": "on"
             }
           ]
         },
@@ -75,8 +72,7 @@
           },
           "looks": [
             {
-              "text": "Previewing",
-              "icon": "theme:view-preview"
+              "badge": "preview"
             }
           ]
         },
@@ -91,8 +87,7 @@
           },
           "looks": [
             {
-              "text": "On air",
-              "icon": "theme:view-presentation"
+              "badge": "live"
             }
           ]
         },
@@ -106,8 +101,8 @@
           },
           "looks": [
             {
-              "text": "Recording",
-              "icon": "theme:media-playback-stop"
+              "badge": "rec",
+              "blink": true
             }
           ]
         },

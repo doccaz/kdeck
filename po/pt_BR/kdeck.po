@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kdeck\n"
 "Report-Msgid-Bugs-To: https://github.com/doccaz/kdeck/issues\n"
-"POT-Creation-Date: 2026-12-10 11:56-0300\n"
+"POT-Creation-Date: 2026-12-11 00:08-0300\n"
 "PO-Revision-Date: 2026-12-09 20:54+0000\n"
 "Last-Translator: KDeck contributors\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -242,7 +242,7 @@ msgstr "OBS: alternar o mudo de %1"
 msgid "OBS: replay buffer"
 msgstr "OBS: buffer de replay"
 
-#: src/actions/action.cpp:839 src/kcm/ui/KeyEditor.qml:58
+#: src/actions/action.cpp:839 src/kcm/ui/KeyEditor.qml:77
 msgid "OBS: save the replay"
 msgstr "OBS: salvar o replay"
 
@@ -282,7 +282,7 @@ msgstr "Macro: %1"
 msgid "Notify: %1"
 msgstr "Notificar: %1"
 
-#: src/actions/action.cpp:851 src/model/profileeditor.cpp:268
+#: src/actions/action.cpp:851 src/model/profileeditor.cpp:271
 msgid "Open %1"
 msgstr "Abrir %1"
 
@@ -371,7 +371,7 @@ msgid "OBS control is not available"
 msgstr "O controle do OBS não está disponível"
 
 #: src/daemon/main.cpp:46 src/kcm/ui/PageControls.qml:51
-#: src/model/profileeditor.cpp:436 src/model/studioimport.cpp:439
+#: src/model/profileeditor.cpp:439 src/model/studioimport.cpp:439
 msgid "Page %1"
 msgstr "Página %1"
 
@@ -437,46 +437,46 @@ msgstr "O dispositivo está conectado."
 msgid "The device was removed."
 msgstr "O dispositivo foi removido."
 
-#: src/daemon/obsactions.cpp:127 src/daemon/obsactions.cpp:502
+#: src/daemon/obsactions.cpp:131 src/daemon/obsactions.cpp:616
 msgid "OBS is switching scene collection or profile: try again in a moment"
 msgstr ""
 "O OBS está trocando de coleção de cenas ou de perfil: tente de novo em "
 "instantes"
 
-#: src/daemon/obsactions.cpp:467
+#: src/daemon/obsactions.cpp:581
 msgid "Type the name of the scene first"
 msgstr "Digite primeiro o nome da cena"
 
-#: src/daemon/obsactions.cpp:475
+#: src/daemon/obsactions.cpp:589
 msgid "There is no list of \"%1\""
 msgstr "Não existe a lista \"%1\""
 
-#: src/daemon/obsactions.cpp:492 src/daemon/obsclient.cpp:107
+#: src/daemon/obsactions.cpp:606 src/daemon/obsclient.cpp:107
 #: src/daemon/obsclient.cpp:263
 msgid "OBS is not connected"
 msgstr "O OBS não está conectado"
 
-#: src/daemon/obsactions.cpp:575
+#: src/daemon/obsactions.cpp:715
 msgid "OBS did not say which item that is"
 msgstr "O OBS não disse que item é esse"
 
-#: src/daemon/obsactions.cpp:608 src/daemon/obsactions.cpp:610
+#: src/daemon/obsactions.cpp:748 src/daemon/obsactions.cpp:750
 msgid "OBS screenshot saved"
 msgstr "Captura de tela do OBS salva"
 
-#: src/daemon/obsactions.cpp:628 src/daemon/obsactions.cpp:634
+#: src/daemon/obsactions.cpp:768 src/daemon/obsactions.cpp:774
 msgid "OBS sent something that is not a picture"
 msgstr "O OBS enviou algo que não é uma imagem"
 
-#: src/daemon/obsactions.cpp:631
+#: src/daemon/obsactions.cpp:771
 msgid "The picture from OBS is too large to keep (%1 x %2 pixels)"
 msgstr "A imagem do OBS é grande demais para guardar (%1 x %2 pixels)"
 
-#: src/daemon/obsactions.cpp:638
+#: src/daemon/obsactions.cpp:778
 msgid "Could not create the folder %1"
 msgstr "Não foi possível criar a pasta %1"
 
-#: src/daemon/obsactions.cpp:644
+#: src/daemon/obsactions.cpp:784
 msgid "Could not save %1"
 msgstr "Não foi possível salvar %1"
 
@@ -648,211 +648,211 @@ msgstr ""
 "Selecione uma tecla para mudar o que ela mostra e faz. Arraste uma tecla "
 "sobre outra para trocá-las."
 
-#: src/kcm/ui/KeyCell.qml:257 src/kcm/ui/KeyEditor.qml:306
+#: src/kcm/ui/KeyCell.qml:257 src/kcm/ui/KeyEditor.qml:327
 msgid "Large cell"
 msgstr "Célula grande"
 
-#: src/kcm/ui/KeyEditor.qml:31
+#: src/kcm/ui/KeyEditor.qml:50
 msgid "When held:"
 msgstr "Quando mantida pressionada:"
 
-#: src/kcm/ui/KeyEditor.qml:31
+#: src/kcm/ui/KeyEditor.qml:50
 msgid "When pressed twice:"
 msgstr "Quando pressionada duas vezes:"
 
-#: src/kcm/ui/KeyEditor.qml:31
+#: src/kcm/ui/KeyEditor.qml:50
 msgid "When pressed:"
 msgstr "Quando pressionada:"
 
-#: src/kcm/ui/KeyEditor.qml:41 src/kcm/ui/KeyEditor.qml:319
+#: src/kcm/ui/KeyEditor.qml:60 src/kcm/ui/KeyEditor.qml:340
 msgid "Does nothing"
 msgstr "Não faz nada"
 
-#: src/kcm/ui/KeyEditor.qml:42
+#: src/kcm/ui/KeyEditor.qml:61
 msgid "Press keys"
 msgstr "Pressionar teclas"
 
-#: src/kcm/ui/KeyEditor.qml:43
+#: src/kcm/ui/KeyEditor.qml:62
 msgid "Mouse click"
 msgstr "Clique do mouse"
 
-#: src/kcm/ui/KeyEditor.qml:44
+#: src/kcm/ui/KeyEditor.qml:63
 msgid "Scroll"
 msgstr "Rolar"
 
-#: src/kcm/ui/KeyEditor.qml:45
+#: src/kcm/ui/KeyEditor.qml:64
 msgid "Run a command"
 msgstr "Executar um comando"
 
-#: src/kcm/ui/KeyEditor.qml:46
+#: src/kcm/ui/KeyEditor.qml:65
 msgid "Macro"
 msgstr "Macro"
 
-#: src/kcm/ui/KeyEditor.qml:47
+#: src/kcm/ui/KeyEditor.qml:66
 msgid "Show a notification"
 msgstr "Mostrar uma notificação"
 
-#: src/kcm/ui/KeyEditor.qml:48
+#: src/kcm/ui/KeyEditor.qml:67
 msgid "Type some text"
 msgstr "Digitar um texto"
 
-#: src/kcm/ui/KeyEditor.qml:49
+#: src/kcm/ui/KeyEditor.qml:68
 msgid "Open a web address or a file"
 msgstr "Abrir um endereço da web ou um arquivo"
 
-#: src/kcm/ui/KeyEditor.qml:50
+#: src/kcm/ui/KeyEditor.qml:69
 msgid "Start an application"
 msgstr "Iniciar um aplicativo"
 
-#: src/kcm/ui/KeyEditor.qml:51
+#: src/kcm/ui/KeyEditor.qml:70
 msgid "OBS: start or stop recording"
 msgstr "OBS: iniciar ou parar a gravação"
 
-#: src/kcm/ui/KeyEditor.qml:52
+#: src/kcm/ui/KeyEditor.qml:71
 msgid "OBS: start or stop streaming"
 msgstr "OBS: iniciar ou parar a transmissão"
 
-#: src/kcm/ui/KeyEditor.qml:53
+#: src/kcm/ui/KeyEditor.qml:72
 msgid "OBS: turn the virtual camera on or off"
 msgstr "OBS: ligar ou desligar a câmera virtual"
 
-#: src/kcm/ui/KeyEditor.qml:54
+#: src/kcm/ui/KeyEditor.qml:73
 msgid "OBS: turn Studio Mode on or off"
 msgstr "OBS: ligar ou desligar o Modo Studio"
 
-#: src/kcm/ui/KeyEditor.qml:55
+#: src/kcm/ui/KeyEditor.qml:74
 msgid "OBS: switch to a scene"
 msgstr "OBS: mudar para uma cena"
 
-#: src/kcm/ui/KeyEditor.qml:56
+#: src/kcm/ui/KeyEditor.qml:75
 msgid "OBS: mute or unmute an input"
 msgstr "OBS: silenciar ou reativar uma entrada"
 
-#: src/kcm/ui/KeyEditor.qml:57
+#: src/kcm/ui/KeyEditor.qml:76
 msgid "OBS: start or stop the replay buffer"
 msgstr "OBS: iniciar ou parar o buffer de replay"
 
-#: src/kcm/ui/KeyEditor.qml:59
+#: src/kcm/ui/KeyEditor.qml:78
 msgid "OBS: make the Studio Mode transition"
 msgstr "OBS: fazer a transição do Modo Studio"
 
-#: src/kcm/ui/KeyEditor.qml:60
+#: src/kcm/ui/KeyEditor.qml:79
 msgid "OBS: choose the transition"
 msgstr "OBS: escolher a transição"
 
-#: src/kcm/ui/KeyEditor.qml:61
+#: src/kcm/ui/KeyEditor.qml:80
 msgid "OBS: put a scene in the Studio Mode preview"
 msgstr "OBS: pôr uma cena na pré-visualização do Modo Studio"
 
-#: src/kcm/ui/KeyEditor.qml:62
+#: src/kcm/ui/KeyEditor.qml:81
 msgid "OBS: take a screenshot of the live scene"
 msgstr "OBS: tirar uma captura da cena ao vivo"
 
-#: src/kcm/ui/KeyEditor.qml:63
+#: src/kcm/ui/KeyEditor.qml:82
 msgid "OBS: switch scene collection"
 msgstr "OBS: trocar de coleção de cenas"
 
-#: src/kcm/ui/KeyEditor.qml:64
+#: src/kcm/ui/KeyEditor.qml:83
 msgid "OBS: switch profile"
 msgstr "OBS: trocar de perfil"
 
-#: src/kcm/ui/KeyEditor.qml:65
+#: src/kcm/ui/KeyEditor.qml:84
 msgid "OBS: show or hide a source"
 msgstr "OBS: mostrar ou ocultar uma fonte"
 
-#: src/kcm/ui/KeyEditor.qml:66 src/model/profileeditor.cpp:264
+#: src/kcm/ui/KeyEditor.qml:85 src/model/profileeditor.cpp:267
 msgid "Next page"
 msgstr "Próxima página"
 
-#: src/kcm/ui/KeyEditor.qml:67 src/model/profileeditor.cpp:265
+#: src/kcm/ui/KeyEditor.qml:86 src/model/profileeditor.cpp:268
 msgid "Previous page"
 msgstr "Página anterior"
 
-#: src/kcm/ui/KeyEditor.qml:68
+#: src/kcm/ui/KeyEditor.qml:87
 msgid "Back (leave a folder)"
 msgstr "Voltar (sair de uma pasta)"
 
-#: src/kcm/ui/KeyEditor.qml:69
+#: src/kcm/ui/KeyEditor.qml:88
 msgid "Go to a page"
 msgstr "Ir para uma página"
 
-#: src/kcm/ui/KeyEditor.qml:70
+#: src/kcm/ui/KeyEditor.qml:89
 msgid "Open a page as a folder"
 msgstr "Abrir uma página como pasta"
 
-#: src/kcm/ui/KeyEditor.qml:75
+#: src/kcm/ui/KeyEditor.qml:94
 msgid "Ctrl+V (most programs)"
 msgstr "Ctrl+V (a maioria dos programas)"
 
-#: src/kcm/ui/KeyEditor.qml:76
+#: src/kcm/ui/KeyEditor.qml:95
 msgid "Ctrl+Shift+V (terminals)"
 msgstr "Ctrl+Shift+V (terminais)"
 
-#: src/kcm/ui/KeyEditor.qml:77
+#: src/kcm/ui/KeyEditor.qml:96
 msgid "Shift+Insert"
 msgstr "Shift+Insert"
 
-#: src/kcm/ui/KeyEditor.qml:83 src/kcm/ui/KeyEditor.qml:87
+#: src/kcm/ui/KeyEditor.qml:102 src/kcm/ui/KeyEditor.qml:106
 msgid "Choose an application…"
 msgstr "Escolha um aplicativo…"
 
-#: src/kcm/ui/KeyEditor.qml:92
+#: src/kcm/ui/KeyEditor.qml:111
 msgid "%1 (not installed)"
 msgstr "%1 (não instalado)"
 
-#: src/kcm/ui/KeyEditor.qml:102 src/kcm/ui/KeyEditor.qml:104
+#: src/kcm/ui/KeyEditor.qml:121 src/kcm/ui/KeyEditor.qml:123
 msgid "Scene:"
 msgstr "Cena:"
 
-#: src/kcm/ui/KeyEditor.qml:102 src/kcm/ui/KeyEditor.qml:104
+#: src/kcm/ui/KeyEditor.qml:121 src/kcm/ui/KeyEditor.qml:123
 msgid "The scene's name, exactly as in OBS"
 msgstr "O nome da cena, exatamente como no OBS"
 
-#: src/kcm/ui/KeyEditor.qml:103
+#: src/kcm/ui/KeyEditor.qml:122
 msgid "Input:"
 msgstr "Entrada:"
 
-#: src/kcm/ui/KeyEditor.qml:103
+#: src/kcm/ui/KeyEditor.qml:122
 msgid "The audio input's name, exactly as in OBS"
 msgstr "O nome da entrada de áudio, exatamente como no OBS"
 
-#: src/kcm/ui/KeyEditor.qml:105
+#: src/kcm/ui/KeyEditor.qml:124
 msgid "Transition:"
 msgstr "Transição:"
 
-#: src/kcm/ui/KeyEditor.qml:105
+#: src/kcm/ui/KeyEditor.qml:124
 msgid "The transition's name, exactly as in OBS (Cut, Fade ...)"
 msgstr "O nome da transição, exatamente como no OBS (Cut, Fade ...)"
 
-#: src/kcm/ui/KeyEditor.qml:106
+#: src/kcm/ui/KeyEditor.qml:125
 msgid "Scene collection:"
 msgstr "Coleção de cenas:"
 
-#: src/kcm/ui/KeyEditor.qml:106
+#: src/kcm/ui/KeyEditor.qml:125
 msgid "The scene collection's name, exactly as in OBS"
 msgstr "O nome da coleção de cenas, exatamente como no OBS"
 
-#: src/kcm/ui/KeyEditor.qml:107
+#: src/kcm/ui/KeyEditor.qml:126
 msgid "Profile:"
 msgstr "Perfil:"
 
-#: src/kcm/ui/KeyEditor.qml:107
+#: src/kcm/ui/KeyEditor.qml:126
 msgid "The profile's name, exactly as in OBS"
 msgstr "O nome do perfil, exatamente como no OBS"
 
-#: src/kcm/ui/KeyEditor.qml:108
+#: src/kcm/ui/KeyEditor.qml:127
 msgid "Source:"
 msgstr "Fonte:"
 
-#: src/kcm/ui/KeyEditor.qml:108
+#: src/kcm/ui/KeyEditor.qml:127
 msgid "The source's name, exactly as in OBS"
 msgstr "O nome da fonte, exatamente como no OBS"
 
-#: src/kcm/ui/KeyEditor.qml:128
+#: src/kcm/ui/KeyEditor.qml:147
 msgid "Choose from OBS…"
 msgstr "Escolher no OBS…"
 
-#: src/kcm/ui/KeyEditor.qml:138
+#: src/kcm/ui/KeyEditor.qml:157
 msgid ""
 "To choose from what OBS has, connect to it on the Settings tab. Until then, "
 "type the name."
@@ -860,35 +860,35 @@ msgstr ""
 "Para escolher entre o que o OBS tem, conecte-se a ele na aba Configurações. "
 "Até lá, digite o nome."
 
-#: src/kcm/ui/KeyEditor.qml:165
+#: src/kcm/ui/KeyEditor.qml:184
 msgid "OBS could not list them: %1. Type the name instead."
 msgstr "O OBS não conseguiu listá-los: %1. Digite o nome."
 
-#: src/kcm/ui/KeyEditor.qml:287
+#: src/kcm/ui/KeyEditor.qml:308
 msgid "Choose a file to open"
 msgstr "Escolha um arquivo para abrir"
 
-#: src/kcm/ui/KeyEditor.qml:295
+#: src/kcm/ui/KeyEditor.qml:316
 msgid "Choose a picture for the key"
 msgstr "Escolha uma imagem para a tecla"
 
-#: src/kcm/ui/KeyEditor.qml:296
+#: src/kcm/ui/KeyEditor.qml:317
 msgid "Pictures (*.png *.jpg *.jpeg *.svg *.bmp *.gif *.webp)"
 msgstr "Imagens (*.png *.jpg *.jpeg *.svg *.bmp *.gif *.webp)"
 
-#: src/kcm/ui/KeyEditor.qml:296 src/kcm/ui/StudioImportBar.qml:41
+#: src/kcm/ui/KeyEditor.qml:317 src/kcm/ui/StudioImportBar.qml:41
 msgid "All files (*)"
 msgstr "Todos os arquivos (*)"
 
-#: src/kcm/ui/KeyEditor.qml:306
+#: src/kcm/ui/KeyEditor.qml:327
 msgid "Key %1"
 msgstr "Tecla %1"
 
-#: src/kcm/ui/KeyEditor.qml:310
+#: src/kcm/ui/KeyEditor.qml:331
 msgid "Clear"
 msgstr "Limpar"
 
-#: src/kcm/ui/KeyEditor.qml:335
+#: src/kcm/ui/KeyEditor.qml:356
 msgid ""
 "The label is drawn at the bottom right. The clock or the load is drawn over "
 "the picture by the deck. The picture is the background of this cell on every "
@@ -898,27 +898,27 @@ msgstr ""
 "desenhados sobre a imagem pelo deck. A imagem é o fundo desta célula em "
 "todas as páginas."
 
-#: src/kcm/ui/KeyEditor.qml:346
+#: src/kcm/ui/KeyEditor.qml:367
 msgid "Pressed"
 msgstr "Pressionada"
 
-#: src/kcm/ui/KeyEditor.qml:351
+#: src/kcm/ui/KeyEditor.qml:372
 msgid "Held"
 msgstr "Mantida"
 
-#: src/kcm/ui/KeyEditor.qml:353
+#: src/kcm/ui/KeyEditor.qml:374
 msgid "What the key does when it is held for about a second"
 msgstr "O que a tecla faz quando é mantida pressionada por cerca de um segundo"
 
-#: src/kcm/ui/KeyEditor.qml:358
+#: src/kcm/ui/KeyEditor.qml:379
 msgid "Pressed twice"
 msgstr "Pressionada duas vezes"
 
-#: src/kcm/ui/KeyEditor.qml:360
+#: src/kcm/ui/KeyEditor.qml:381
 msgid "What the key does when it is pressed twice in a row"
 msgstr "O que a tecla faz quando é pressionada duas vezes seguidas"
 
-#: src/kcm/ui/KeyEditor.qml:368
+#: src/kcm/ui/KeyEditor.qml:389
 msgid ""
 "A key with a held or a twice-pressed action acts when it comes up, and waits "
 "a moment for a second press if it has a twice-pressed one."
@@ -927,99 +927,119 @@ msgstr ""
 "quando é solta, e espera um instante por uma segunda pressão se tiver uma "
 "ação para pressionada duas vezes."
 
-#: src/kcm/ui/KeyEditor.qml:377
+#: src/kcm/ui/KeyEditor.qml:398
 msgid "Look:"
 msgstr "Aparência:"
 
-#: src/kcm/ui/KeyEditor.qml:387
+#: src/kcm/ui/KeyEditor.qml:408
 msgid "Look %1"
 msgstr "Aparência %1"
 
-#: src/kcm/ui/KeyEditor.qml:401
+#: src/kcm/ui/KeyEditor.qml:422
 msgid "Add another look to this key"
 msgstr "Adicionar outra aparência a esta tecla"
 
-#: src/kcm/ui/KeyEditor.qml:413
+#: src/kcm/ui/KeyEditor.qml:434
 msgid "Remove this look"
 msgstr "Remover esta aparência"
 
-#: src/kcm/ui/KeyEditor.qml:419
+#: src/kcm/ui/KeyEditor.qml:440
 msgid "Pressing the key shows its next look"
 msgstr "Pressionar a tecla mostra a aparência seguinte"
 
-#: src/kcm/ui/KeyEditor.qml:426
+#: src/kcm/ui/KeyEditor.qml:447
+msgid "Badge:"
+msgstr "Distintivo:"
+
+#: src/kcm/ui/KeyEditor.qml:454 src/kcm/ui/KeyEditor.qml:458
+msgid "None"
+msgstr "Nenhum"
+
+#: src/kcm/ui/KeyEditor.qml:465
+msgid "Flash"
+msgstr "Piscar"
+
+#: src/kcm/ui/KeyEditor.qml:491
+msgid ""
+"With no label or picture of its own, this look shows the key's first look "
+"with the badge on it."
+msgstr ""
+"Sem rótulo nem imagem próprios, esta aparência mostra a primeira aparência da "
+"tecla com o distintivo por cima."
+
+#: src/kcm/ui/KeyEditor.qml:496
 msgid "Label:"
 msgstr "Rótulo:"
 
-#: src/kcm/ui/KeyEditor.qml:429
+#: src/kcm/ui/KeyEditor.qml:499
 msgid "Shown at the bottom right"
 msgstr "Mostrado no canto inferior direito"
 
-#: src/kcm/ui/KeyEditor.qml:429
+#: src/kcm/ui/KeyEditor.qml:499
 msgid "Shown on the key"
 msgstr "Mostrado na tecla"
 
-#: src/kcm/ui/KeyEditor.qml:433
+#: src/kcm/ui/KeyEditor.qml:503
 msgid "Picture:"
 msgstr "Imagem:"
 
-#: src/kcm/ui/KeyEditor.qml:436
+#: src/kcm/ui/KeyEditor.qml:506
 msgid "Icon…"
 msgstr "Ícone…"
 
-#: src/kcm/ui/KeyEditor.qml:441
+#: src/kcm/ui/KeyEditor.qml:511
 msgid "Choose an icon from your desktop's icon theme"
 msgstr "Escolha um ícone do tema de ícones da sua área de trabalho"
 
-#: src/kcm/ui/KeyEditor.qml:445
+#: src/kcm/ui/KeyEditor.qml:515
 msgid "Picture…"
 msgstr "Imagem…"
 
-#: src/kcm/ui/KeyEditor.qml:450
+#: src/kcm/ui/KeyEditor.qml:520
 msgid "Use a picture as the large cell's background"
 msgstr "Usar uma imagem como fundo da célula grande"
 
-#: src/kcm/ui/KeyEditor.qml:450
+#: src/kcm/ui/KeyEditor.qml:520
 msgid "Use a picture from a file"
 msgstr "Usar uma imagem de um arquivo"
 
-#: src/kcm/ui/KeyEditor.qml:454
+#: src/kcm/ui/KeyEditor.qml:524
 msgid "Remove"
 msgstr "Remover"
 
-#: src/kcm/ui/KeyEditor.qml:472
+#: src/kcm/ui/KeyEditor.qml:542
 msgid "Large cell shows:"
 msgstr "A célula grande mostra:"
 
-#: src/kcm/ui/KeyEditor.qml:477
+#: src/kcm/ui/KeyEditor.qml:547
 msgid "Nothing"
 msgstr "Nada"
 
-#: src/kcm/ui/KeyEditor.qml:478
+#: src/kcm/ui/KeyEditor.qml:548
 msgid "Analog clock"
 msgstr "Relógio analógico"
 
-#: src/kcm/ui/KeyEditor.qml:479
+#: src/kcm/ui/KeyEditor.qml:549
 msgid "Digital time"
 msgstr "Hora digital"
 
-#: src/kcm/ui/KeyEditor.qml:480
+#: src/kcm/ui/KeyEditor.qml:550
 msgid "Digital time and weekday"
 msgstr "Hora digital e dia da semana"
 
-#: src/kcm/ui/KeyEditor.qml:481
+#: src/kcm/ui/KeyEditor.qml:551
 msgid "Digital time and date"
 msgstr "Hora digital e data"
 
-#: src/kcm/ui/KeyEditor.qml:482
+#: src/kcm/ui/KeyEditor.qml:552
 msgid "Digital date, time and weekday"
 msgstr "Data, hora e dia da semana digitais"
 
-#: src/kcm/ui/KeyEditor.qml:483
+#: src/kcm/ui/KeyEditor.qml:553
 msgid "CPU, memory and GPU load"
 msgstr "Carga de CPU, memória e GPU"
 
-#: src/kcm/ui/KeyEditor.qml:500
+#: src/kcm/ui/KeyEditor.qml:570
 msgid ""
 "The deck draws this over the large cell's picture. With no picture chosen, "
 "the background is black so it stays readable."
@@ -1027,15 +1047,15 @@ msgstr ""
 "O deck desenha isto sobre a imagem da célula grande. Sem imagem escolhida, o "
 "fundo é preto para que fique legível."
 
-#: src/kcm/ui/KeyEditor.qml:505
+#: src/kcm/ui/KeyEditor.qml:575
 msgid "Caption:"
 msgstr "Legenda:"
 
-#: src/kcm/ui/KeyEditor.qml:510
+#: src/kcm/ui/KeyEditor.qml:580
 msgid "A few words drawn on the picture"
 msgstr "Poucas palavras desenhadas sobre a imagem"
 
-#: src/kcm/ui/KeyEditor.qml:526
+#: src/kcm/ui/KeyEditor.qml:596
 msgid ""
 "Drawn near the bottom of the picture, in white with a dark outline. Choose a "
 "picture above, or leave it black."
@@ -1043,87 +1063,87 @@ msgstr ""
 "Desenhada perto da parte de baixo da imagem, em branco com contorno escuro. "
 "Escolha uma imagem acima, ou deixe preto."
 
-#: src/kcm/ui/KeyEditor.qml:531
+#: src/kcm/ui/KeyEditor.qml:601
 msgid "12-hour clock"
 msgstr "Relógio de 12 horas"
 
-#: src/kcm/ui/KeyEditor.qml:557
+#: src/kcm/ui/KeyEditor.qml:627
 msgid "Keys:"
 msgstr "Teclas:"
 
-#: src/kcm/ui/KeyEditor.qml:560
+#: src/kcm/ui/KeyEditor.qml:630
 msgid "for example ctrl+shift+z"
 msgstr "por exemplo ctrl+shift+z"
 
-#: src/kcm/ui/KeyEditor.qml:566
+#: src/kcm/ui/KeyEditor.qml:636
 msgid "Button:"
 msgstr "Botão:"
 
-#: src/kcm/ui/KeyEditor.qml:570 src/kcm/ui/KeyEditor.qml:580
+#: src/kcm/ui/KeyEditor.qml:640 src/kcm/ui/KeyEditor.qml:650
 msgid "Left"
 msgstr "Esquerdo"
 
-#: src/kcm/ui/KeyEditor.qml:570
+#: src/kcm/ui/KeyEditor.qml:640
 msgid "Middle"
 msgstr "Do meio"
 
-#: src/kcm/ui/KeyEditor.qml:570 src/kcm/ui/KeyEditor.qml:580
+#: src/kcm/ui/KeyEditor.qml:640 src/kcm/ui/KeyEditor.qml:650
 msgid "Right"
 msgstr "Direito"
 
-#: src/kcm/ui/KeyEditor.qml:576
+#: src/kcm/ui/KeyEditor.qml:646
 msgid "Direction:"
 msgstr "Direção:"
 
-#: src/kcm/ui/KeyEditor.qml:580
+#: src/kcm/ui/KeyEditor.qml:650
 msgid "Up"
 msgstr "Para cima"
 
-#: src/kcm/ui/KeyEditor.qml:580
+#: src/kcm/ui/KeyEditor.qml:650
 msgid "Down"
 msgstr "Para baixo"
 
-#: src/kcm/ui/KeyEditor.qml:586
+#: src/kcm/ui/KeyEditor.qml:656
 msgid "Notches:"
 msgstr "Cliques:"
 
-#: src/kcm/ui/KeyEditor.qml:595
+#: src/kcm/ui/KeyEditor.qml:665
 msgid "Command:"
 msgstr "Comando:"
 
-#: src/kcm/ui/KeyEditor.qml:598
+#: src/kcm/ui/KeyEditor.qml:668
 msgid "for example firefox --new-window"
 msgstr "por exemplo firefox --new-window"
 
-#: src/kcm/ui/KeyEditor.qml:604
+#: src/kcm/ui/KeyEditor.qml:674
 msgid "Steps:"
 msgstr "Passos:"
 
-#: src/kcm/ui/KeyEditor.qml:607
+#: src/kcm/ui/KeyEditor.qml:677
 msgid "ctrl+a; wait 100; click left; scroll down 2"
 msgstr "ctrl+a; wait 100; click left; scroll down 2"
 
-#: src/kcm/ui/KeyEditor.qml:613
+#: src/kcm/ui/KeyEditor.qml:683
 msgid "Notification:"
 msgstr "Notificação:"
 
-#: src/kcm/ui/KeyEditor.qml:616
+#: src/kcm/ui/KeyEditor.qml:686
 msgid "Title | text (the text is optional)"
 msgstr "Título | texto (o texto é opcional)"
 
-#: src/kcm/ui/KeyEditor.qml:624
+#: src/kcm/ui/KeyEditor.qml:694
 msgid "In scene:"
 msgstr "Na cena:"
 
-#: src/kcm/ui/KeyEditor.qml:627
+#: src/kcm/ui/KeyEditor.qml:697
 msgid "The name of the scene the source is in"
 msgstr "O nome da cena em que a fonte está"
 
-#: src/kcm/ui/KeyEditor.qml:685
+#: src/kcm/ui/KeyEditor.qml:755
 msgid "Ask OBS again"
 msgstr "Perguntar ao OBS de novo"
 
-#: src/kcm/ui/KeyEditor.qml:707
+#: src/kcm/ui/KeyEditor.qml:777
 msgid ""
 "KDeck reaches OBS through its WebSocket server: enable it in OBS under Tools "
 "▸ WebSocket Server Settings, then enter its address and password on the "
@@ -1133,11 +1153,11 @@ msgstr ""
 "Ferramentas ▸ Configurações do servidor WebSocket e digite o endereço e a "
 "senha na aba Configurações."
 
-#: src/kcm/ui/KeyEditor.qml:709
+#: src/kcm/ui/KeyEditor.qml:779
 msgid "The picture is saved in the Pictures/KDeck folder of this computer."
 msgstr "A imagem é salva na pasta Imagens/KDeck deste computador."
 
-#: src/kcm/ui/KeyEditor.qml:710
+#: src/kcm/ui/KeyEditor.qml:780
 msgid ""
 "To show what OBS is doing on this key, give it a second look: it is shown "
 "while recording, streaming, on, live or muted, and the first look otherwise."
@@ -1146,23 +1166,31 @@ msgstr ""
 "aparência: ela é mostrada enquanto grava, transmite, está ligado, ao vivo ou "
 "silenciado, e a primeira aparência nos demais casos."
 
-#: src/kcm/ui/KeyEditor.qml:713
+#: src/kcm/ui/KeyEditor.qml:780
+msgid ""
+"Give that look a badge to mark it on the deck, and make the badge flash for "
+"what is running."
+msgstr ""
+"Dê a essa aparência um distintivo para marcá-la no deck, e faça o distintivo "
+"piscar para o que está em andamento."
+
+#: src/kcm/ui/KeyEditor.qml:783
 msgid "Text:"
 msgstr "Texto:"
 
-#: src/kcm/ui/KeyEditor.qml:721
+#: src/kcm/ui/KeyEditor.qml:791
 msgid "The text to send, for example Thanks, received! 👍"
 msgstr "O texto a enviar, por exemplo Obrigado, recebido! 👍"
 
-#: src/kcm/ui/KeyEditor.qml:730
+#: src/kcm/ui/KeyEditor.qml:800
 msgid "Press Enter afterwards (for example to send a chat message)"
 msgstr "Pressionar Enter depois (por exemplo para enviar uma mensagem de chat)"
 
-#: src/kcm/ui/KeyEditor.qml:736
+#: src/kcm/ui/KeyEditor.qml:806
 msgid "Paste with:"
 msgstr "Colar com:"
 
-#: src/kcm/ui/KeyEditor.qml:749
+#: src/kcm/ui/KeyEditor.qml:819
 msgid ""
 "The text is pasted through the clipboard (Klipper), so emoji and every "
 "keyboard layout work. Your clipboard is put back afterwards, but only if it "
@@ -1175,19 +1203,19 @@ msgstr ""
 "perde. O histórico do Klipper vai mostrar o texto. Terminais colam com "
 "Ctrl+Shift+V."
 
-#: src/kcm/ui/KeyEditor.qml:752
+#: src/kcm/ui/KeyEditor.qml:822
 msgid "Address or file:"
 msgstr "Endereço ou arquivo:"
 
-#: src/kcm/ui/KeyEditor.qml:759
+#: src/kcm/ui/KeyEditor.qml:829
 msgid "https://example.com or /home/you/file.pdf"
 msgstr "https://exemplo.com ou /home/voce/arquivo.pdf"
 
-#: src/kcm/ui/KeyEditor.qml:767
+#: src/kcm/ui/KeyEditor.qml:837
 msgid "Choose a file"
 msgstr "Escolha um arquivo"
 
-#: src/kcm/ui/KeyEditor.qml:776
+#: src/kcm/ui/KeyEditor.qml:846
 msgid ""
 "Opened with your desktop's own program for it. Only http, https and mailto "
 "addresses, or a full path to a file or folder (it may start with ~/)."
@@ -1196,19 +1224,19 @@ msgstr ""
 "https e mailto, ou um caminho completo para um arquivo ou pasta (pode "
 "começar com ~/)."
 
-#: src/kcm/ui/KeyEditor.qml:781
+#: src/kcm/ui/KeyEditor.qml:851
 msgid "Application:"
 msgstr "Aplicativo:"
 
-#: src/kcm/ui/KeyEditor.qml:793
+#: src/kcm/ui/KeyEditor.qml:863
 msgid "Page:"
 msgstr "Página:"
 
-#: src/kcm/ui/KeyEditor.qml:807
+#: src/kcm/ui/KeyEditor.qml:877
 msgid "Keep it held while the key is held"
 msgstr "Manter pressionada enquanto a tecla é mantida"
 
-#: src/kcm/ui/KeyEditor.qml:815 src/model/profileeditor.cpp:1152
+#: src/kcm/ui/KeyEditor.qml:885 src/model/profileeditor.cpp:1174
 msgid ""
 "A key with a long or double press acts when it comes up, so it cannot be "
 "held. Take those away first."
@@ -1311,7 +1339,10 @@ msgstr "Ao adicionar, pôr uma tecla para ele na página mostrada primeiro"
 msgid ""
 "The key opens the new pages as a folder, with a Back key to return. It goes "
 "on the first free key of the page that the deck shows first."
-msgstr "A tecla abre as novas páginas como uma pasta, com uma tecla Voltar para retornar. Ela vai na primeira tecla livre da página que o deck mostra primeiro."
+msgstr ""
+"A tecla abre as novas páginas como uma pasta, com uma tecla Voltar para "
+"retornar. Ela vai na primeira tecla livre da página que o deck mostra "
+"primeiro."
 
 #: src/kcm/ui/SettingsPage.qml:22
 msgid "Label colour"
@@ -1638,62 +1669,70 @@ msgstr "não foi possível codificar %1"
 msgid "cannot create %1"
 msgstr "não foi possível criar %1"
 
-#: src/model/profileeditor.cpp:248
+#: src/model/profileeditor.cpp:251
 msgid "Held: %1"
 msgstr "Mantida: %1"
 
-#: src/model/profileeditor.cpp:250
+#: src/model/profileeditor.cpp:253
 msgid "Twice: %1"
 msgstr "Duas vezes: %1"
 
-#: src/model/profileeditor.cpp:267
+#: src/model/profileeditor.cpp:270
 msgid "Go to %1"
 msgstr "Ir para %1"
 
-#: src/model/profileeditor.cpp:515
+#: src/model/profileeditor.cpp:518
 msgid "Choose an application or give part of the window's title."
 msgstr "Escolha um aplicativo ou informe parte do título da janela."
 
-#: src/model/profileeditor.cpp:517
+#: src/model/profileeditor.cpp:520
 msgid "The application and the title can have at most %1 characters each."
 msgstr "O aplicativo e o título podem ter no máximo %1 caracteres cada."
 
-#: src/model/profileeditor.cpp:519
+#: src/model/profileeditor.cpp:522
 msgid "There is no such page."
 msgstr "Não existe essa página."
 
-#: src/model/profileeditor.cpp:527
+#: src/model/profileeditor.cpp:530
 msgid "There can be at most %1 rules."
 msgstr "Pode haver no máximo %1 regras."
 
-#: src/model/profileeditor.cpp:542 src/model/profileeditor.cpp:558
+#: src/model/profileeditor.cpp:545 src/model/profileeditor.cpp:561
 msgid "There is no such rule."
 msgstr "Não existe essa regra."
 
-#: src/model/profileeditor.cpp:605 src/model/profileeditor.cpp:666
-#: src/model/profileeditor.cpp:681 src/model/profileeditor.cpp:695
-#: src/model/profileeditor.cpp:1059 src/model/profileeditor.cpp:1181
-#: src/model/profileeditor.cpp:1202
+#: src/model/profileeditor.cpp:608 src/model/profileeditor.cpp:688
+#: src/model/profileeditor.cpp:703 src/model/profileeditor.cpp:717
+#: src/model/profileeditor.cpp:1081 src/model/profileeditor.cpp:1203
+#: src/model/profileeditor.cpp:1224
 msgid "There is no key %1"
 msgstr "Não existe a tecla %1"
 
-#: src/model/profileeditor.cpp:609
+#: src/model/profileeditor.cpp:612
 msgid "The large cell takes no looks"
 msgstr "A célula grande não aceita aparências"
 
-#: src/model/profileeditor.cpp:612 src/model/profileeditor.cpp:648
+#: src/model/profileeditor.cpp:615 src/model/profileeditor.cpp:651
 msgid "This key has no look %1"
 msgstr "Esta tecla não tem a aparência %1"
 
-#: src/model/profileeditor.cpp:646
+#: src/model/profileeditor.cpp:649
 msgid "This key has only one look"
 msgstr "Esta tecla tem uma só aparência"
 
-#: src/model/profileeditor.cpp:669
+#: src/model/profileeditor.cpp:672
+msgid "The key's first look has no badge: add another look for it"
+msgstr "A primeira aparência da tecla não tem distintivo: adicione outra aparência para ele"
+
+#: src/model/profileeditor.cpp:676
+msgid "There is no badge called %1"
+msgstr "Não existe um distintivo chamado %1"
+
+#: src/model/profileeditor.cpp:691
 msgid "Add another look first: there is nothing to move on to"
 msgstr "Adicione outra aparência primeiro: não há para onde passar"
 
-#: src/model/profileeditor.cpp:671
+#: src/model/profileeditor.cpp:693
 msgid ""
 "A key that controls OBS shows OBS's state, so it cannot also show its next "
 "look when pressed"
@@ -1701,59 +1740,59 @@ msgstr ""
 "Uma tecla que controla o OBS mostra o estado do OBS, então ela não pode "
 "também mostrar a aparência seguinte quando pressionada"
 
-#: src/model/profileeditor.cpp:683 src/model/profileeditor.cpp:697
+#: src/model/profileeditor.cpp:705 src/model/profileeditor.cpp:719
 msgid "The large cell's picture is set on the cell itself"
 msgstr "A imagem da célula grande é definida na própria célula"
 
-#: src/model/profileeditor.cpp:699 src/model/profileeditor.cpp:719
+#: src/model/profileeditor.cpp:721 src/model/profileeditor.cpp:741
 msgid "Only files on this computer can be used"
 msgstr "Só é possível usar arquivos deste computador"
 
-#: src/model/profileeditor.cpp:746 src/model/profileeditor.cpp:955
+#: src/model/profileeditor.cpp:768 src/model/profileeditor.cpp:977
 msgid "Choose an icon"
 msgstr "Escolha um ícone"
 
-#: src/model/profileeditor.cpp:895
+#: src/model/profileeditor.cpp:917
 msgid "The page shown first has no free key to put it on"
 msgstr "A página mostrada primeiro não tem uma tecla livre para isso"
 
-#: src/model/profileeditor.cpp:902
+#: src/model/profileeditor.cpp:924
 msgid "The first page of that profile has no free key for a way back"
 msgstr "A primeira página desse perfil não tem uma tecla livre para voltar"
 
-#: src/model/profileeditor.cpp:909
+#: src/model/profileeditor.cpp:931
 msgid "Back"
 msgstr "Voltar"
 
-#: src/model/profileeditor.cpp:931
+#: src/model/profileeditor.cpp:953
 msgid "Choose a file on this computer."
 msgstr "Escolha um arquivo deste computador."
 
-#: src/model/profileeditor.cpp:1080
+#: src/model/profileeditor.cpp:1102
 msgid "Choose left, middle or right"
 msgstr "Escolha esquerdo, do meio ou direito"
 
-#: src/model/profileeditor.cpp:1095
+#: src/model/profileeditor.cpp:1117
 msgid "Choose up, down, left or right"
 msgstr "Escolha para cima, para baixo, esquerda ou direita"
 
-#: src/model/profileeditor.cpp:1097
+#: src/model/profileeditor.cpp:1119
 msgid "Scroll between 1 and %1 notches"
 msgstr "Role entre 1 e %1 cliques"
 
-#: src/model/profileeditor.cpp:1128
+#: src/model/profileeditor.cpp:1150
 msgid "Choose a page"
 msgstr "Escolha uma página"
 
-#: src/model/profileeditor.cpp:1134 src/model/profileeditor.cpp:1184
+#: src/model/profileeditor.cpp:1156 src/model/profileeditor.cpp:1206
 msgid "Unknown kind of action \"%1\""
 msgstr "Tipo de ação desconhecido “%1”"
 
-#: src/model/profileeditor.cpp:1148
+#: src/model/profileeditor.cpp:1170
 msgid "There is no such way of pressing a key"
 msgstr "Não existe essa maneira de pressionar uma tecla"
 
-#: src/model/profileeditor.cpp:1154
+#: src/model/profileeditor.cpp:1176
 msgid ""
 "A key that controls OBS shows OBS's state, so it cannot also show its next "
 "look when pressed. Turn that off first."
@@ -1762,15 +1801,15 @@ msgstr ""
 "também mostrar a aparência seguinte quando pressionada. Desligue isso "
 "primeiro."
 
-#: src/model/profileeditor.cpp:1157
+#: src/model/profileeditor.cpp:1179
 msgid "The large cell takes no long or double press"
 msgstr "A célula grande não aceita pressão longa nem dupla"
 
-#: src/model/profileeditor.cpp:1159
+#: src/model/profileeditor.cpp:1181
 msgid "A long or double press cannot be held"
 msgstr "Uma pressão longa ou dupla não pode ser mantida"
 
-#: src/model/profileeditor.cpp:1161
+#: src/model/profileeditor.cpp:1183
 msgid ""
 "Turn Hold off on the normal press first: a key with a long or double press "
 "acts when it comes up"
@@ -1778,7 +1817,7 @@ msgstr ""
 "Desligue primeiro o Manter na pressão normal: uma tecla com pressão longa ou "
 "dupla age quando é solta"
 
-#: src/model/profileeditor.cpp:1165
+#: src/model/profileeditor.cpp:1187
 msgid "There is no page to edit"
 msgstr "Não há página para editar"
 

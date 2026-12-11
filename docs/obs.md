@@ -86,6 +86,28 @@ While OBS is not connected, every such key shows its first look. It works on eve
 **normal** press of a key shows state. Such a key cannot also *show its next look when pressed* (the two would fight); the editor
 and the file both refuse that combination.
 
+### Badges and flashing
+
+The ready-made OBS profiles do not change the key's label or picture when it is on: they put a **badge** over it, a coloured strip with a word across the
+top of the key, as the tally lights of broadcast and recording equipment do:
+
+| Badge | Strip | Used for |
+|---|---|---|
+| `rec` | red, **REC**, flashing | recording |
+| `live` | red, **LIVE**, flashing for streaming, steady for the live scene | streaming; the scene on air |
+| `buffer` | amber, **REPLAY**, flashing | the replay buffer is running (it is not on air) |
+| `preview` | green, **PVW** | the preview scene |
+| `muted` | red, **MUTED** | a muted input |
+| `on` | blue, **ON** | any other mode that is on (virtual camera, Studio Mode, a chosen transition, the collection or profile in use, a shown source) |
+
+Red means on air or muted, green the preview, amber something running that is not on air, blue a mode that is on; the words never change with the
+language, and no two badges differ by colour alone. Only what is *running* flashes (record, stream, replay buffer), once a second. In the key editor
+choose a badge under *Badge:* on a look other than the first, and tick *Flash* for it to flash. A look that has a badge and no label and no picture
+of its own shows the key's first look with the badge on it. In `deck.json` that is `"looks": [{"badge": "rec", "blink": true}]`.
+
+The flashing is drawn by the daemon only while a deck is connected and a key that flashes is on the page shown. It is not saved or sent to anyone: a
+look that flashes is still just that look. The deck loses its pictures when it loses power, so flashing does not wear its memory.
+
 For a script, `busctl --user call org.kde.kdeck /KDeck org.kde.kdeck.Daemon SetKeyLook sii <page> <key> <look>` still works, but an OBS
 key is moved back by the next OBS event.
 

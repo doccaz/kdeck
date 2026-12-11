@@ -18,8 +18,8 @@
           },
           "looks": [
             {
-              "text": "Replay on",
-              "icon": "theme:media-playback-stop"
+              "badge": "buffer",
+              "blink": true
             }
           ]
         },
@@ -42,8 +42,8 @@
           },
           "looks": [
             {
-              "text": "Recording",
-              "icon": "theme:media-playback-start"
+              "badge": "rec",
+              "blink": true
             }
           ]
         },
@@ -66,8 +66,7 @@
           },
           "looks": [
             {
-              "text": "Cam on",
-              "icon": "theme:camera-video"
+              "badge": "on"
             }
           ]
         },
@@ -82,8 +81,7 @@
           },
           "looks": [
             {
-              "text": "Mic muted",
-              "icon": "theme:microphone-sensitivity-muted|audio-input-microphone-muted"
+              "badge": "muted"
             }
           ]
         },
@@ -98,8 +96,7 @@
           },
           "looks": [
             {
-              "text": "Desktop off",
-              "icon": "theme:audio-volume-muted"
+              "badge": "muted"
             }
           ]
         }

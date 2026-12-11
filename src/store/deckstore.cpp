@@ -5,6 +5,7 @@
 
 #include "pressfeedback.h"
 
+#include "keybadge.h"
 #include "largecellpicture.h"
 #include "themeicon.h"
 
@@ -181,11 +182,29 @@ bool parseKeys(const QJsonArray &array, QList<DeckKeySpec> *out, QString *err)
                 const bool textOk = !fo.contains(QLatin1String("text")) || fo[QLatin1String("text")].isString();
                 const bool iconOk = !fo.contains(QLatin1String("icon")) || fo[QLatin1String("icon")].isString();
                 if (!fv.isObject() || !textOk || !iconOk) {
-                    *err = QStringLiteral("key %1: every look must be {text, icon} with strings").arg(spec.index);
+                    *err = QStringLiteral("key %1: every look must be {text, icon, badge, blink}: the first three are strings and blink is true or false").arg(spec.index);
                     return false;
                 }
                 face.text = fo[QLatin1String("text")].toString();
                 face.iconPath = fo[QLatin1String("icon")].toString();
+                if (fo.contains(QLatin1String("badge"))) {
+                    if (!fo[QLatin1String("badge")].isString() || !DeckStore::isBadge(fo[QLatin1String("badge")].toString())) {
+                        *err = QStringLiteral("key %1: a look's badge must be one of %2").arg(spec.index).arg(DeckStore::badgeNames().join(QLatin1String(", ")));
+                        return false;
+                    }
+                    face.badge = fo[QLatin1String("badge")].toString();
+                }
+                if (fo.contains(QLatin1String("blink"))) {
+                    if (!fo[QLatin1String("blink")].isBool()) {
+                        *err = QStringLiteral("key %1: a look's blink must be true or false").arg(spec.index);
+                        return false;
+                    }
+                    face.blink = fo[QLatin1String("blink")].toBool();
+                    if (face.blink && face.badge.isEmpty()) {
+                        *err = QStringLiteral("key %1: a look can only blink if it has a badge (the badge is what flashes)").arg(spec.index);
+                        return false;
+                    }
+                }
                 spec.looks.append(face);
             }
             if (!spec.looks.isEmpty() && spec.index == D200::LargeCellIndex) {
@@ -431,6 +450,10 @@ QJsonArray keysToJson(const QList<DeckKeySpec> &keys)
                     fo.insert(QStringLiteral("text"), f.text);
                 if (!f.iconPath.isEmpty())
                     fo.insert(QStringLiteral("icon"), f.iconPath);
+                if (!f.badge.isEmpty())
+                    fo.insert(QStringLiteral("badge"), f.badge);
+                if (f.blink)
+                    fo.insert(QStringLiteral("blink"), true);
                 faces.append(fo);
             }
             o.insert(QStringLiteral("looks"), faces);
@@ -576,7 +599,7 @@ QList<QStringList> visual(const DeckSettings &s)
     QList<QStringList> v;
     for (const DeckKeySpec &k : s.page)
         if (k.index < D200::ButtonCount && (!k.text.isEmpty() || !k.iconPath.isEmpty()))
-            v.append({QString::number(k.index), k.text, k.iconPath});
+            v.append({QString::number(k.index), k.text, k.iconPath, k.badgeLit ? k.badge : QString()}); // (whether it flashes is not drawn)
     // the large cell's picture, plus the label drawn into its bottom-right corner in every mode
     QString corner;
     for (const DeckKeySpec &k : s.page)
@@ -594,6 +617,13 @@ bool DeckStore::samePageContent(const DeckSettings &a, const DeckSettings &b)
 {
     return visual(a) == visual(b);
 }
+
+const QStringList &DeckStore::badgeNames()
+{
+    static const QStringList names{QStringLiteral("rec"), QStringLiteral("live"), QStringLiteral("preview"), QStringLiteral("on"), QStringLiteral("muted"), QStringLiteral("buffer")};
+    return names;
+}
+bool DeckStore::isBadge(const QString &name) { return badgeNames().contains(name); }
 
 namespace {
 bool showsSomething(const DeckKeySpec &k)
@@ -710,6 +740,15 @@ DeckStore::PageResult DeckStore::toPageKeys(const DeckSettings &s)
                     key.iconData = painted;
                     key.iconName = contentName(painted, i);
                     key.text.clear();
+                }
+            }
+            // The badge goes over the picture last, while it is lit (the dark half of a flash is the key as it is). A badge on a key with no
+            // picture starts from black. Without a graphical application nothing can be drawn and the key is as it was.
+            if (!k->badge.isEmpty() && k->badgeLit) {
+                const QByteArray marked = paintKeyBadge(key.iconData, k->badge);
+                if (!marked.isEmpty() && marked != key.iconData) {
+                    key.iconData = marked;
+                    key.iconName = contentName(marked, i);
                 }
             }
         }

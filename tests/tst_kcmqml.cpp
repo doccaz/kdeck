@@ -966,6 +966,46 @@ private Q_SLOTS:
         QVERIFY(!item("lookBar")->isVisible());
         QVERIFY(!item("addLookButton")->isVisible());
     }
+    void aLookCanBeGivenABadgeThatFlashes()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "Rec");
+        QVERIFY(!item("badgeBox")->isVisible()); // the key's own look has no badge
+        click(item("addLookButton"));
+        QTRY_COMPARE(lookTabs().size(), 2);
+        QTRY_VERIFY(item("badgeBox")->isVisible());
+        QVERIFY(!item("flashBox")->isEnabled());   // nothing to flash yet
+        QVERIFY(!item("badgeChip")->isVisible());
+        QVERIFY(!item("badgeHint")->isVisible());
+        auto *box = item("badgeBox");
+        box->setProperty("currentIndex", 1); // REC
+        QMetaObject::invokeMethod(box, "activated", Q_ARG(int, 1));
+        QCOMPARE(keyOn("a", 3)->looks[0].badge, QString("rec"));
+        QVERIFY(!keyOn("a", 3)->looks[0].blink);
+        QVERIFY(item("flashBox")->isEnabled());
+        QVERIFY(item("badgeChip")->isVisible());
+        QVERIFY(item("badgeHint")->isVisible()); // no words and no picture of its own: the key's, with the badge
+        click(item("flashBox"));
+        QVERIFY(keyOn("a", 3)->looks[0].blink);
+        QCOMPARE(keyOn("a", 3)->text, QString("Rec")); // the key itself is untouched
+        edit(item("labelField"), "Live now");
+        QVERIFY(!item("badgeHint")->isVisible());
+        // another look has its own badge, and the chooser follows the look that is chosen
+        click(item("addLookButton"));
+        QTRY_COMPARE(lookTabs().size(), 3);
+        QCOMPARE(item("badgeBox")->property("currentIndex").toInt(), 0);
+        QVERIFY(!item("flashBox")->property("checked").toBool());
+        click(lookTabs()[1]);
+        QTRY_COMPARE(item("badgeBox")->property("currentIndex").toInt(), 1);
+        QVERIFY(item("flashBox")->property("checked").toBool());
+        // choosing None takes the badge and the flashing away
+        box->setProperty("currentIndex", 0);
+        QMetaObject::invokeMethod(box, "activated", Q_ARG(int, 0));
+        QVERIFY(keyOn("a", 3)->looks[0].badge.isEmpty() && !keyOn("a", 3)->looks[0].blink);
+        QVERIFY(!item("flashBox")->isEnabled());
+    }
     void theLabelAndPictureControlsEditTheChosenLook()
     {
         m_view = makeView();

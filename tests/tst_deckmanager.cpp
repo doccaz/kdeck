@@ -991,6 +991,28 @@ private Q_SLOTS:
         QTest::qWait(250);
         QVERIFY2(f2->written.isEmpty(), "the edit that was waiting is not sent again");
     }
+    // The manager says when a new picture would cut something short: a key held with its highlight on, and a page that is still coming in.
+    void theManagerSaysWhenItIsBusyDrawingAHeldKeyOrAPageComingIn()
+    {
+        World w;
+        DeckSettings s = picturePage(0, 6);
+        s.feedback.transition = Feedback::TransitionWipe;
+        DeckManager m(w.hooks());
+        m.setSettings(s);
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        auto *f = w.last();
+        QVERIFY(!m.busyDrawing());
+        f->inject(keyReport(2, true));
+        QVERIFY(m.busyDrawing()); // held: its highlight is on the deck
+        f->inject(keyReport(2, false));
+        QTRY_VERIFY(!m.busyDrawing());
+        DeckSettings next = picturePage(100, 6);
+        next.feedback.transition = Feedback::TransitionWipe;
+        m.setSettings(next, DeckManager::Change::Navigation);
+        QVERIFY(m.busyDrawing()); // the columns are on their way
+        QTRY_VERIFY(!m.busyDrawing());
+    }
     void withNoGapEveryEditGoesOutAtOnce()
     {
         Gapped g(0);

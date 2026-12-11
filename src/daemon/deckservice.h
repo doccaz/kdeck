@@ -63,6 +63,15 @@ public:
     // nothing, and the desktop's own surfaces (see ignoresWindow), change nothing. Debounced, so Alt-Tab does not flick pages.
     void windowChanged(const QString &desktopFile, const QString &windowClass, const QString &caption);
     void setWindowDelay(int ms); // default 150 ms
+
+    // A look's badge may flash (see KeyFace::blink). The flash is a RUNTIME phase kept here and put into what the manager is given (resolved()),
+    // never in the settings, the profile or a signal: no one but the deck is told about a tick. It runs only while a deck is there and the page that
+    // is shown has a key on a flashing look; it starts lit, and a page that comes in starts lit again. A tick waits while the deck is drawing
+    // something it must not cut short (a page coming in, a held key's highlight).
+    void setFlashInterval(int ms) { m_flashTimer.setInterval(ms); } // default 500 ms: a flash a second, half of it dark
+    bool flashing() const { return m_flashTimer.isActive(); }
+    bool badgeLit() const { return m_badgeLit; }
+    void tickFlash(); // what the timer does each time (public so that a test can drive it)
     // Windows that never change the page: the shell, the launcher and our own control panel.
     static bool ignoresWindow(const QString &desktopFile, const QString &windowClass);
     bool appRuleActive() const { return m_activeRule.has_value(); }
@@ -84,6 +93,7 @@ private:
     void arm();
     void applyProfile(const DeckProfile &profile);
     void showCurrent(DeckManager::Change how = DeckManager::Change::Edit);
+    void syncFlashing(const DeckSettings &shown, bool restart = false); // start or stop the flash timer for what is shown
     void returnHome(); // the page the person had chosen before a rule took over, with its folders
     void reload();
     void report(const QString &message);
@@ -108,6 +118,8 @@ private:
     QFileSystemWatcher m_watcher;
     QTimer m_reload;
     QTimer m_windowTimer;
+    QTimer m_flashTimer;
+    bool m_badgeLit = true; // the phase of the flash: the badges that flash are drawn while it is true
     struct Window {
         QString desktopFile, windowClass, caption;
     };

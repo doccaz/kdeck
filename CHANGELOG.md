@@ -12,6 +12,12 @@ All notable changes are listed here, newest first. The format follows
   have no such id and stay matched by name.
 
 ### Added
+- **Badges and flashing.** A look can carry a badge, a coloured strip with a word across the top of the key (REC, LIVE, PVW, ON, MUTED, REPLAY),
+  and may flash it once a second. The ready-made OBS profiles use them instead of changing the label and picture: Record, Stream and the replay buffer
+  flash (red, red, amber), the live scene is steady red, the preview scene steady green, a muted input red, and any other mode that is on blue. A look
+  with a badge and nothing else keeps the key's own label and picture. The key editor has a *Badge* chooser, a *Flash* box and a preview. The flashing
+  is drawn by the daemon only while a deck is connected and a flashing key is on the page; it is never saved or sent over D-Bus. In `deck.json`:
+  `"looks": [{"badge": "rec", "blink": true}]`. The badge words are not translated.
 - **Add pages** next to *Load* in the ready-made profile list: the pages of a profile are put after the person's own instead of replacing
   them. Their settings, the page shown first and their rules stay; a page whose id is taken gets another one and the links between the
   new pages follow it. A checkbox puts a key for them on the page shown first (on its first free key): it opens the new pages as a folder,

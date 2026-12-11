@@ -19,8 +19,7 @@
           },
           "looks": [
             {
-              "text": "In use",
-              "icon": "theme:folder-video"
+              "badge": "on"
             }
           ]
         },
@@ -35,8 +34,7 @@
           },
           "looks": [
             {
-              "text": "In use",
-              "icon": "theme:system-users"
+              "badge": "on"
             }
           ]
         },
@@ -51,8 +49,7 @@
           },
           "looks": [
             {
-              "text": "Fade chosen",
-              "icon": "theme:layer-visible-off"
+              "badge": "on"
             }
           ]
         },
@@ -67,8 +64,7 @@
           },
           "looks": [
             {
-              "text": "Cut chosen",
-              "icon": "theme:edit-cut"
+              "badge": "on"
             }
           ]
         },
@@ -83,8 +79,7 @@
           },
           "looks": [
             {
-              "text": "On air",
-              "icon": "theme:view-presentation"
+              "badge": "live"
             }
           ]
         },
@@ -100,8 +95,7 @@
           },
           "looks": [
             {
-              "text": "Source shown",
-              "icon": "theme:view-hidden"
+              "badge": "on"
             }
           ]
         }

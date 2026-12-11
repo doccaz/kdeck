@@ -20,6 +20,8 @@ DeckService::DeckService(DeckManager::Hooks hooks, const QString &path, QObject 
     m_windowTimer.setSingleShot(true);
     m_windowTimer.setInterval(150);
     connect(&m_windowTimer, &QTimer::timeout, this, &DeckService::evaluateWindow);
+    m_flashTimer.setInterval(500);
+    connect(&m_flashTimer, &QTimer::timeout, this, &DeckService::tickFlash);
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, &DeckService::arm);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, &DeckService::arm);
 
@@ -27,6 +29,8 @@ DeckService::DeckService(DeckManager::Hooks hooks, const QString &path, QObject 
     connect(&m_manager, &DeckManager::buttonEvent, this, &DeckService::buttonEvent);
     connect(&m_manager, &DeckManager::deviceInfoReceived, this, &DeckService::deviceInfoReceived);
     connect(&m_manager, &DeckManager::errorOccurred, this, &DeckService::report);
+    // a deck that comes or goes starts or stops the flash
+    connect(&m_manager, &DeckManager::stateChanged, this, [this] { syncFlashing(resolved(m_nav.current(), m_settings)); });
 }
 
 void DeckService::setReloadDelay(int ms)
@@ -89,6 +93,8 @@ void DeckService::stop()
     m_running = false;
     m_reload.stop();
     m_windowTimer.stop();
+    m_flashTimer.stop();
+    m_badgeLit = true;
     const QStringList watched = m_watcher.files() + m_watcher.directories();
     if (!watched.isEmpty())
         m_watcher.removePaths(watched);
@@ -175,14 +181,42 @@ void DeckService::applyProfile(const DeckProfile &profile)
 void DeckService::showCurrent(DeckManager::Change how)
 {
     m_settings = m_profile.settingsFor(m_nav.current());
-    m_manager.setSettings(resolved(m_nav.current(), m_settings), how);
+    if (how == DeckManager::Change::Navigation || !m_flashTimer.isActive())
+        m_badgeLit = true; // a flash starts lit, and so does the page that comes in
+    const DeckSettings shown = resolved(m_nav.current(), m_settings);
+    m_manager.setSettings(shown, how);
+    syncFlashing(shown, how == DeckManager::Change::Navigation);
+}
+
+void DeckService::syncFlashing(const DeckSettings &shown, bool restart)
+{
+    bool any = false;
+    for (const DeckKeySpec &k : shown.page)
+        any = any || (k.blink && !k.badge.isEmpty());
+    if (any && m_manager.state() == DeckManager::Connected) {
+        if (restart || !m_flashTimer.isActive())
+            m_flashTimer.start(); // (a full interval before the first tick: a page that is coming in is not cut short)
+    } else if (m_flashTimer.isActive() || !m_badgeLit) {
+        m_flashTimer.stop();
+        m_badgeLit = true;
+    }
+}
+
+void DeckService::tickFlash()
+{
+    if (!m_flashTimer.isActive() || m_manager.state() != DeckManager::Connected)
+        return;
+    if (m_manager.busyDrawing())
+        return; // a page is coming in or a key is held: the next tick tries again, and the phase stays where it is
+    m_badgeLit = !m_badgeLit;
+    m_manager.setSettings(resolved(m_nav.current(), m_settings));
 }
 
 QString DeckService::faceSignature(const DeckKeySpec &key)
 {
     QString s = key.text + QLatin1Char('\x1f') + key.iconPath;
     for (const KeyFace &f : key.looks)
-        s += QLatin1Char('\x1e') + f.text + QLatin1Char('\x1f') + f.iconPath;
+        s += QLatin1Char('\x1e') + f.text + QLatin1Char('\x1f') + f.iconPath + QLatin1Char('\x1f') + f.badge + (f.blink ? QLatin1String("\x1f!") : QLatin1String());
     return s;
 }
 
@@ -222,6 +256,8 @@ DeckSettings DeckService::resolved(const QString &page, const DeckSettings &sett
                     look = st->look;
             }
             k = k.shownAs(look);
+            if (k.blink && !k.badge.isEmpty())
+                k.badgeLit = m_badgeLit; // only a badge that flashes has a dark half
         }
     return out;
 }

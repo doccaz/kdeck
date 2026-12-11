@@ -742,6 +742,59 @@ private Q_SLOTS:
         QVERIFY(!e.setKeyCycle(13, true).isEmpty());
         QVERIFY(!e.setKeyCycle(99, true).isEmpty());
     }
+    void aLookCanHaveABadgeThatFlashesAndOnlyAnExtraLookCan()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyText(3, "Rec").isEmpty());
+        QCOMPARE(e.addKeyLook(3), 1);
+        QCOMPARE(e.addKeyLook(3), 2);
+        QVERIFY(e.setKeyBadge(3, 1, "rec", true).isEmpty());
+        QVERIFY(e.setKeyBadge(3, 2, "on").isEmpty());
+        const DeckKeySpec *k = keyOf(e.profile(), "a", 3);
+        QCOMPARE(k->looks[0].badge, QString("rec"));
+        QVERIFY(k->looks[0].blink);
+        QCOMPARE(k->looks[1].badge, QString("on"));
+        QVERIFY(!k->looks[1].blink);
+        QVERIFY(k->badge.isEmpty());
+        const QVariantList looks = role(e.keys(), 3, "looks").toList();
+        QCOMPARE(looks[0].toMap()["badge"].toString(), QString("rec"));
+        QCOMPARE(looks[0].toMap()["blink"].toBool(), true);
+        QCOMPARE(looks[1].toMap()["blink"].toBool(), false);
+        QVERIFY(e.dirty());
+        const auto back = DeckStore::parseProfile(DeckStore::serializeProfile(e.profile()));
+        QVERIFY2(back.ok(), qPrintable(back.error));
+        QCOMPARE(keyOf(back.profile, "a", 3)->looks[0].badge, QString("rec"));
+        // clearing the badge stops the flashing; a flash needs a badge
+        QVERIFY(e.setKeyBadge(3, 1, "", true).isEmpty());
+        QVERIFY(keyOf(e.profile(), "a", 3)->looks[0].badge.isEmpty() && !keyOf(e.profile(), "a", 3)->looks[0].blink);
+        // what cannot be done says why, and changes nothing
+        QVERIFY(!e.setKeyBadge(3, 0, "rec").isEmpty());     // the key's own look
+        QVERIFY(!e.setKeyBadge(3, 5, "rec").isEmpty());     // a look that is not there
+        QVERIFY(!e.setKeyBadge(13, 1, "rec").isEmpty());    // the large cell
+        QVERIFY(!e.setKeyBadge(3, 1, "green").isEmpty());   // not a badge
+        QVERIFY(!e.setKeyBadge(3, 2, "REC").isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 3)->looks[1].badge, QString("on"));
+    }
+    void removingTheOwnLookKeepsTheKeysFaceWhenTheNextLookIsOnlyABadge()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyText(3, "Rec").isEmpty());
+        QVERIFY(e.setKeyIcon(3, "/own.png").isEmpty());
+        e.addKeyLook(3);
+        QVERIFY(e.setKeyBadge(3, 1, "rec", true).isEmpty());
+        QVERIFY(e.removeKeyLook(3, 0).isEmpty()); // the badge look was only the key with a badge: the key stays as it was
+        QCOMPARE(keyOf(e.profile(), "a", 3)->text, QString("Rec"));
+        QCOMPARE(keyOf(e.profile(), "a", 3)->iconPath, QString("/own.png"));
+        QVERIFY(keyOf(e.profile(), "a", 3)->looks.isEmpty());
+        // while a look with a face of its own, badge or not, takes the place as before
+        e.addKeyLook(3);
+        QVERIFY(e.setKeyText(3, "Live", 1).isEmpty());
+        QVERIFY(e.setKeyBadge(3, 1, "live").isEmpty());
+        QVERIFY(e.removeKeyLook(3, 0).isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 3)->text, QString("Live"));
+    }
     void aLookIsRemovedAndTheOthersCloseUp()
     {
         ProfileEditor e;

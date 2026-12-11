@@ -71,6 +71,9 @@ daemon's command line help, and the texts that the code behind them hands to the
   text, and a person who reads the deck in another language often wants the labels of a key in English (they are the names of programs and
   OBS actions): a translator who wants them otherwise retitles the keys in the panel, or ships a profile of their own. A decision, not a gap.
 
+- the **words on badges** (REC, LIVE, PVW, ON, MUTED, REPLAY): they are the marks of broadcast and recording equipment, the same in every
+  language, and `src/store/keybadge.cpp` draws them into the key's picture. (The labels of the editor's badge controls are translated.)
+
 Not translated yet, and not decided either: the desktop entry, the notification names (`kdeck.notifyrc`), the AppStream metadata and the
 documents.
 
