@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 cmake_minimum_required(VERSION 3.20)
-project(kdeck VERSION 0.6.0 LANGUAGES CXX)
+project(kdeck VERSION 0.6.1 LANGUAGES CXX)
 
 set(QT_MIN_VERSION 6.6)
 set(KF_MIN_VERSION 6.0)

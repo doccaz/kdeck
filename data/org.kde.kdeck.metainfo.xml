@@ -27,6 +27,7 @@ SPDX-License-Identifier: CC0-1.0
   <categories><category>Settings</category><category>HardwareSettings</category></categories>
   <provides><id>kcm_kdeck.desktop</id></provides>
   <releases>
+    <release version="0.6.1" date="2026-12-11"/>
     <release version="0.6.0" date="2026-12-11"/>
     <release version="0.5.0" date="2026-12-10"/>
   </releases>

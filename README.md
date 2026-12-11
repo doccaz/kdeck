@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/doccaz/kdeck/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/doccaz/kdeck?include_prereleases&sort=semver"></a>
   <a href="https://github.com/doccaz/kdeck/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/doccaz/kdeck"></a>
-  <img alt="status: early" src="https://img.shields.io/badge/status-early%20(0.6.0)-orange">
+  <img alt="status: early" src="https://img.shields.io/badge/status-early%20(0.6.1)-orange">
   <img alt="KDE Plasma 6" src="https://img.shields.io/badge/KDE%20Plasma-6-1d99f3?logo=kde&logoColor=white">
   <img alt="Qt 6" src="https://img.shields.io/badge/Qt-6-41cd52?logo=qt&logoColor=white">
   <a href="#licence"><img alt="licence" src="https://img.shields.io/badge/licence-GPL--2.0%20%7C%20GPL--3.0%20%28KDE%29-blue"></a>
@@ -30,7 +30,7 @@ stats, and a USB interface. On Windows and macOS it is run by Ulanzi's own progr
 desktop, so KDeck talks to the deck directly (the protocol is written down in [docs/protocol.md](docs/protocol.md), checked against a
 real device) and puts the setup where a Plasma user looks for it: a page in System Settings and a tray icon.
 
-> **Status: early (0.6.0).** It is developed and tested on one D200 (firmware 5.3.1): everything below works on that deck and is
+> **Status: early (0.6.1).** It is developed and tested on one D200 (firmware 5.3.1): everything below works on that deck and is
 > covered by automated tests. Other firmware versions and the D200H and D200X are untested. See the [roadmap](#roadmap).
 
 ## What works today

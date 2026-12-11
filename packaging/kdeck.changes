@@ -1,4 +1,11 @@
 -------------------------------------------------------------------
+Fri Dec 11 21:00:00 UTC 2026 - Erico Mendonca <erico.mendonca@gmail.com>
+
+- Update to 0.6.1:
+  * A scene collection, profile or transition key that is the one OBS is
+    using shows a blue IN USE badge instead of ON
+
+-------------------------------------------------------------------
 Fri Dec 11 12:00:00 UTC 2026 - Erico Mendonca <erico.mendonca@gmail.com>
 
 - Update to 0.6.0:

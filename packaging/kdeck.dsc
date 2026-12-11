@@ -2,7 +2,7 @@ Format: 3.0 (quilt)
 Source: kdeck
 Binary: kdeck
 Architecture: any
-Version: 0.6.0-1
+Version: 0.6.1-1
 Maintainer: Erico Mendonca <doccaz@users.noreply.github.com>
 Homepage: https://github.com/doccaz/kdeck
 Standards-Version: 4.7.0

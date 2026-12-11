@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: CC0-1.0
 # Maintainer: Erico Mendonca <doccaz@users.noreply.github.com>
 pkgname=kdeck
-pkgver=0.6.0
+pkgver=0.6.1
 pkgrel=1
 pkgdesc='Pages, key actions and OBS Studio control for the Ulanzi D200 stream deck'
 arch=(x86_64 aarch64)
