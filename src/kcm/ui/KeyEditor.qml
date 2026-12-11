@@ -37,6 +37,7 @@ ColumnLayout {
         { value: "live", word: "LIVE", colour: "#e5484d" },
         { value: "preview", word: "PVW", colour: "#30a46c" },
         { value: "on", word: "ON", colour: "#3daee9" },
+        { value: "inuse", word: "IN USE", colour: "#3daee9" },
         { value: "muted", word: "MUTED", colour: "#e5484d" },
         { value: "buffer", word: "REPLAY", colour: "#f5a524" }
     ]

@@ -15,6 +15,7 @@ constexpr int BadgeStripHeight = 30; // the pixels at the top of a key that a ba
 //   live    red strip, LIVE      on air
 //   preview green strip, PVW     the scene that is next
 //   on      blue strip, ON       a mode that is on
+//   inuse   blue strip, IN USE   the one of several that is chosen (a scene collection, a profile, a transition)
 //   muted   red strip, MUTED     muted
 //   buffer  amber strip, REPLAY  running without being on air (the replay buffer)
 // An empty picture starts from black. An empty or unknown badge, a picture that cannot be read, or no graphical application leaves `png` unchanged.

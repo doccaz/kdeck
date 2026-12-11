@@ -428,13 +428,13 @@ private Q_SLOTS:
                 QVERIFY2(k.lookCount() == 2, qPrintable(where)); // off and on
                 // The on look is the key itself with a badge over it (its own words and picture are kept), and the badge is the one that means
                 // what the action is: red flashing for recording and streaming, amber flashing for the replay buffer, red when muted or on air,
-                // green for the preview scene, and blue for any other mode that is on. Only what is running flashes.
+                // green for the preview scene, blue ON for a mode that is on and blue IN USE for the chosen collection, profile or transition. Only what is running flashes.
                 QVERIFY2(k.looks[0].text.isEmpty() && k.looks[0].iconPath.isEmpty(), qPrintable(where + ": the badge goes on the key's own face"));
                 static const QHash<Action::ObsOp, QString> badges{
                     {Action::ObsRecord, "rec"},        {Action::ObsStream, "live"},       {Action::ObsReplayBuffer, "buffer"},
                     {Action::ObsVirtualCam, "on"},     {Action::ObsStudioMode, "on"},     {Action::ObsMute, "muted"},
                     {Action::ObsScene, "live"},        {Action::ObsPreviewScene, "preview"}, {Action::ObsSource, "on"},
-                    {Action::ObsSceneTransition, "on"}, {Action::ObsSceneCollection, "on"}, {Action::ObsProfile, "on"}};
+                    {Action::ObsSceneTransition, "inuse"}, {Action::ObsSceneCollection, "inuse"}, {Action::ObsProfile, "inuse"}};
                 QVERIFY2(badges.contains(k.action->obsOp), qPrintable(where + ": no badge is chosen for this action"));
                 QCOMPARE(k.looks[0].badge, badges.value(k.action->obsOp));
                 const bool running = k.action->obsOp == Action::ObsRecord || k.action->obsOp == Action::ObsStream || k.action->obsOp == Action::ObsReplayBuffer;

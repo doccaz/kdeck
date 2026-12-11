@@ -29,6 +29,8 @@ Look lookOf(const QString &badge)
         return {green, QStringLiteral("PVW")};
     if (badge == QLatin1String("on"))
         return {blue, QStringLiteral("ON")};
+    if (badge == QLatin1String("inuse"))
+        return {blue, QStringLiteral("IN USE")};
     if (badge == QLatin1String("muted"))
         return {red, QStringLiteral("MUTED")};
     if (badge == QLatin1String("buffer"))

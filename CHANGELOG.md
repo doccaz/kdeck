@@ -5,6 +5,10 @@ All notable changes are listed here, newest first. The format follows
 
 ## [Unreleased]
 
+### Changed
+- A scene collection, profile or transition key that is the one OBS is using now shows a blue **IN USE** badge instead of ON: these are not switches,
+  and ON said little. ON stays for virtual camera, Studio Mode and a shown source. (New badge name `inuse` in `deck.json`.)
+
 ## [0.6.0] - 2026-12-11
 
 ### Changed

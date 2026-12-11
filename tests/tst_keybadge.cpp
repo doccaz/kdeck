@@ -62,7 +62,7 @@ class TstKeyBadge : public QObject
 private Q_SLOTS:
     void theBadgesAreTheSixThatTheFileFormatKnows()
     {
-        QCOMPARE(DeckStore::badgeNames(), (QStringList{"rec", "live", "preview", "on", "muted", "buffer"}));
+        QCOMPARE(DeckStore::badgeNames(), (QStringList{"rec", "live", "preview", "on", "inuse", "muted", "buffer"}));
         for (const QString &b : DeckStore::badgeNames())
             QVERIFY(DeckStore::isBadge(b));
         QVERIFY(!DeckStore::isBadge("") && !DeckStore::isBadge("REC") && !DeckStore::isBadge("green"));
@@ -71,7 +71,7 @@ private Q_SLOTS:
     {
         // red is on air or recording, green is preview, amber is running without being on air, blue is a mode that is on
         const QList<QPair<QString, QColor>> colours{{"rec", QColor("#e5484d")},  {"live", QColor("#e5484d")}, {"preview", QColor("#30a46c")},
-                                                    {"on", QColor("#3daee9")},   {"muted", QColor("#e5484d")}, {"buffer", QColor("#f5a524")}};
+                                                    {"on", QColor("#3daee9")},   {"inuse", QColor("#3daee9")}, {"muted", QColor("#e5484d")}, {"buffer", QColor("#f5a524")}};
         for (const auto &c : colours) {
             const QImage out = decode(paintKeyBadge(png(black()), c.first));
             QVERIFY2(!out.isNull() && out.size() == QSize(196, 196), qPrintable(c.first));

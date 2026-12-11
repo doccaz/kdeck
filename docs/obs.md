@@ -98,9 +98,10 @@ top of the key, as the tally lights of broadcast and recording equipment do:
 | `buffer` | amber, **REPLAY**, flashing | the replay buffer is running (it is not on air) |
 | `preview` | green, **PVW** | the preview scene |
 | `muted` | red, **MUTED** | a muted input |
-| `on` | blue, **ON** | any other mode that is on (virtual camera, Studio Mode, a chosen transition, the collection or profile in use, a shown source) |
+| `on` | blue, **ON** | a mode that is on (virtual camera, Studio Mode, a shown source) |
+| `inuse` | blue, **IN USE** | the one of several that is chosen: the transition, scene collection or profile OBS is using |
 
-Red means on air or muted, green the preview, amber something running that is not on air, blue a mode that is on; the words never change with the
+Red means on air or muted, green the preview, amber something running that is not on air, blue a mode that is on or the one in use; the words never change with the
 language, and no two badges differ by colour alone. Only what is *running* flashes (record, stream, replay buffer), once a second. In the key editor
 choose a badge under *Badge:* on a look other than the first, and tick *Flash* for it to flash. A look that has a badge and no label and no picture
 of its own shows the key's first look with the badge on it. In `deck.json` that is `"looks": [{"badge": "rec", "blink": true}]`.

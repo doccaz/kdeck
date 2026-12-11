@@ -42,7 +42,7 @@
           },
           "looks": [
             {
-              "badge": "on"
+              "badge": "inuse"
             }
           ]
         },
@@ -57,7 +57,7 @@
           },
           "looks": [
             {
-              "badge": "on"
+              "badge": "inuse"
             }
           ]
         },

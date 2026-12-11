@@ -620,7 +620,7 @@ bool DeckStore::samePageContent(const DeckSettings &a, const DeckSettings &b)
 
 const QStringList &DeckStore::badgeNames()
 {
-    static const QStringList names{QStringLiteral("rec"), QStringLiteral("live"), QStringLiteral("preview"), QStringLiteral("on"), QStringLiteral("muted"), QStringLiteral("buffer")};
+    static const QStringList names{QStringLiteral("rec"), QStringLiteral("live"), QStringLiteral("preview"), QStringLiteral("on"), QStringLiteral("inuse"), QStringLiteral("muted"), QStringLiteral("buffer")};
     return names;
 }
 bool DeckStore::isBadge(const QString &name) { return badgeNames().contains(name); }

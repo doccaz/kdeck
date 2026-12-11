@@ -245,7 +245,7 @@ GestureLayout gestureLayoutFrom(const DeckSettings &settings);
 bool samePageContent(const DeckSettings &a, const DeckSettings &b);
 
 // The badges a look may carry, by the names the file uses: "rec" (a red dot: recording), "live" (a red LIVE mark: on air), "preview" (a green PVW mark:
-// the scene that is next), "on" (a blue ON mark: a mode that is on), "muted" (a red crossed circle) and "buffer" (an amber dot: running without being on
+// the scene that is next), "on" (a blue ON mark: a mode that is on), "inuse" (a blue IN USE mark: the one of several that is chosen), "muted" (a red crossed circle) and "buffer" (an amber dot: running without being on
 // air, such as OBS's replay buffer). Red is on air, green is preview and amber is running but not on air, as in a broadcast tally; blue is neutral. What a
 // badge is drawn as is in keybadge.h.
 const QStringList &badgeNames();
