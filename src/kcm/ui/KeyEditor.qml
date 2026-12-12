@@ -47,6 +47,18 @@ ColumnLayout {
                 return i
         return 0
     }
+    // The name(s) of the theme icon the chosen look has (without the "theme:" prefix), or "" when it has none or a picture from a file. The large cell's
+    // picture is not a key's: it is the profile's.
+    function iconNameNow() {
+        const c = cell
+        const spec = !c ? "" : (c.isLarge ? editor.largeCellPicture : iconOfLook(c))
+        return spec.indexOf("theme:") === 0 ? spec.slice(6) : ""
+    }
+    // Shows it in the field, unless the person is in the middle of typing there: only another key or look (`force`) takes what is typed away.
+    function syncIconName(force) {
+        if ((force || !iconNameField.activeFocus) && iconNameField.text !== iconNameNow())
+            iconNameField.text = iconNameNow()
+    }
     function iconOfLook(c) { return !c ? "" : (look === 0 ? c.iconPath : (faceOfLook(c) ? faceOfLook(c).iconPath : "")) }
     readonly property string kindLabel: slot === 1 ? i18n("When held:") : (slot === 2 ? i18n("When pressed twice:") : i18n("When pressed:"))
     function kindOfSlot(c) { return !c ? "none" : (slot === 1 ? c.longKind : (slot === 2 ? c.doubleKind : c.kind)) }
@@ -276,8 +288,9 @@ ColumnLayout {
             slotBar.currentIndex = 0 // the large cell has only the normal press
         lookBar.currentIndex = 0     // and every key starts on its first look
         sync()
+        syncIconName(true)
     }
-    onLookChanged: sync()
+    onLookChanged: { sync(); syncIconName(true) }
     onSlotChanged: sync()
     Connections {
         target: ed.cell
@@ -285,6 +298,7 @@ ColumnLayout {
         function onKindChanged() { ed.sync() }
         function onActionTextChanged() { ed.sync() }
         function onLabelChanged() { ed.sync() }
+        function onIconPathChanged() { ed.syncIconName() }
         function onHoldChanged() { ed.sync() }
         function onTargetChanged() { ed.sync() }
         function onAmountChanged() { ed.sync() }
@@ -529,6 +543,22 @@ ColumnLayout {
                 icon.name: "edit-delete"
                 enabled: ed.cell !== null && (ed.cell.isLarge ? ed.editor.largeCellPicture !== "" : ed.iconOfLook(ed.cell) !== "")
                 onClicked: ed.cell.isLarge ? ed.editor.setLargeCellPicture("") : ed.editor.setKeyIcon(ed.keyIndex, "", ed.look)
+            }
+        }
+        QQC2.TextField {
+            id: iconNameField
+            objectName: "iconNameField"
+            Kirigami.FormData.label: i18n("Icon name:")
+            Layout.fillWidth: true
+            enabled: ed.cell !== null
+            placeholderText: i18n("A name from the icon theme, such as kdeck.home (a|b tries a, then b)")
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.text: i18n("Type the name of an icon, for one that the chooser does not list. Use | between names to try one after another.")
+            // an empty field does not remove the picture (the Remove button does): it shows what the key has again
+            onEditingFinished: text.trim() !== "" ? ed.useThemeIcon(text.trim()) : ed.syncIconName()
+            Connections {
+                target: ed.editor
+                function onSettingsChanged() { ed.syncIconName() }
             }
         }
         QQC2.Label {

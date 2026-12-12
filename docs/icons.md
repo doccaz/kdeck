@@ -1,8 +1,10 @@
 # The icons KDeck ships
 
 A key's picture is a file or an icon of the desktop's theme (`theme:name`, with `|` for fallbacks: `theme:kdeck.mic|audio-input-microphone` uses the first
-one the theme has). The ready-made profiles use these icons that KDeck installs into the theme, so they are there for every key you make as well (the
-*Icon…* button in the key editor finds them by name):
+one the theme has). The ready-made profiles use these icons that KDeck installs into the theme, so they are there for every key you make as well. (The key
+editor's *Icon…* button opens KDE's own icon chooser; whether it lists these is up to the desktop's icon loader. If it does not, type the name in the **Icon
+name** field under it, such as `kdeck.home` (or a chain, `kdeck.home|go-home`); it shows the name of the icon the key has, and the same goes for the large cell.
+The profile file has it as `"icon": "theme:kdeck.home"`.)
 
 | Names | What they are |
 |---|---|

@@ -31,7 +31,7 @@ pages that come up **by themselves** when that call's window has the focus
 
 | Page | Rule | Keys (besides Mic and Speakers) |
 |---|---|---|
-| Google Meet | window title starts with `Meet - ` (or with an en dash) | Camera `Ctrl+E`, Hand `Ctrl+Alt+H`, Mute Meet `Ctrl+D` |
+| Google Meet | window title starts with `Meet - ` (or with an en dash), or is `Google Meet` (the installed web app's window) | Camera `Ctrl+E`, Hand `Ctrl+Alt+H`, Mute Meet `Ctrl+D` |
 | Microsoft Teams | window title contains `Microsoft Teams` | Camera `Ctrl+Shift+O`, Hand `Ctrl+Shift+K`, Mute Teams `Ctrl+Shift+M`, Leave `Ctrl+Shift+H` |
 | Slack | the `slack` (or `com.slack.Slack`) application | Huddle start or end `Ctrl+Shift+H`, Huddle mic `Ctrl+Shift+Space` |
 

@@ -1006,6 +1006,87 @@ private Q_SLOTS:
         QVERIFY(keyOn("a", 3)->looks[0].badge.isEmpty() && !keyOn("a", 3)->looks[0].blink);
         QVERIFY(!item("flashBox")->isEnabled());
     }
+    // --- an icon can be typed by its name (the chooser may not list every icon, e.g. KDeck's own kdeck.home) -----------------------------------------
+    void anIconCanBeTypedByItsNameAndTheFieldFollowsTheKeyAndTheLook()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "Home");
+        QVERIFY(item("iconNameField")->isEnabled());
+        QVERIFY(item("iconNameField")->property("text").toString().isEmpty());
+        edit(item("iconNameField"), "  kdeck.home  "); // blanks around it do not count
+        QCOMPARE(keyOn("a", 3)->iconPath, QString("theme:kdeck.home"));
+        QCOMPARE(item("iconNameField")->property("text").toString(), QString("kdeck.home"));
+        QVERIFY(item("iconError")->property("text").toString().isEmpty());
+        edit(item("iconNameField"), "kdeck.home|go-home"); // a chain: the first the theme has
+        QCOMPARE(keyOn("a", 3)->iconPath, QString("theme:kdeck.home|go-home"));
+        // what is not a name is refused with the reason, and nothing changes
+        edit(item("iconNameField"), "../../etc/passwd");
+        QVERIFY(!item("iconError")->property("text").toString().isEmpty());
+        QCOMPARE(keyOn("a", 3)->iconPath, QString("theme:kdeck.home|go-home"));
+        // an empty field is not "remove the icon" (the Remove button is): it shows what the key has again
+        edit(item("iconNameField"), "");
+        QCOMPARE(keyOn("a", 3)->iconPath, QString("theme:kdeck.home|go-home"));
+        QTRY_COMPARE(item("iconNameField")->property("text").toString(), QString("kdeck.home|go-home"));
+        // the field follows the key that is selected...
+        selectKey(4);
+        QTRY_VERIFY(item("iconNameField")->property("text").toString().isEmpty());
+        selectKey(3);
+        QTRY_COMPARE(item("iconNameField")->property("text").toString(), QString("kdeck.home|go-home"));
+        // ...an icon chosen in the chooser (it calls useThemeIcon)...
+        QVERIFY(QMetaObject::invokeMethod(item("keyEditor"), "useThemeIcon", Q_ARG(QVariant, QString("audio-volume-high"))));
+        QTRY_COMPARE(item("iconNameField")->property("text").toString(), QString("audio-volume-high"));
+        // ...and the look that is being edited: another look has its own picture
+        click(item("addLookButton"));
+        QTRY_COMPARE(lookTabs().size(), 2);
+        click(lookTabs()[1]);
+        QTRY_VERIFY(item("iconNameField")->property("text").toString().isEmpty());
+        edit(item("iconNameField"), "kdeck.mic");
+        QCOMPARE(keyOn("a", 3)->looks[0].iconPath, QString("theme:kdeck.mic"));
+        QCOMPARE(keyOn("a", 3)->iconPath, QString("theme:audio-volume-high")); // the first look is untouched
+        click(lookTabs()[0]);
+        QTRY_COMPARE(item("iconNameField")->property("text").toString(), QString("audio-volume-high"));
+        // removing the picture empties the field
+        click(item("removeIconButton"));
+        QTRY_VERIFY(item("iconNameField")->property("text").toString().isEmpty());
+        QVERIFY(keyOn("a", 3)->iconPath.isEmpty());
+        // a picture from a file is not a theme icon: there is no name to show
+        QVERIFY(m_editor->setKeyIcon(3, "/tmp/some.png").isEmpty());
+        QTRY_VERIFY(item("iconNameField")->property("text").toString().isEmpty());
+    }
+    // What is typed in the field is not taken away while it is being typed, by a change that arrives meanwhile (a settings change, another control)
+    void whatIsBeingTypedInTheIconNameFieldIsNotOverwrittenByAChangeMeanwhile()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("iconNameField"), "kdeck.home");
+        auto *field = item("iconNameField");
+        QVERIFY(QMetaObject::invokeMethod(field, "forceActiveFocus"));
+        if (!field->property("activeFocus").toBool())
+            QSKIP("this platform gives no focus to the field, so typing in it cannot be simulated");
+        field->setProperty("text", "kdeck.ho"); // half typed, not accepted yet
+        edit(item("labelField"), "Home"); // something else changes the key meanwhile
+        QCOMPARE(field->property("text").toString(), QString("kdeck.ho"));
+        m_editor->setProperty("brightness", 40); // and a setting of the whole profile (it announces settingsChanged, which the field listens to)
+        QCOMPARE(field->property("text").toString(), QString("kdeck.ho"));
+        QCOMPARE(keyOn("a", 3)->iconPath, QString("theme:kdeck.home")); // and nothing was applied
+    }
+    void theLargeCellTakesATypedIconNameToo()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(13);
+        edit(item("iconNameField"), "kdeck.obs_folder");
+        QCOMPARE(m_editor->largeCellPicture(), QString("theme:kdeck.obs_folder"));
+        QCOMPARE(item("iconNameField")->property("text").toString(), QString("kdeck.obs_folder"));
+        edit(item("iconNameField"), "bad name");
+        QVERIFY(!item("iconError")->property("text").toString().isEmpty());
+        QCOMPARE(m_editor->largeCellPicture(), QString("theme:kdeck.obs_folder"));
+        selectKey(3); // a key shows its own, not the cell's
+        QTRY_VERIFY(item("iconNameField")->property("text").toString().isEmpty());
+    }
     void theLabelAndPictureControlsEditTheChosenLook()
     {
         m_view = makeView();

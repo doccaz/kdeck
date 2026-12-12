@@ -23,7 +23,12 @@ All notable changes are listed here, newest first. The format follows
   per program that shows the program's keys and, held, opens it. A profile can name the picture of the folder key that *Add pages* makes for it
   (`"icon"`): the OBS profiles have a folder with the OBS mark on it (`kdeck.obs_folder`) and Meetings a headset, instead of the generic folder.
 
+- An **Icon name** field in the key editor (and for the large cell), under the *Icon…* and *Picture…* buttons: type the name of a theme icon, such as `kdeck.home`
+  or a chain `kdeck.home|go-home`, for an icon that the chooser does not list. It shows the name of the icon the key has and follows the key and look chosen.
+
 ### Fixed
+- The Meetings profile's Meet page now also comes up for the installed Google Meet web app, whose window is titled just `Google Meet` (a browser tab is
+  `Meet - <code>`). A profile you added earlier needs the rule added on the Applications tab (window title contains `Google Meet`, page Google Meet).
 - Loading a ready-made profile, and *Add pages*, dropped the profile's own per-application rules. They are kept now (Load keeps those that name its pages;
   Add pages puts them after yours, naming the pages under their new ids, and refuses when there is no room for them).
 - The daemon could send two updates to the deck closer together than the deck can take (it loses a key update that follows another by about 5 to 40 ms:

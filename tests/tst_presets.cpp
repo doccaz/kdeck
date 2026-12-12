@@ -500,7 +500,7 @@ private Q_SLOTS:
     {
         const DeckProfile p = load("meetings");
         QSet<QString> pagesOfRules;
-        bool slack = false, teams = false, meetDash = false, meetEnDash = false;
+        bool slack = false, teams = false, meetDash = false, meetEnDash = false, meetApp = false;
         for (const AppRule &r : p.apps) {
             QVERIFY(p.page(r.page));
             pagesOfRules.insert(r.page);
@@ -508,8 +508,9 @@ private Q_SLOTS:
             teams |= r.title == "Microsoft Teams" && r.page == "teams";
             meetDash |= r.title == "Meet - " && r.page == "meet";
             meetEnDash |= r.title == QString::fromUtf8("Meet \u2013 ") && r.page == "meet";
+            meetApp |= r.title == "Google Meet" && r.page == "meet"; // the installed web app's window is titled just that
         }
-        QVERIFY(slack && teams && meetDash && meetEnDash);
+        QVERIFY(slack && teams && meetDash && meetEnDash && meetApp);
         QCOMPARE(pagesOfRules, (QSet<QString>{"slack", "teams", "meet"}));
         // the home page goes to each of them by hand, and each of them comes back
         for (const char *page : {"meet", "teams", "slack"}) {
