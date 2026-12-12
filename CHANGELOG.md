@@ -5,6 +5,12 @@ All notable changes are listed here, newest first. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- The daemon could send two updates to the deck closer together than the deck can take (it loses a key update that follows another by about 5 to 40 ms:
+  measured). Now the gap of 100 ms is kept between all of them: a key coming back from its highlight, an edit that was already waiting, the rest of a
+  page when a key is pressed during its wipe, and the columns of a wipe (a transition time under 100 ms is now 100 ms). Found with a test that models such a
+  deck. It is not known whether this was the cause of a key seen once stuck on its old text until Apply: that did not come back on the deck.
+
 ### Added
 - Brazilian Portuguese for the files the desktop reads directly: the desktop entry, the notification names (`kdeck.notifyrc`), the panel's plugin
   description and keywords, and the AppStream summary and description (software centres). `tst_translations` fails if one of them loses its translation.

@@ -115,6 +115,45 @@ QMap<int, QString> deckShows(const QList<QByteArray> &reports)
     return shown;
 }
 
+// When each upload (full or partial) started, in ms on the fake deck's clock, in the order sent, with its command. `written` may have been
+// cleared since the first write, so the times are matched from the end.
+struct UploadAt {
+    qint64 at = 0;
+    quint16 command = 0;
+};
+QList<UploadAt> uploadTimes(const FakeD200 *f)
+{
+    QList<UploadAt> out;
+    const int skip = int(f->writtenAt.size() - f->written.size());
+    for (int i = 0; i < f->written.size(); ++i)
+        if (startsMessage(f->written[i]) && (cmdOf(f->written[i]) == D200::SetButtons || cmdOf(f->written[i]) == D200::PartialUpdateButtons))
+            out.append({f->writtenAt[skip + i], cmdOf(f->written[i])});
+    return out;
+}
+
+// What a real deck shows: like deckShows(), but a partial update that starts between `safeMs` and `lossMs` after the upload before it is NOT drawn.
+// Measured on the D200 (docs/protocol.md, 2026-12-09 and 2026-12-12): the second of two partial updates was lost at 5, 10 and 34 ms after the first and
+// drawn at 0, 2, 15, 20, 30, 40, 50, 60, 68, 80, 100 ms, so there is a band where it is lost sometimes (the model loses it always, to be strict), and
+// sends that follow each other at once (a key's highlight and the page change it causes) have always worked. Writes here are instant, so a start is also an end.
+QMap<int, QString> lossyDeckShows(const FakeD200 *f, int lossMs = 50, int safeMs = 4)
+{
+    QMap<int, QString> shown;
+    const QList<Message> msgs = messages(f->written);
+    const QList<UploadAt> times = uploadTimes(f);
+    int n = 0;
+    qint64 previous = -1000000;
+    for (const Message &m : msgs) {
+        if (m.command != D200::SetButtons && m.command != D200::PartialUpdateButtons)
+            continue;
+        const qint64 at = times[n++].at;
+        const bool lost = m.command == D200::PartialUpdateButtons && at - previous >= safeMs && at - previous < lossMs;
+        previous = at;
+        if (!lost)
+            shown.insert(keysOfZip(m.payload));
+    }
+    return shown;
+}
+
 // The file names inside the zip of the last SetButtons message, read from its central directory.
 QStringList lastUploadEntries(const QList<QByteArray> &reports, quint16 command = D200::SetButtons)
 {

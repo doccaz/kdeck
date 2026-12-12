@@ -233,6 +233,8 @@ void DeckManager::sendWaitingEdits()
 {
     if (m_state != Connected)
         return;
+    if (holdBack())
+        return; // something else (a key coming back from its highlight) was drawn since this was scheduled: wait out what is left of the gap
     const auto page = DeckStore::toPageKeys(m_settings);
     QString err;
     if (!page.ok())
@@ -323,6 +325,8 @@ void DeckManager::releaseKey(int index)
 // Draws what the key is meant to show: the CURRENT picture, which a page change since the press may have replaced.
 void DeckManager::restoreKey(int index)
 {
+    if (m_state == Connected && holdBack())
+        return; // too soon after the last update to be drawn: the key stays marked as lit, so sendWaitingEdits() draws it again, with what else has changed
     m_flashed.remove(index);
     const auto base = m_shown.constFind(index);
     if (base == m_shown.constEnd() || m_state != Connected)
@@ -365,7 +369,8 @@ void DeckManager::nextWipeStep()
         return;
     }
     if (!m_wipe.isEmpty())
-        m_wipeTimer.start(qMax(m_settings.feedback.transitionMs, int(step.size()) * MsPerPicture));
+        // (never closer than the gap: the deck drops an update that comes too soon after the one before it, see holdBack())
+        m_wipeTimer.start(qMax(qMax(m_settings.feedback.transitionMs, int(step.size()) * MsPerPicture), m_hooks.uploadGapMs));
 }
 
 void DeckManager::finishWipe()
@@ -377,6 +382,8 @@ void DeckManager::finishWipe()
         rest += step;
     cancelWipe(); // first: the upload below may fail, which forgets everything
     QString err;
+    if (m_state == Connected && !m_shown.isEmpty() && holdBack())
+        return; // too soon after the last column: sendWaitingEdits() sends what the deck lacks of the page when the gap is over
     if (m_state == Connected && !m_shown.isEmpty() && !uploadKeys(rest, false, &err))
         Q_EMIT errorOccurred(QStringLiteral("page upload failed: %1").arg(err));
 }

@@ -829,6 +829,94 @@ private Q_SLOTS:
     // next) lost the second, one after 68 ms and longer was drawn. The manager therefore keeps at least `uploadGapMs` (100 ms) between
     // two partial updates and sends what is waiting then as ONE update that carries the latest of every key. (The tests of everything
     // else run with no gap, see World::hooks().)
+    // The same limit, met from the other paths that draw: the highlight of a held key and what it comes back to, and the rest of a page that was
+    // still wiping in. A deck that loses an update that is too close to the one before it (see lossyDeckShows) must end up showing what the manager
+    // believes it shows. (Found by reading the code after a key was once seen stuck on the wrong text until Apply: found 2026-12-12.)
+    void aQuickTapWhileTheKeysStateChangesDoesNotLeaveTheKeyShowingTheOldPicture()
+    {
+        Gapped g;
+        QTest::qWait(150);
+        g.f->written.clear();
+        g.f->inject(keyReport(2, true)); // 0 ms: the key lights up (an upload)
+        QTest::qWait(20);
+        g.change(2, 50);                 // 20 ms: what the key means changes (say OBS answers): it waits for the gap, until 100 ms
+        QTest::qWait(40);
+        g.f->inject(keyReport(2, false)); // 60 ms: let go; the highlight is kept to 80 ms and the key is drawn again then
+        QTest::qWait(400);
+        QCOMPARE(lossyDeckShows(g.f)[2], iconOf(g.s, 2));
+    }
+    void anEditThatWaitsForTheGapIsNotLostToAnotherKeysHighlightMeanwhile()
+    {
+        Gapped g;
+        QTest::qWait(150);
+        g.f->written.clear();
+        g.f->inject(keyReport(2, true)); // 0 ms: a key lights up
+        QTest::qWait(20);
+        g.change(3, 60);                 // 20 ms: another key's state changes: it waits until 100 ms
+        QTest::qWait(65);
+        g.f->inject(keyReport(5, true)); // 85 ms: a third key lights up, 15 ms before the edit would go: the edit must wait again
+        QTest::qWait(30);
+        g.f->inject(keyReport(2, false));
+        g.f->inject(keyReport(5, false));
+        QTest::qWait(500);
+        const QMap<int, QString> shown = lossyDeckShows(g.f);
+        for (int i : {2, 3, 5})
+            QCOMPARE(shown.value(i), iconOf(g.s, i));
+    }
+    void aKeyDoesNotStayLitWhenAnotherWasPressedJustBeforeItLetGo()
+    {
+        Gapped g;
+        QTest::qWait(150);
+        g.f->written.clear();
+        g.f->inject(keyReport(2, true)); // 0 ms
+        QTest::qWait(40);
+        g.f->inject(keyReport(3, true)); // 40 ms
+        QTest::qWait(30);
+        g.f->inject(keyReport(2, false)); // 70 ms: the first key is drawn again at 80 ms, 40 ms after the second one lit up
+        QTest::qWait(30);
+        g.f->inject(keyReport(3, false));
+        QTest::qWait(500);
+        const QMap<int, QString> shown = lossyDeckShows(g.f);
+        for (int i : {2, 3})
+            QCOMPARE(shown.value(i), iconOf(g.s, i));
+    }
+    void aPressDuringAPageWipeDoesNotLoseColumnsOfTheNewPage()
+    {
+        Gapped g;
+        QTest::qWait(150);
+        g.s = picturePage(100, 6); // a new page, all of it different
+        g.f->written.clear();
+        g.m->setSettings(g.s, Nav::Navigation); // the first column now, the others every 100 ms
+        QTest::qWait(30);
+        g.f->inject(keyReport(0, true)); // a key is pressed while the page is still arriving: the rest of it goes up at once
+        QTest::qWait(30);
+        g.f->inject(keyReport(0, false));
+        QTest::qWait(500);
+        const QMap<int, QString> shown = lossyDeckShows(g.f);
+        for (int i = 0; i < 6; ++i)
+            QCOMPARE(shown.value(i), iconOf(g.s, i));
+    }
+    void aFastTransitionSettingStillLeavesTheGapBetweenColumns()
+    {
+        Gapped g;
+        QTest::qWait(150);
+        g.s = picturePage(100, 6);
+        g.s.feedback.transitionMs = Feedback::MinTransitionMs; // 30 ms between columns was asked for: faster than the deck can draw
+        g.m->setSettings(g.s); // (the setting itself)
+        QTest::qWait(150);
+        g.s = picturePage(200, 6);
+        g.s.feedback.transitionMs = Feedback::MinTransitionMs;
+        g.f->written.clear();
+        g.m->setSettings(g.s, Nav::Navigation);
+        QTest::qWait(600);
+        const QMap<int, QString> shown = lossyDeckShows(g.f);
+        for (int i = 0; i < 6; ++i)
+            QCOMPARE(shown.value(i), iconOf(g.s, i));
+        const auto times = uploadTimes(g.f);
+        QVERIFY(times.size() >= 2);
+        for (int i = 1; i < times.size(); ++i)
+            QVERIFY2(times[i].at - times[i - 1].at >= 90, qPrintable(QString::number(times[i].at - times[i - 1].at))); // about the gap, with timer jitter
+    }
     void aSecondEditSoonAfterTheFirstWaitsForTheGap()
     {
         Gapped g;

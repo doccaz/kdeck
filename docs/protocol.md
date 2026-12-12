@@ -250,3 +250,19 @@ page-switch wipe, which is sent at once. Verified on the deck: three keys droppe
 133 ms later with the other two, and all three were drawn. Tests: the "gap" tests of `tst_deckmanager`; the other tests run with no gap
 (`World::hooks()` sets it to 0).
 
+**More measurements (2026-12-12), and a loss band rather than a threshold.** With a throwaway tool (12 keys, the first key of a pair turned blue by a
+partial update, the second turned green by another after a chosen pause; a person reads which keys stayed red, since the deck never answers): the second
+update was **lost at 5 and 10 ms** after the first ended and **drawn at 0, 2, 15, 20, 30, 40, 50, 60, 80 and 100 ms**. One sample for each offset, so this
+is a band, about 5 to 40 ms together with the 34 ms above, where the second is sometimes lost, and not a clean threshold; sends that follow each other
+at once (0 to 2 ms, which is what a key's highlight and the page change it causes do) were drawn. A keep-alive (0x0006, the small-window command, the
+same one the stats timer sends) next to a partial update did not lose it: 13 trials with the keep-alive from 0 to 150 ms before or after, none lost.
+
+What the daemon now also does (found by a test with a model of such a deck, `lossyDeckShows`): the gap is kept between **all** the updates the manager
+sends, not only the edits. A key coming back from its highlight waits for it (and is drawn with the edits that wait), an edit that was waiting checks the gap
+again when its timer ends (something may have been drawn since), the rest of a page that was still wiping in when a key was pressed waits for it, and the
+columns of a wipe are never closer than it (a `transitionMs` of 30 used to send columns 30 ms apart). Still not covered, on purpose: the press highlight itself
+and the first column of a wipe, which go out at once. They follow an earlier update within the band only when something else was drawn a few ms before, and
+making them wait would delay every page key. **Not reproduced on the deck:** a key seen once stuck on its old text until Apply (2026-12-10) did not come
+back in 26 quick taps that changed each key's look 30 ms after the press (the situation that, by the model, loses the update), in about 10 presses during a page
+wipe, or in the checks above, so whether these paths were its cause is not known.
+

@@ -5,6 +5,7 @@
 
 #include "d200transport.h"
 
+#include <QElapsedTimer>
 #include <QList>
 
 // In-memory D200Transport for tests: records what the host writes and lets a
@@ -20,7 +21,10 @@ public:
     {
         if (!m_open || m_failWrites || report.size() != 1024)
             return false;
+        if (!m_clock.isValid())
+            m_clock.start();
         written.append(report);
+        writtenAt.append(m_clock.elapsed());
         return true;
     }
 
@@ -34,8 +38,12 @@ public:
     void setFailWrites(bool f) { m_failWrites = f; }
 
     QList<QByteArray> written;
+    // When each report in `written` was written (ms on this deck's own clock). A test may clear `written`: the entries that are left are the LAST ones
+    // of this list (see DeckWorld::uploadTimes).
+    QList<qint64> writtenAt;
 
 private:
     bool m_open = true;
+    QElapsedTimer m_clock;
     bool m_failWrites = false;
 };
