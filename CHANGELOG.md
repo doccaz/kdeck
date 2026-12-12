@@ -26,6 +26,10 @@ All notable changes are listed here, newest first. The format follows
 - An **Icon name** field in the key editor (and for the large cell), under the *Icon…* and *Picture…* buttons: type the name of a theme icon, such as `kdeck.home`
   or a chain `kdeck.home|go-home`, for an icon that the chooser does not list. It shows the name of the icon the key has and follows the key and look chosen.
 
+### Changed
+- The Home keys of the Everyday profile have KDeck's house (`kdeck.home`, with the theme's as the fallback), like the Meetings profile's, instead of the
+  theme's multi-coloured one. A test keeps every Home key of the ready-made profiles the same.
+
 ### Fixed
 - The Meetings profile's Meet page now also comes up for the installed Google Meet web app, whose window is titled just `Google Meet` (a browser tab is
   `Meet - <code>`). A profile you added earlier needs the rule added on the Applications tab (window title contains `Google Meet`, page Google Meet).

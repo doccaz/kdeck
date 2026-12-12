@@ -180,7 +180,7 @@
             "op": "goto",
             "page": "home"
           },
-          "icon": "theme:go-home"
+          "icon": "theme:kdeck.home|go-home"
         },
         {
           "index": 11,
@@ -341,7 +341,7 @@
             "op": "goto",
             "page": "home"
           },
-          "icon": "theme:go-home"
+          "icon": "theme:kdeck.home|go-home"
         },
         {
           "index": 11,
@@ -498,7 +498,7 @@
             "op": "goto",
             "page": "home"
           },
-          "icon": "theme:go-home"
+          "icon": "theme:kdeck.home|go-home"
         },
         {
           "index": 13,
@@ -642,7 +642,7 @@
             "op": "goto",
             "page": "home"
           },
-          "icon": "theme:go-home"
+          "icon": "theme:kdeck.home|go-home"
         },
         {
           "index": 11,
@@ -809,7 +809,7 @@
             "op": "goto",
             "page": "home"
           },
-          "icon": "theme:go-home"
+          "icon": "theme:kdeck.home|go-home"
         },
         {
           "index": 11,

@@ -463,6 +463,21 @@ private Q_SLOTS:
                         return &k;
         return nullptr;
     }
+    // A key that takes you back to the profile's home page looks the same in every profile that has one (KDeck's own house, with the theme's as the fallback).
+    void everyHomeKeyOfTheReadyMadeProfilesHasTheSameHouse()
+    {
+        int homes = 0;
+        for (const PresetInfo &i : PresetStore{{QStringLiteral(KDECK_SOURCE_PRESETS)}}.list()) {
+            const DeckProfile p = load(i.id);
+            for (const DeckPage &page : p.pages)
+                for (const DeckKeySpec &k : page.keys)
+                    if (k.text == QLatin1String("Home") && k.nav && k.nav->op == NavAction::Goto) {
+                        QVERIFY2(k.iconPath == QLatin1String("theme:kdeck.home|go-home"), qPrintable(QString("%1/%2 key %3: %4").arg(i.id, page.id).arg(k.index).arg(k.iconPath)));
+                        ++homes;
+                    }
+        }
+        QVERIFY2(homes >= 8, qPrintable(QString::number(homes))); // the Everyday profile's five and the Meetings profile's three, at least
+    }
     void theMeetingsPresetPutsTheSystemMuteKeysOnEveryPageWithTheMutedBadge()
     {
         const DeckProfile p = load("meetings");
