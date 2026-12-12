@@ -27,13 +27,14 @@ call can disagree about which of them did it. That is the price of not needing a
 *Meetings* is one of the ready-made profiles (*Load* or *Add pages* on the Deck tab). A home page with **Mic** and **Speakers** and the logos of Meet,
 Teams and Slack (press one to see that program's keys, **hold** it to open the program: Meet and Teams in the browser, Slack as an application), and three
 pages that come up **by themselves** when that call's window has the focus
-(rules on the Applications tab, matched by the *title* of the browser window for Meet and Teams, and by the application for Slack):
+(rules on the Applications tab, matched by the *title* of the browser window for Meet, Teams and Slack in a browser, and by the application for the Slack
+application):
 
 | Page | Rule | Keys (besides Mic and Speakers) |
 |---|---|---|
 | Google Meet | window title starts with `Meet - ` (or with an en dash), or is `Google Meet` (the installed web app's window) | Camera `Ctrl+E`, Hand `Ctrl+Alt+H`, Mute Meet `Ctrl+D` |
 | Microsoft Teams | window title contains `Microsoft Teams` | Camera `Ctrl+Shift+O`, Hand `Ctrl+Shift+K`, Mute Teams `Ctrl+Shift+M`, Leave `Ctrl+Shift+H` |
-| Slack | the `slack` (or `com.slack.Slack`) application | Huddle start or end `Ctrl+Shift+H`, Huddle mic `Ctrl+Shift+Space` |
+| Slack | the `slack` (or `com.slack.Slack`) application, or a window title containing `- Slack` (Slack in a browser) | Huddle start or end `Ctrl+Shift+H`, Huddle mic `Ctrl+Shift+Space` |
 
 These are the shortcuts the programs list in their own help ([Meet](https://support.google.com/a/users/answer/9896256),
 [Teams](https://support.microsoft.com/en-us/accessibility/teams/keyboard-shortcuts-for-microsoft-teams),

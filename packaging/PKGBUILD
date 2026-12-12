@@ -12,7 +12,9 @@ depends=(qt6-base qt6-declarative qt6-websockets zlib kcoreaddons kdbusaddons ki
          kcmutils kirigami kiconthemes)
 makedepends=(cmake extra-cmake-modules gettext)
 optdepends=('plasma-workspace: typed text goes through Klipper, and per-application pages follow the focused window'
-            'qt6-imageformats: pictures in WebP, in profiles imported from Ulanzi'"'"'s software')
+            'qt6-imageformats: pictures in WebP, in profiles imported from Ulanzi'"'"'s software'
+            'wireplumber: the microphone and speaker mute keys (wpctl)'
+            'libpulse: pactl, so that a mute made elsewhere shows on the key at once')
 source=("$pkgname-$pkgver.tar.gz")
 sha256sums=('SKIP')
 

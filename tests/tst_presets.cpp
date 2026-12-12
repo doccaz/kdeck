@@ -565,6 +565,32 @@ private Q_SLOTS:
             QVERIFY2(k->longPress.action && k->longPress.action->type == w.heldType && k->longPress.action->target == w.target, w.page);
         }
     }
+    // The windows as a real KDE desktop reported them (desktop file, window class, title), with the names changed: Chrome tabs add " - Google Chrome", the
+    // installed Meet web app is its own application with a bare title, and Slack in a browser ends its titles with "- Slack".
+    void theMeetingsRulesPickThePageForTheWindowsOfARealDesktop()
+    {
+        const DeckProfile p = load("meetings");
+        struct Win {
+            const char *desktop, *cls, *title, *page; // page: "" = no rule fits
+        };
+        const char *chromeApp = "chrome-kjgfgldnnfoeklkmfkjfagphfepbbdan-Default";
+        for (const Win &w : {
+                 Win{"google-chrome", "google-chrome", "Microsoft Teams - Google Chrome", "teams"},
+                 Win{"google-chrome", "google-chrome", "Google Meet - Google Chrome", "meet"},
+                 Win{"google-chrome", "google-chrome", "Meet - abc-defg-hij - Google Chrome", "meet"},
+                 Win{chromeApp, chromeApp, "Google Meet", "meet"}, // the installed web app
+                 Win{"google-chrome", "google-chrome", "general (Channel) - Acme Inc - 6 new items - Slack - Google Chrome", "slack"}, // Slack in a browser
+                 Win{"google-chrome", "google-chrome", "Acme Inc - Slack", "slack"},
+                 Win{"slack", "slack", "Slack | general | Acme Inc", "slack"},            // the Slack application
+                 Win{"com.slack.Slack", "com.slack.Slack", "Slack", "slack"},               // its Flatpak
+                 Win{"google-chrome", "google-chrome", "Sign in to your account - Google Chrome", ""},
+                 Win{"google-chrome", "google-chrome", "Some video about work - YouTube - Google Chrome", ""},
+                 Win{"org.kde.konsole", "org.kde.konsole", "~ : bash — Konsole", ""},
+             }) {
+            const AppRule *r = DeckStore::matchAppRule(p.apps, w.desktop, w.cls, w.title);
+            QVERIFY2((r ? r->page : QString()) == QString::fromLatin1(w.page), qPrintable(QString("%1 / %2: %3").arg(w.desktop, w.title, r ? r->page : "(no rule)")));
+        }
+    }
     void theObsPresetsHoldNoConnectionAndNoSecret()
     {
         for (const QString &id : obsPresets()) {

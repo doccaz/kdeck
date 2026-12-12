@@ -32,7 +32,8 @@ Depends: ${shlibs:Depends}, ${misc:Depends},
          qml6-module-org-kde-kirigami,
          qml6-module-org-kde-kcmutils,
          qml6-module-org-kde-iconthemes
-Recommends: plasma-workspace, qt6-image-formats-plugins
+Recommends: plasma-workspace, qt6-image-formats-plugins,
+            wireplumber, pulseaudio-utils
 Description: Pages, key actions and OBS Studio control for the Ulanzi D200
  KDeck adds a "Streamdeck" page to System Settings and a tray daemon that
  drives the Ulanzi D200 stream controller: pages of keys with your own labels

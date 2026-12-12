@@ -79,6 +79,10 @@ Recommends:     qt6-qtimageformats
 Recommends:     plasma-workspace
 Recommends:     kwin
 %endif
+# the microphone and speaker mute keys run wpctl (WirePlumber's tool); pactl (pulseaudio-utils, which PipeWire's pulse server answers) tells KDeck at once
+# when something else changes the mute
+Recommends:     wireplumber
+Recommends:     pulseaudio-utils
 
 %description
 KDeck adds a "Streamdeck" page to System Settings and a tray daemon that drives

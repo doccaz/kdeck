@@ -31,8 +31,10 @@ All notable changes are listed here, newest first. The format follows
   theme's multi-coloured one. A test keeps every Home key of the ready-made profiles the same.
 
 ### Fixed
-- The Meetings profile's Meet page now also comes up for the installed Google Meet web app, whose window is titled just `Google Meet` (a browser tab is
-  `Meet - <code>`). A profile you added earlier needs the rule added on the Applications tab (window title contains `Google Meet`, page Google Meet).
+- The Meetings profile's pages now come up for what a real desktop reports: the installed Google Meet web app (a window titled just `Google Meet`; a tab is
+  `Meet - <code>`) and Slack in a browser (titles ending in `- Slack`), besides the Slack application. A profile you added earlier needs these rules on the
+  Applications tab (window title contains `Google Meet`, page Google Meet; window title contains `- Slack`, page Slack). A test runs the rules against window
+  forms recorded on a real desktop.
 - Loading a ready-made profile, and *Add pages*, dropped the profile's own per-application rules. They are kept now (Load keeps those that name its pages;
   Add pages puts them after yours, naming the pages under their new ids, and refuses when there is no room for them).
 - The daemon could send two updates to the deck closer together than the deck can take (it loses a key update that follows another by about 5 to 40 ms:
