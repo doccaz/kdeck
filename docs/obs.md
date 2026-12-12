@@ -66,6 +66,20 @@ large (more than 16384 pixels a side) or not a picture is refused.
 can crash it), a key pressed meanwhile says OBS is switching, and when OBS has finished KDeck reads its state again, so the keys of the
 new collection are right. A key may name a scene or input that only one collection has.
 
+## Two things OBS does that can look like a fault
+
+Both were seen on a real OBS Studio and are OBS's behaviour, not KDeck's.
+
+**Showing or hiding a source in Studio Mode.** With Studio Mode on, the scene you look at in OBS's preview is a *copy* of the live scene. A source key
+changes the source in that copy, so the live program (and the picture a viewer sees) follows only after the next transition: the key's state changes
+at once, the program does not. Changes of colour or filters show at once; showing and hiding things waits for the transition. With Studio Mode off the
+change is live immediately. A key that makes the Studio Mode transition (see above) is the way to send it.
+
+**The replay buffer saves where it started.** OBS gives the replay buffer the recording folder it has *when the buffer starts*. If you change the
+folder (Settings ▸ Output ▸ Recording) while it runs, *Save replay* keeps writing to the old one until the buffer is stopped and started again. *Save
+replay* does nothing, and OBS says so, while the buffer is not running: start it first with the replay buffer key (the amber **REPLAY** strip shows
+that it is).
+
 ## Showing what OBS is doing on the keys
 
 Give a key that controls OBS a **second look** (Look tabs in the key editor: *Look 2*). The key shows look 2 while that is on and look 1

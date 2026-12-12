@@ -2,13 +2,18 @@
 IconName=kdeck
 Name=KDeck
 Comment=Ulanzi D200 stream controller
+Comment[pt_BR]=Controlador de transmissão Ulanzi D200
 
 [Event/deviceconnected]
 Name=Device connected
+Name[pt_BR]=Dispositivo conectado
 Comment=The Ulanzi device was detected
+Comment[pt_BR]=O dispositivo Ulanzi foi detectado
 Action=Popup
 
 [Event/devicedisconnected]
 Name=Device disconnected
+Name[pt_BR]=Dispositivo desconectado
 Comment=The Ulanzi device was removed or lost connection
+Comment[pt_BR]=O dispositivo Ulanzi foi removido ou perdeu a conexão
 Action=Popup

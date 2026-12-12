@@ -2,12 +2,14 @@
     "KPlugin": {
         "Authors": [ { "Name": "KDeck contributors" } ],
         "Description": "Configure your Ulanzi Stream Deck D200",
+        "Description[pt_BR]": "Configure o seu Ulanzi Stream Deck D200",
         "Icon": "kdeck",
         "License": "GPL-2.0-only OR GPL-3.0-only",
         "Name": "Streamdeck",
         "Version": "0.6.1"
     },
     "X-KDE-Keywords": "kdeck,ulanzi,d200,stream deck,macro pad,deck,keys",
+    "X-KDE-Keywords[pt_BR]": "kdeck,ulanzi,d200,stream deck,macro,deck,teclas,transmissão",
     "X-KDE-ServiceTypes": [ "KCModule" ],
     "X-KDE-System-Settings-Parent-Category": "input-devices",
     "X-KDE-Weight": 60

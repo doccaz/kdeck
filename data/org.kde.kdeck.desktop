@@ -2,7 +2,9 @@
 Type=Application
 Name=KDeck
 GenericName=Stream Controller Daemon
+GenericName[pt_BR]=Serviço do controlador de transmissão
 Comment=Tray icon and background service for the Ulanzi D200 stream controller
+Comment[pt_BR]=Ícone da bandeja e serviço em segundo plano para o controlador de transmissão Ulanzi D200
 Exec=kdeck-daemon
 Icon=kdeck
 Terminal=false

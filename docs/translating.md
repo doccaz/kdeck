@@ -71,11 +71,16 @@ daemon's command line help, and the texts that the code behind them hands to the
   text, and a person who reads the deck in another language often wants the labels of a key in English (they are the names of programs and
   OBS actions): a translator who wants them otherwise retitles the keys in the panel, or ships a profile of their own. A decision, not a gap.
 
-- the **words on badges** (REC, LIVE, PVW, ON, MUTED, REPLAY): they are the marks of broadcast and recording equipment, the same in every
+- the **words on badges** (REC, LIVE, PVW, ON, IN USE, MUTED, REPLAY): they are the marks of broadcast and recording equipment, the same in every
   language, and `src/store/keybadge.cpp` draws them into the key's picture. (The labels of the editor's badge controls are translated.)
 
-Not translated yet, and not decided either: the desktop entry, the notification names (`kdeck.notifyrc`), the AppStream metadata and the
-documents.
+**Translated in the files themselves** (not through the catalogue, because the desktop, KDE's notification system and the software centres read them
+directly): the desktop entry (`data/org.kde.kdeck.desktop`) and the notification names and descriptions (`data/kdeck.notifyrc`) have `Key[pt_BR]=`
+lines; the panel's plugin file (`src/kcm/kcm_kdeck.json`) has `"Description[pt_BR]"` and `"X-KDE-Keywords[pt_BR]"` (the module's name, *Streamdeck*, is a
+name and stays); and the AppStream metadata (`data/org.kde.kdeck.metainfo.xml`) has an `xml:lang="pt_BR"` twin after each `<summary>`, `<p>` and `<li>`.
+`tst_translations` fails if one of them has no Brazilian Portuguese. A new language adds its own line or twin next to each.
+
+Left in English: the systemd unit's description (systemd does not translate units) and the documents (`README.md`, `docs/`, the changelog).
 
 When a message needs a number or a name, write it as `%1`, `%2` in one whole sentence (`i18n("Could not run %1", program)`) rather than
 gluing pieces of English together: word order differs between languages. `tests/tst_translations.cpp` checks, with a catalog made

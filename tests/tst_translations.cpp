@@ -227,6 +227,41 @@ private Q_SLOTS:
         QVERIFY(pot.contains("#: src/actions/action.cpp"));
         QVERIFY(pot.contains("#: src/actions/actionengine.cpp"));
     }
+    // The files that are not compiled from the sources carry their Brazilian Portuguese inline (a [pt_BR] key, or xml:lang in AppStream). Each text
+    // that a person can read must have one, so that a new entry cannot go in without it.
+    static QByteArray sourceFile(const QString &relative)
+    {
+        QFile f(QStringLiteral(SOURCE_DIR "/") + relative);
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    }
+    void theDesktopEntryAndTheNotificationNamesAreTranslated()
+    {
+        const QStringList lines = QString::fromUtf8(sourceFile(QStringLiteral("data/org.kde.kdeck.desktop"))).split(QLatin1Char('\n'));
+        for (const QString &key : {QStringLiteral("GenericName"), QStringLiteral("Comment")}) {
+            QVERIFY2(lines.filter(QRegularExpression(QStringLiteral("^%1=").arg(key))).size() == 1, qPrintable(key));
+            QVERIFY2(lines.filter(QRegularExpression(QStringLiteral("^%1\\[pt_BR\\]=.+").arg(key))).size() == 1, qPrintable(key + " has no pt_BR"));
+        }
+        // every Name= and Comment= of the notification file has its pt_BR line
+        const QStringList rc = QString::fromUtf8(sourceFile(QStringLiteral("data/kdeck.notifyrc"))).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        for (const QString &key : {QStringLiteral("Name"), QStringLiteral("Comment")}) {
+            const int plain = rc.filter(QRegularExpression(QStringLiteral("^%1=").arg(key))).size();
+            QVERIFY(plain >= 3);
+            // (the application's own Name=KDeck is a name: it has no translation, and every event's has)
+            QCOMPARE(rc.filter(QRegularExpression(QStringLiteral("^%1\\[pt_BR\\]=.+").arg(key))).size(), key == QLatin1String("Name") ? plain - 1 : plain);
+        }
+    }
+    void thePanelsPluginAndTheAppStreamMetadataAreTranslated()
+    {
+        const QByteArray json = sourceFile(QStringLiteral("src/kcm/kcm_kdeck.json"));
+        QVERIFY(json.contains("\"Description[pt_BR]\""));
+        QVERIFY(json.contains("\"X-KDE-Keywords[pt_BR]\""));
+        const QString xml = QString::fromUtf8(sourceFile(QStringLiteral("data/org.kde.kdeck.metainfo.xml")));
+        for (const QString &tag : {QStringLiteral("summary"), QStringLiteral("p"), QStringLiteral("li")}) {
+            const int plain = QRegularExpression(QStringLiteral("<%1>").arg(tag)).globalMatch(xml).isValid() ? int(xml.count(QStringLiteral("<%1>").arg(tag))) : 0;
+            QVERIFY2(plain >= 1, qPrintable(tag));
+            QCOMPARE(int(xml.count(QStringLiteral("<%1 xml:lang=\"pt_BR\">").arg(tag))), plain); // each text has its translation next to it
+        }
+    }
     void theEditorsTextsAreInTheTemplate()
     {
         const QString pot = potOf("editor.pot");

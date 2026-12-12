@@ -5,6 +5,12 @@ All notable changes are listed here, newest first. The format follows
 
 ## [Unreleased]
 
+### Added
+- Brazilian Portuguese for the files the desktop reads directly: the desktop entry, the notification names (`kdeck.notifyrc`), the panel's plugin
+  description and keywords, and the AppStream summary and description (software centres). `tst_translations` fails if one of them loses its translation.
+- `docs/obs.md` explains two things OBS does that can look like a fault: showing or hiding a source in Studio Mode reaches the program only after the next
+  transition, and the replay buffer saves to the folder it had when it started.
+
 ## [0.6.1] - 2026-12-11
 
 ### Changed
