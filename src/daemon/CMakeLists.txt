@@ -4,7 +4,7 @@
 # OBS Studio's WebSocket server (obs-websocket v5, built into OBS 28+) is reached with Qt's own WebSocket client.
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS WebSockets)
 
-add_library(kdeck_daemoncore STATIC obsclient.h obsclient.cpp obssettings.h obssettings.cpp obsactions.h obsactions.cpp deckmanager.h deckmanager.cpp deckservice.h deckservice.cpp deckdbus.h deckdbus.cpp deckactions.h deckactions.cpp navigator.h navigator.cpp desktopnotifier.h desktopnotifier.cpp systemstats.h systemstats.cpp kwintracker.h kwintracker.cpp klipperclipboard.h klipperclipboard.cpp errornotifier.h errornotifier.cpp)
+add_library(kdeck_daemoncore STATIC obsclient.h obsclient.cpp obssettings.h obssettings.cpp obsactions.h obsactions.cpp audioactions.h audioactions.cpp deckmanager.h deckmanager.cpp deckservice.h deckservice.cpp deckdbus.h deckdbus.cpp deckactions.h deckactions.cpp navigator.h navigator.cpp desktopnotifier.h desktopnotifier.cpp systemstats.h systemstats.cpp kwintracker.h kwintracker.cpp klipperclipboard.h klipperclipboard.cpp errornotifier.h errornotifier.cpp)
 target_include_directories(kdeck_daemoncore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(kdeck_daemoncore PUBLIC kdeck_store kdeck_core kdeck_actions Qt6::DBus Qt6::Gui Qt6::WebSockets)
 set_target_properties(kdeck_daemoncore PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -41,6 +41,17 @@ configure_file(${CMAKE_SOURCE_DIR}/data/kdeck-daemon.service.in ${CMAKE_BINARY_D
 install(FILES ${CMAKE_BINARY_DIR}/kdeck-daemon.service DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR})
 install(FILES ${CMAKE_SOURCE_DIR}/data/icons/kdeck.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps)
 install(FILES ${CMAKE_SOURCE_DIR}/data/icons/kdeck-symbolic.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/symbolic/apps)
+# The icons the ready-made profiles use for their keys, as theme icons named kdeck.<name>: glyphs (data/icons/keys) and the marks of programs
+# (data/icons/logos: trademarks of their owners, see LICENSES/LicenseRef-Trademark-Logo.txt).
+# The names are kdeck.<name> with no dash in them (kdeck.obs_studio): the desktop's icon loader falls back from a name with a dash to the part before it
+# (kdeck-obs-studio -> kdeck-obs -> kdeck, which is KDeck's own icon), so a missing icon would show the application's icon instead of the next name of a chain.
+foreach(name mic speakers camera hand leave headset home)
+    install(FILES ${CMAKE_SOURCE_DIR}/data/icons/keys/${name}.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/actions RENAME kdeck.${name}.svg)
+endforeach()
+foreach(name obs-studio obs-folder google-meet microsoft-teams slack)
+    string(REPLACE "-" "_" id ${name})
+    install(FILES ${CMAKE_SOURCE_DIR}/data/icons/logos/${name}.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps RENAME kdeck.${id}.svg)
+endforeach()
 # The control channel is a hidraw node; this lets the person at the machine open it.
 set(KDECK_UDEV_RULES_DIR "${CMAKE_INSTALL_PREFIX}/lib/udev/rules.d" CACHE PATH "Where the udev rule for the D200 is installed")
 install(FILES ${CMAKE_SOURCE_DIR}/data/70-ulanzi-d200.rules DESTINATION ${KDECK_UDEV_RULES_DIR})

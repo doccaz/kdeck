@@ -978,6 +978,44 @@ private Q_SLOTS:
         QVERIFY(e.setKeyObsAction(3, "obs-replaybuffer", {}, {}).isEmpty());
         QVERIFY(e.setKeyCycle(3, true).contains("OBS"));
     }
+    // --- the system's audio keys ----------------------------------------------------------------------------------------------------
+    void aKeyCanMuteTheMicrophoneOrTheSpeakersAndTheEditorReadsItBack()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyAction(3, "audio-micmute", "", false, 1).isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 3)->action->type, Action::Audio);
+        QCOMPARE(keyOf(e.profile(), "a", 3)->action->audioOp, Action::AudioMicMute);
+        QCOMPARE(role(e.keys(), 3, "kind").toString(), QString("audio-micmute"));
+        QVERIFY(e.setKeyAction(3, "audio-speakermute", "left over text", false, 1).isEmpty()); // there is no text for it: dropped
+        QCOMPARE(keyOf(e.profile(), "a", 3)->action->audioOp, Action::AudioSpeakerMute);
+        QCOMPARE(role(e.keys(), 3, "kind").toString(), QString("audio-speakermute"));
+        QCOMPARE(role(e.keys(), 3, "actionText").toString(), QString()); // nothing to type
+        QVERIFY(e.setKeyAction(4, "audio-micmute", "", false, 1, 1).isEmpty()); // on the long press too
+        QVERIFY(DeckStore::parseProfile(DeckStore::serializeProfile(e.profile())).ok());
+        QVERIFY(!e.setKeyAction(3, "audio-volume", "", false, 1).isEmpty()); // not one of ours
+        QVERIFY(!e.setKeyAction(3, "audio-", "", false, 1).isEmpty());
+        QCOMPARE(keyOf(e.profile(), "a", 3)->action->audioOp, Action::AudioSpeakerMute); // refused edits change nothing
+        QVERIFY(e.setKeyAction(3, "none", "", false, 1).isEmpty());
+        QVERIFY(!keyOf(e.profile(), "a", 3)); // a key with nothing on it is not kept
+    }
+    void aKeyThatMutesTheSystemShowsItsStateSoItCannotAlsoCycle()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.setKeyText(3, "Mic").isEmpty());
+        QCOMPARE(e.addKeyLook(3), 1);
+        QVERIFY(e.setKeyCycle(3, true).isEmpty());
+        const QString why = e.setKeyAction(3, "audio-micmute", "", false, 1);
+        QVERIFY2(!why.isEmpty() && why.contains("state"), qPrintable(why));
+        QVERIFY(!keyOf(e.profile(), "a", 3)->action);
+        QVERIFY(e.setKeyAction(3, "audio-micmute", "", false, 1, 1).isEmpty()); // the long press shows nothing
+        QVERIFY(e.setKeyCycle(3, false).isEmpty());
+        QVERIFY(e.setKeyAction(3, "audio-micmute", "", false, 1).isEmpty());
+        const QString why2 = e.setKeyCycle(3, true);
+        QVERIFY2(!why2.isEmpty() && why2.contains("state"), qPrintable(why2));
+        QVERIFY(!keyOf(e.profile(), "a", 3)->cycle);
+    }
     void aKeyThatControlsObsAndACyclingKeyAreNotTheSameKey()
     {
         ProfileEditor e;
@@ -1421,6 +1459,60 @@ private Q_SLOTS:
         QVERIFY2(e.loadPreset("p").isEmpty(), "load");
         QVERIFY(e.profile().apps.isEmpty());
         QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+    }
+    // A profile that comes with rules of its own (the ready-made Meetings one has pages that appear by themselves) keeps them: they name its own pages.
+    // The rules of the profile that was there are gone with its pages.
+    void aPresetKeepsItsOwnRulesWhenLoadedAndTheOldOnesGo()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "p", R"({"version":2,"start":"one","pages":[{"id":"one"},{"id":"two"}],
+            "apps":[{"app":"slack","page":"two"},{"title":"Meet - ","page":"one"}]})");
+        DeckProfile p = baseProfile();
+        p.apps = {{"org.kde.kdenlive", {}, "b"}};
+        ProfileEditor e;
+        e.setBase(p);
+        e.setPresetStore(PresetStore({d.path()}));
+        QVERIFY2(e.loadPreset("p").isEmpty(), "load");
+        QCOMPARE(e.profile().apps.size(), 2);
+        QCOMPARE(e.profile().apps[0].app, QString("slack"));
+        QCOMPARE(e.profile().apps[0].page, QString("two"));
+        QCOMPARE(e.profile().apps[1].title, QString("Meet - "));
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+    }
+    void addedPagesBringTheirRulesAfterTheUsersAndFollowThePagesNewIds()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "p", R"({"version":2,"start":"a","pages":[{"id":"a"},{"id":"z"}],
+            "apps":[{"app":"slack","page":"a"},{"title":"Teams","page":"z"}]})");
+        DeckProfile p = baseProfile(); // has a page "a" already: the new one becomes "a-2"
+        p.apps = {{"firefox", {}, "b"}};
+        ProfileEditor e;
+        e.setBase(p);
+        e.setPresetStore(PresetStore({d.path()}));
+        QVERIFY2(e.addPreset("p").isEmpty(), "add");
+        QCOMPARE(e.profile().apps.size(), 3);
+        QCOMPARE(e.profile().apps[0].app, QString("firefox")); // theirs first, and unchanged
+        QCOMPARE(e.profile().apps[0].page, QString("b"));
+        QCOMPARE(e.profile().apps[1].app, QString("slack"));
+        QCOMPARE(e.profile().apps[1].page, QString("a-2")); // the page it names is the added one, under its new id
+        QCOMPARE(e.profile().apps[2].title, QString("Teams"));
+        QCOMPARE(e.profile().apps[2].page, QString("z"));
+        QVERIFY(DeckStore::parseProfile(e.toJson().toUtf8()).ok());
+    }
+    void addingRulesThatDoNotFitIsRefusedAndChangesNothing()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "p", R"({"version":2,"pages":[{"id":"n"}],"apps":[{"app":"slack","page":"n"}]})");
+        DeckProfile p = baseProfile();
+        for (int i = 0; i < DeckStore::MaxAppRules; ++i)
+            p.apps.append({QString("app%1").arg(i), {}, "a"});
+        ProfileEditor e;
+        e.setBase(p);
+        e.setPresetStore(PresetStore({d.path()}));
+        const QString why = e.addPreset("p");
+        QVERIFY2(why.contains("rules"), qPrintable(why));
+        QCOMPARE(e.profile().pages.size(), 3); // nothing was added
+        QCOMPARE(e.profile().apps.size(), DeckStore::MaxAppRules);
     }
     // --- per-application rules: the editing side ------------------------------------------------------
     void aRuleIsAddedForTheChosenPageAndTheListFollows()
@@ -1956,6 +2048,38 @@ private Q_SLOTS:
         }
         QCOMPARE(p.pages[3].name, QString("New A")); // the order of the profile is kept
         QCOMPARE(p.pages[4].name, QString("New A2"));
+    }
+    // --- the folder key's picture: the profile's own, when it has one -------------------------------------------------------------------
+    void theFolderKeyShowsTheProfilesOwnIconWhenItHasOneAndTheThemesFolderOtherwise()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "withicon", R"({"version":2,"name":"Logo","icon":"theme:kdeck.obs_folder|folder","pages":[{"id":"x","keys":[{"index":0,"text":"X0"}]}]})");
+        writePreset(d.path(), "plain", R"({"version":2,"name":"Plain","pages":[{"id":"y","keys":[{"index":0,"text":"Y0"}]}]})");
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setPresetStore(PresetStore({d.path()}));
+        QVERIFY2(e.addPreset("withicon", true).isEmpty(), "add 1");
+        QVERIFY2(e.addPreset("plain", true).isEmpty(), "add 2");
+        const DeckPage *first = e.profile().page("a");
+        const DeckKeySpec *logo = nullptr, *plain = nullptr;
+        for (const DeckKeySpec &k : first->keys) {
+            logo = k.text == "Logo" ? &k : logo;
+            plain = k.text == "Plain" ? &k : plain;
+        }
+        QVERIFY(logo && plain);
+        QCOMPARE(logo->iconPath, QString("theme:kdeck.obs_folder|folder"));
+        QCOMPARE(plain->iconPath, QString("theme:folder")); // as before
+    }
+    void aProfileLoadedForItselfDoesNotKeepTheIconOfAFolderKey()
+    {
+        QTemporaryDir d;
+        writePreset(d.path(), "p", R"({"version":2,"icon":"theme:kdeck.obs_folder","pages":[{"id":"x"}]})");
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        e.setPresetStore(PresetStore({d.path()}));
+        QVERIFY2(e.loadPreset("p").isEmpty(), "load");
+        QVERIFY(e.profile().icon.isEmpty()); // it describes the preset, not the person's file (like its name and description)
+        QVERIFY(!QJsonDocument::fromJson(e.toJson().toUtf8()).object().contains("icon"));
     }
     // --- ... with a key for them on the page shown first -------------------------------------------------------------------------
     void aKeyThatOpensTheNewPagesAsAFolderCanBePutOnThePageShownFirst()

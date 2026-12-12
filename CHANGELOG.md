@@ -5,17 +5,31 @@ All notable changes are listed here, newest first. The format follows
 
 ## [Unreleased]
 
-### Fixed
-- The daemon could send two updates to the deck closer together than the deck can take (it loses a key update that follows another by about 5 to 40 ms:
-  measured). Now the gap of 100 ms is kept between all of them: a key coming back from its highlight, an edit that was already waiting, the rest of a
-  page when a key is pressed during its wipe, and the columns of a wipe (a transition time under 100 ms is now 100 ms). Found with a test that models such a
-  deck. It is not known whether this was the cause of a key seen once stuck on its old text until Apply: that did not come back on the deck.
-
 ### Added
+- **Mute the system's microphone or speakers** with a key (`{"type": "audio", "op": "micmute"}` or `"speakermute"`; *Microphone: mute or unmute* in the
+  key editor). It acts on the default device through PipeWire (`wpctl`), so it works for every program at once, whichever window has the focus, and the
+  key shows the state (give it a second look, for instance the MUTED badge) and follows a mute made elsewhere (`pactl subscribe`). The daemon looks at the
+  sound system only while a key uses it. See [docs/meetings.md](docs/meetings.md).
+- A ready-made **Meetings** profile: the two mute keys, and pages for Google Meet, Microsoft Teams and Slack with their own keyboard shortcuts that come up
+  by themselves when the call's window has the focus (rules by window title or application).
 - Brazilian Portuguese for the files the desktop reads directly: the desktop entry, the notification names (`kdeck.notifyrc`), the panel's plugin
   description and keywords, and the AppStream summary and description (software centres). `tst_translations` fails if one of them loses its translation.
 - `docs/obs.md` explains two things OBS does that can look like a fault: showing or hiding a source in Studio Mode reaches the program only after the next
   transition, and the replay buffer saves to the folder it had when it started.
+
+- **Proper icons for the ready-made profiles.** KDeck now installs its own theme icons (named `kdeck.mic`, `kdeck.obs_studio` ...: no dash, so the desktop's icon fallback cannot replace one that is missing with KDeck's own icon): a consistent set of glyphs (microphone, speakers, camera, raised
+  hand, hang-up, headset, home; Google's Material Symbols, Apache-2.0) and the marks of OBS Studio, Google Meet, Microsoft Teams and Slack (trademarks of
+  their owners, public-domain artwork; see `docs/icons.md` and `LICENSES/LicenseRef-Trademark-Logo.txt`). The Meetings profile uses them; its Home has a logo
+  per program that shows the program's keys and, held, opens it. A profile can name the picture of the folder key that *Add pages* makes for it
+  (`"icon"`): the OBS profiles have a folder with the OBS mark on it (`kdeck.obs_folder`) and Meetings a headset, instead of the generic folder.
+
+### Fixed
+- Loading a ready-made profile, and *Add pages*, dropped the profile's own per-application rules. They are kept now (Load keeps those that name its pages;
+  Add pages puts them after yours, naming the pages under their new ids, and refuses when there is no room for them).
+- The daemon could send two updates to the deck closer together than the deck can take (it loses a key update that follows another by about 5 to 40 ms:
+  measured). Now the gap of 100 ms is kept between all of them: a key coming back from its highlight, an edit that was already waiting, the rest of a
+  page when a key is pressed during its wipe, and the columns of a wipe (a transition time under 100 ms is now 100 ms). Found with a test that models such a
+  deck. It is not known whether this was the cause of a key seen once stuck on its old text until Apply: that did not come back on the deck.
 
 ## [0.6.1] - 2026-12-11
 

@@ -11,6 +11,7 @@
 // Makes the keys of the deck do things: key events from the service go to the ActionEngine, the engine's
 // bindings follow the settings, and whatever is held is let go when the device goes away or the daemon stops.
 // Page keys (next, prev, folder...) are handled here too: they move the deck and never reach the engine.
+class AudioActions;
 class ObsActions;
 
 class DeckActions : public QObject
@@ -20,6 +21,8 @@ public:
     DeckActions(DeckService *service, InputSender *sender, QObject *parent = nullptr);
     // Where the keys' OBS actions go. Not owned; without it an OBS key reports that OBS control is not set up.
     void setObsActions(ObsActions *obs);
+    // Where the keys' audio actions (mute the microphone or the speakers) go. Not owned; without it such a key reports that audio control is not set up.
+    void setAudioActions(AudioActions *audio);
 
     ActionEngine *engine() { return &m_engine; }
     KeyGestures *gestures() { return &m_gestures; } // its times can be changed (tests)

@@ -5,6 +5,7 @@
 #include "deckactions.h"
 #include "deckworld.h"
 #include "fakeobs.h"
+#include "audioactions.h"
 #include "obsactions.h"
 
 #include <QImage>
@@ -14,6 +15,24 @@
 #include <linux/input-event-codes.h>
 
 namespace {
+
+// The sound system, as a stand-in: what it is doing and whether it answers.
+struct StandInAudio : AudioBackend {
+    bool muted = false, fails = false;
+    int toggles = 0;
+    void read(Target, Reply r) override { r(true, muted, QString()); }
+    void toggle(Target, Reply r) override
+    {
+        ++toggles;
+        if (fails) {
+            r(false, false, "no sound system");
+            return;
+        }
+        muted = !muted;
+        r(true, muted, QString());
+    }
+    void watch(bool) override {}
+};
 
 struct FakeSender : InputSender {
     bool up = true;
@@ -284,6 +303,54 @@ private Q_SLOTS:
         connectDevice();
         tap(0);
         QVERIFY(actions->error().contains("OBS"));
+    }
+
+    // --- audio keys (mute the microphone or the speakers) ----------------------------------------------------------------------------
+    DeckProfile audioKeyProfile()
+    {
+        DeckProfile p = DeckStore::defaultProfile();
+        DeckPage a;
+        a.id = "a";
+        DeckKeySpec k;
+        k.index = 0;
+        k.text = "Mic";
+        k.action = Action::fromAudio(Action::AudioMicMute);
+        k.looks.append(KeyFace());
+        a.keys = {k};
+        p.pages = {a};
+        p.start = "a";
+        return p;
+    }
+    void anAudioKeyPressedOnTheDeckMutesAndShowsItAndAFailureIsReported()
+    {
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), audioKeyProfile()));
+        StandInAudio audio;
+        AudioActions audioActions(svc, &audio);
+        actions->setAudioActions(&audioActions);
+        connectDevice();
+        tap(0);
+        QTRY_COMPARE(audio.toggles, 1);
+        QVERIFY(audio.muted);
+        QVERIFY(actions->error().isEmpty());
+        QVERIFY(sender.events.isEmpty()); // nothing was typed or clicked
+        QTRY_COMPARE(svc->keyLook("a", 0), 1);
+        audio.fails = true;
+        tap(0);
+        QTRY_COMPARE(actions->error(), QString("no sound system"));
+        QCOMPARE(svc->keyLook("a", 0), 1); // the key did not change
+    }
+    void anAudioKeyAfterTheAudioPartIsGoneSaysSoAndWithoutItNotSetUp()
+    {
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), audioKeyProfile()));
+        connectDevice();
+        tap(0);
+        QVERIFY2(actions->error().contains("not set up"), qPrintable(actions->error()));
+        StandInAudio audio;
+        auto *audioActions = new AudioActions(svc, &audio);
+        actions->setAudioActions(audioActions);
+        delete audioActions;
+        tap(0);
+        QVERIFY2(actions->error().contains("not available"), qPrintable(actions->error()));
     }
 
     // --- long press and double press ---------------------------------------------------------------------------

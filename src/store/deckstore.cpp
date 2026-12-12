@@ -222,8 +222,10 @@ bool parseKeys(const QJsonArray &array, QList<DeckKeySpec> *out, QString *err)
                 *err = QStringLiteral("key %1: cycle needs at least one more look").arg(spec.index);
                 return false;
             }
-            if (spec.cycle && spec.action && spec.action->type == Action::Obs && Action::obsShowsState(spec.action->obsOp)) {
-                *err = QStringLiteral("key %1: a key that controls OBS shows OBS's state, so it cannot also cycle through its looks").arg(spec.index);
+            if (spec.cycle && spec.action && spec.action->showsState()) {
+                *err = spec.action->type == Action::Audio
+                    ? QStringLiteral("key %1: a key that mutes the microphone or the speakers shows their state, so it cannot also cycle through its looks").arg(spec.index)
+                    : QStringLiteral("key %1: a key that controls OBS shows OBS's state, so it cannot also cycle through its looks").arg(spec.index);
                 return false;
             }
         }
@@ -855,12 +857,18 @@ DeckStore::ProfileResult DeckStore::parseProfile(const QByteArray &json)
             || !parseLabelInset(o, &r.profile.labelInset, &err)
             || !parseFeedback(o, &r.profile.feedback, &err))
             return fail(err);
-        for (const char *key : {"name", "description"}) {
+        for (const char *key : {"name", "description", "icon"}) {
             if (!o.contains(QLatin1String(key)))
                 continue;
             if (!o[QLatin1String(key)].isString())
                 return fail(QStringLiteral("%1 must be a string").arg(QLatin1String(key)));
-            (QLatin1String(key) == QLatin1String("name") ? r.profile.name : r.profile.description) = o[QLatin1String(key)].toString();
+            const QString value = o[QLatin1String(key)].toString();
+            if (QLatin1String(key) == QLatin1String("name"))
+                r.profile.name = value;
+            else if (QLatin1String(key) == QLatin1String("description"))
+                r.profile.description = value;
+            else
+                r.profile.icon = value;
         }
         if (o.contains(QLatin1String("wrap"))) {
             if (!o[QLatin1String("wrap")].isBool())
@@ -965,6 +973,8 @@ QByteArray DeckStore::serializeProfile(const DeckProfile &p)
         root.insert(QStringLiteral("name"), p.name);
     if (!p.description.isEmpty())
         root.insert(QStringLiteral("description"), p.description);
+    if (!p.icon.isEmpty())
+        root.insert(QStringLiteral("icon"), p.icon);
     root.insert(QStringLiteral("brightness"), p.brightness);
     root.insert(QStringLiteral("labelStyle"), styleToJson(p.labelStyle));
     root.insert(QStringLiteral("largeCell"), largeCellName(p.largeCell));

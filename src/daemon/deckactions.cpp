@@ -3,6 +3,7 @@
 
 #include "deckactions.h"
 
+#include "audioactions.h"
 #include "desktopnotifier.h"
 #include "obsactions.h"
 
@@ -20,6 +21,20 @@ void DeckActions::setObsActions(ObsActions *obs)
             obs->run(action, std::move(done));
         else
             done(i18n("OBS control is not available"));
+    });
+}
+
+void DeckActions::setAudioActions(AudioActions *audio)
+{
+    if (!audio) {
+        m_engine.setAudioRunner(nullptr);
+        return;
+    }
+    m_engine.setAudioRunner([audio = QPointer<AudioActions>(audio)](const Action &action, std::function<void(const QString &)> done) {
+        if (audio)
+            audio->run(action, std::move(done));
+        else
+            done(i18n("Audio control is not available"));
     });
 }
 

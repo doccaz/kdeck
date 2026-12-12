@@ -836,6 +836,52 @@ private Q_SLOTS:
         QVERIFY2(engine->error().contains("OBS"), qPrintable(engine->error()));
         QCOMPARE(reported.size(), 1);
     }
+    // An Audio action is carried out by the daemon's audio runner: no input device, and the answer comes later, as for OBS.
+    void anAudioActionGoesToTheAudioRunnerAndItsFailureIsReported()
+    {
+        sender.up = false;
+        QList<Action> ran;
+        QList<std::function<void(const QString &)>> done;
+        engine->setAudioRunner([&](const Action &a, std::function<void(const QString &)> d) {
+            ran.append(a);
+            done.append(std::move(d));
+        });
+        bind({{4, *Action::fromAudio(Action::AudioMicMute)}});
+        QSignalSpy reported(engine, &ActionEngine::errorReported);
+        press(4);
+        QCOMPARE(ran.size(), 1);
+        QCOMPARE(ran[0].type, Action::Audio);
+        QCOMPARE(ran[0].audioOp, Action::AudioMicMute);
+        QVERIFY(engine->error().isEmpty());
+        release(4);
+        QCOMPARE(ran.size(), 1);
+        done[0]("wpctl could not be started");
+        QCOMPARE(engine->error(), QString("wpctl could not be started"));
+        QCOMPARE(reported.size(), 1);
+        press(4);
+        done[1](QString()); // the next success clears it
+        QVERIFY(engine->error().isEmpty());
+    }
+    void anAudioActionWithoutARunnerSaysSo()
+    {
+        sender.up = false; // no input device is needed either
+        bind({{4, *Action::fromAudio(Action::AudioSpeakerMute)}});
+        QSignalSpy reported(engine, &ActionEngine::errorReported);
+        press(4);
+        QVERIFY2(engine->error().contains("audio", Qt::CaseInsensitive), qPrintable(engine->error()));
+        QCOMPARE(reported.size(), 1);
+    }
+    void anAudioAnswerAfterTheEngineIsGoneIsIgnored()
+    {
+        std::function<void(const QString &)> done;
+        engine->setAudioRunner([&](const Action &, std::function<void(const QString &)> d) { done = std::move(d); });
+        bind({{4, *Action::fromAudio(Action::AudioMicMute)}});
+        press(4);
+        QVERIFY(done);
+        delete engine;
+        engine = nullptr;
+        done("late");
+    }
     void anObsAnswerAfterTheEngineIsGoneIsIgnored()
     {
         std::function<void(const QString &)> done;

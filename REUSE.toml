@@ -22,6 +22,46 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 KDeck contributors"
 SPDX-License-Identifier = "CC0-1.0"
 
+# The glyphs for the keys (data/icons/keys) are Google's Material Symbols (rounded, filled), under the Apache License 2.0, recoloured light for the black keys.
+[[annotations]]
+path = ["data/icons/keys/*.svg"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Google LLC"
+SPDX-License-Identifier = "Apache-2.0"
+
+# The logos of the programs the ready-made profiles control (data/icons/logos): trademarks of their owners, with artwork that is public domain; see
+# LICENSES/LicenseRef-Trademark-Logo.txt and docs/icons.md.
+[[annotations]]
+path = ["data/icons/logos/obs-studio.svg"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "OBS Project (logo by Hugh Bailey)"
+SPDX-License-Identifier = "LicenseRef-Trademark-Logo"
+
+# The folder with the OBS mark on it combines the Material folder (Apache-2.0) and the OBS mark.
+[[annotations]]
+path = ["data/icons/logos/obs-folder.svg"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["Google LLC", "OBS Project (logo by Hugh Bailey)"]
+SPDX-License-Identifier = "Apache-2.0 AND LicenseRef-Trademark-Logo"
+
+[[annotations]]
+path = ["data/icons/logos/google-meet.svg"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Google LLC"
+SPDX-License-Identifier = "LicenseRef-Trademark-Logo"
+
+[[annotations]]
+path = ["data/icons/logos/microsoft-teams.svg"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Microsoft Corporation"
+SPDX-License-Identifier = "LicenseRef-Trademark-Logo"
+
+[[annotations]]
+path = ["data/icons/logos/slack.svg"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Slack Technologies, LLC"
+SPDX-License-Identifier = "LicenseRef-Trademark-Logo"
+
 # The packaging files are the packager's own.
 [[annotations]]
 path = ["packaging/**"]

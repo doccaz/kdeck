@@ -734,6 +734,24 @@ private Q_SLOTS:
             QVERIFY2(r.error.contains("large cell"), qPrintable(r.error));
         }
     }
+    // A profile (a ready-made one) may say what picture its folder key has when it is added as a folder: the same kind of string as a key's icon.
+    void aProfileMayHaveAnIconForItsFolderKeyAndItIsWrittenOnlyWhenSet()
+    {
+        const auto r = DeckStore::parseProfile(J("{'version':2,'icon':'theme:kdeck.obs_folder|folder','pages':[{'id':'a'}]}"));
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(r.profile.icon, QString("theme:kdeck.obs_folder|folder"));
+        const QJsonObject o = QJsonDocument::fromJson(DeckStore::serializeProfile(r.profile)).object();
+        QCOMPARE(o["icon"].toString(), QString("theme:kdeck.obs_folder|folder"));
+        const auto again = DeckStore::parseProfile(DeckStore::serializeProfile(r.profile));
+        QVERIFY(again.ok() && again.profile == r.profile);
+        const auto none = DeckStore::parseProfile(J("{'version':2,'pages':[{'id':'a'}]}"));
+        QVERIFY(none.ok() && none.profile.icon.isEmpty());
+        QVERIFY(!QJsonDocument::fromJson(DeckStore::serializeProfile(none.profile)).object().contains("icon")); // nothing is written that was not set
+        QVERIFY(!(r.profile == none.profile));
+        QVERIFY(!DeckStore::parseProfile(J("{'version':2,'icon':5,'pages':[{'id':'a'}]}")).ok());
+        const auto empty = DeckStore::parseProfile(J("{'version':2,'icon':'','pages':[{'id':'a'}]}")); // an empty one is none
+        QVERIFY(empty.ok() && empty.profile.icon.isEmpty());
+    }
     void gesturesAreReadInProfilesToo()
     {
         const auto r = DeckStore::parseProfile(
@@ -968,6 +986,15 @@ private Q_SLOTS:
     }
     // A key that controls OBS shows OBS's state (look 1 while it is on), so pressing it must not also move the look: the two would
     // fight, and the key would drift away from what OBS is doing.
+    void aKeyThatMutesTheSystemCannotAlsoCycle()
+    {
+        for (const char *op : {"micmute", "speakermute"}) {
+            const auto r = parseKey(J("{'index':3,'text':'x','looks':[{'text':'y'}],'cycle':true,'action':{'type':'audio','op':'") + op + J("'}}"));
+            QVERIFY2(!r.ok() && r.error.contains("key 3") && r.error.contains("cycle") && r.error.contains("state"), qPrintable(op + QString(": ") + r.error));
+            // without the cycling it is a key like another, with looks
+            QVERIFY(parseKey(J("{'index':3,'text':'x','looks':[{'badge':'muted'}],'action':{'type':'audio','op':'") + op + J("'}}")).ok());
+        }
+    }
     void aKeyThatControlsObsCannotAlsoCycle()
     {
         for (const char *op : {"record", "stream", "virtualcam", "studiomode"}) {

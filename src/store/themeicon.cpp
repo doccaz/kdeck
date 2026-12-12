@@ -53,10 +53,12 @@ QByteArray renderThemeIcon(const QString &spec, bool hasLabel)
     if (!qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
         return {};
     QIcon icon;
+    bool ours = false; // one of the icons KDeck ships (kdeck.<name>, data/icons): drawn for the black key, so never lightened
     for (const QString &name : themeIconNames(spec)) {
         const QIcon candidate = QIcon::fromTheme(name);
         if (!candidate.isNull()) {
             icon = candidate;
+            ours = name.startsWith(QLatin1String("kdeck."));
             break;
         }
     }
@@ -68,7 +70,7 @@ QByteArray renderThemeIcon(const QString &spec, bool hasLabel)
     if (glyph.isNull())
         return {};
     glyph = glyph.scaled(side, side, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-    if (isDarkMonochrome(glyph)) {
+    if (!ours && isDarkMonochrome(glyph)) {
         for (int y = 0; y < glyph.height(); ++y)
             for (int x = 0; x < glyph.width(); ++x) {
                 QColor c = glyph.pixelColor(x, y);

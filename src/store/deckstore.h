@@ -168,6 +168,7 @@ struct DeckProfile {
     QString start;         // the id of the page shown first
     QString name;          // optional: what a preset is called
     QString description;   // optional: what a preset is for
+    QString icon;          // optional: the picture of the folder key that Add pages makes for a preset (a key's icon string, e.g. "theme:kdeck-obs-studio|folder")
     bool wrap = false;     // do next/prev go round the ends? (otherwise they stop there)
     QList<AppRule> apps;   // per-application pages, see AppRule; written only when there are any
     bool operator==(const DeckProfile &o) const
@@ -175,7 +176,7 @@ struct DeckProfile {
         return brightness == o.brightness && labelStyle.toJson() == o.labelStyle.toJson() && largeCell == o.largeCell && largeCellPicture == o.largeCellPicture
             && largeCellText == o.largeCellText && largeCellTwelveHour == o.largeCellTwelveHour && largeCellLabelSize == o.largeCellLabelSize
             && labelInset == o.labelInset && feedback == o.feedback && pages == o.pages && start == o.start
-            && wrap == o.wrap && apps == o.apps && name == o.name && description == o.description;
+            && wrap == o.wrap && apps == o.apps && name == o.name && description == o.description && icon == o.icon;
     }
     const DeckPage *page(const QString &id) const;
     // The shared values plus one page's keys: what the manager and the action engine work with. An unknown id gives no keys.

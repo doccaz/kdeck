@@ -47,7 +47,7 @@ private Q_SLOTS:
         for (const PresetInfo &i : store.list())
             ids << i.id;
         ids.sort();
-        QCOMPARE(ids, (QStringList{"default", "notifications", "obs", "obs-clips", "obs-setups", "obs-studio-mode"}));
+        QCOMPARE(ids, (QStringList{"default", "meetings", "notifications", "obs", "obs-clips", "obs-setups", "obs-studio-mode"}));
         for (const PresetInfo &i : store.list()) {
             QVERIFY2(!i.name.isEmpty() && i.name != i.id, qPrintable(i.id)); // a real name
             QVERIFY2(i.description.size() > 20, qPrintable(i.id));
@@ -137,6 +137,14 @@ private Q_SLOTS:
                 available.insert(it.fileInfo().completeBaseName());
             }
         }
+        // and the icons KDeck itself ships, which the install puts in the theme as kdeck.<name> (data/icons/keys and data/icons/logos)
+        for (const char *sub : {"/keys", "/logos"}) {
+            QDirIterator it(QStringLiteral(KDECK_SOURCE_ICONS) + QString::fromLatin1(sub), {"*.svg"}, QDir::Files);
+            while (it.hasNext()) {
+                it.next();
+                available.insert(QStringLiteral("kdeck.") + it.fileInfo().completeBaseName().replace(QLatin1Char('-'), QLatin1Char('_')));
+            }
+        }
         for (const PresetInfo &i : store.list()) {
             const DeckProfile prof = load(i.id);
             for (const DeckPage &page : prof.pages)
@@ -223,13 +231,14 @@ private Q_SLOTS:
     }
     // The demo is the other ready-made profiles, kept in step with them: each folder holds the keys of its profile, as they are, except the
     // two cells that lead back (key 11 and the big cell), which the folder needs for itself.
-    // The OBS ones are left out on purpose (see the next test): they are chosen from the list of ready-made profiles.
+    // The OBS ones and the Meetings one are left out on purpose (see the next test): they have pages and rules of their own and are chosen from the
+    // list of ready-made profiles.
     void theFoldersOnHomeHoldTheOtherProfilesKeyForKey()
     {
         const QHash<QString, QString> folderOfPreset{{"notifications", "notes"}};
-        QStringList others; // every ready-made profile that is neither this one nor an OBS one is a folder on Home
+        QStringList others; // every ready-made profile that is neither this one, nor an OBS one, nor the Meetings one is a folder on Home
         for (const PresetInfo &i : PresetStore{{QStringLiteral(KDECK_SOURCE_PRESETS)}}.list())
-            if (i.id != QLatin1String("default") && !i.id.startsWith(QLatin1String("obs")))
+            if (i.id != QLatin1String("default") && i.id != QLatin1String("meetings") && !i.id.startsWith(QLatin1String("obs")))
                 others << i.id;
         others.sort();
         QStringList wanted = folderOfPreset.keys();
@@ -440,6 +449,104 @@ private Q_SLOTS:
                 const bool running = k.action->obsOp == Action::ObsRecord || k.action->obsOp == Action::ObsStream || k.action->obsOp == Action::ObsReplayBuffer;
                 QVERIFY2(k.looks[0].blink == running, qPrintable(where + ": only what is running flashes"));
             }
+        }
+    }
+    // --- the Meetings preset: Meet, Teams and Slack ------------------------------------------------------------------------------------
+    // The shortcuts are the programs' own, as their help pages list them (Meet: Ctrl+D microphone, Ctrl+E camera, Ctrl+Alt+H hand; Teams: Ctrl+Shift+M
+    // mute, K hand, H leave, O camera in the desktop apps; Slack huddles: Ctrl+Shift+H start or end, Ctrl+Shift+Space mute).
+    static const DeckKeySpec *presetKeyAt(const DeckProfile &p, const QString &page, int index)
+    {
+        for (const DeckPage &pg : p.pages)
+            if (pg.id == page)
+                for (const DeckKeySpec &k : pg.keys)
+                    if (k.index == index)
+                        return &k;
+        return nullptr;
+    }
+    void theMeetingsPresetPutsTheSystemMuteKeysOnEveryPageWithTheMutedBadge()
+    {
+        const DeckProfile p = load("meetings");
+        QCOMPARE(p.start, QString("meetings"));
+        QCOMPARE(p.pages.size(), 4);
+        for (const DeckPage &page : p.pages) {
+            const DeckKeySpec *mic = presetKeyAt(p, page.id, 0), *spk = presetKeyAt(p, page.id, 1);
+            QVERIFY2(mic && spk, qPrintable(page.id));
+            QVERIFY2(mic->action && mic->action->type == Action::Audio && mic->action->audioOp == Action::AudioMicMute, qPrintable(page.id));
+            QVERIFY2(spk->action && spk->action->type == Action::Audio && spk->action->audioOp == Action::AudioSpeakerMute, qPrintable(page.id));
+            for (const DeckKeySpec *k : {mic, spk}) {
+                QCOMPARE(k->lookCount(), 2); // the state: the key itself with the badge over it
+                QVERIFY2(k->looks[0].text.isEmpty() && k->looks[0].iconPath.isEmpty() && k->looks[0].badge == "muted" && !k->looks[0].blink, qPrintable(page.id));
+            }
+        }
+    }
+    void theMeetingsPresetSendsEachProgramsOwnShortcuts()
+    {
+        const DeckProfile p = load("meetings");
+        auto combo = [&p](const char *page, int index) {
+            const DeckKeySpec *k = presetKeyAt(p, QString::fromLatin1(page), index);
+            return k && k->action && k->action->type == Action::Keys ? k->action->keyText() : QString("(none)");
+        };
+        QCOMPARE(combo("meet", 2), QString("ctrl+e"));        // camera
+        QCOMPARE(combo("meet", 3), QString("ctrl+alt+h"));    // raise or lower the hand
+        QCOMPARE(combo("meet", 4), QString("ctrl+d"));        // the microphone, in Meet itself
+        QCOMPARE(combo("teams", 2), QString("ctrl+shift+o")); // camera (desktop apps)
+        QCOMPARE(combo("teams", 3), QString("ctrl+shift+k"));
+        QCOMPARE(combo("teams", 4), QString("ctrl+shift+m"));
+        QCOMPARE(combo("teams", 8), QString("ctrl+shift+h")); // leave, a key of its own away from the others
+        QCOMPARE(combo("slack", 2), QString("ctrl+shift+h")); // start or end a huddle
+        QCOMPARE(combo("slack", 3), QString("ctrl+shift+space"));
+    }
+    void theMeetingsPresetPagesComeUpByTheWindowAndEveryPageHasAWayBack()
+    {
+        const DeckProfile p = load("meetings");
+        QSet<QString> pagesOfRules;
+        bool slack = false, teams = false, meetDash = false, meetEnDash = false;
+        for (const AppRule &r : p.apps) {
+            QVERIFY(p.page(r.page));
+            pagesOfRules.insert(r.page);
+            slack |= r.app == "slack" && r.page == "slack";
+            teams |= r.title == "Microsoft Teams" && r.page == "teams";
+            meetDash |= r.title == "Meet - " && r.page == "meet";
+            meetEnDash |= r.title == QString::fromUtf8("Meet \u2013 ") && r.page == "meet";
+        }
+        QVERIFY(slack && teams && meetDash && meetEnDash);
+        QCOMPARE(pagesOfRules, (QSet<QString>{"slack", "teams", "meet"}));
+        // the home page goes to each of them by hand, and each of them comes back
+        for (const char *page : {"meet", "teams", "slack"}) {
+            const DeckKeySpec *home = presetKeyAt(p, QString::fromLatin1(page), 10);
+            QVERIFY2(home && home->nav && home->nav->op == NavAction::Goto && home->nav->page == "meetings", page);
+        }
+        QSet<QString> reached;
+        for (const DeckKeySpec &k : p.pages[0].keys)
+            if (k.nav && k.nav->op == NavAction::Goto)
+                reached.insert(k.nav->page);
+        QCOMPARE(reached, (QSet<QString>{"meet", "teams", "slack"}));
+    }
+    // The picture of the folder key that Add pages makes for a profile: the OBS profiles have a folder with OBS's mark, Meetings a headset (each with the theme's
+    // folder as the fallback, for an installation that has not got the icons).
+    void theObsProfilesHaveAFolderWithOBSsMarkForTheirFolderKeyAndMeetingsAHeadset()
+    {
+        for (const QString &id : obsPresets())
+            QCOMPARE(load(id).icon, QString("theme:kdeck.obs_folder|folder"));
+        QCOMPARE(load("meetings").icon, QString("theme:kdeck.headset|folder"));
+        QVERIFY(load("default").icon.isEmpty());
+    }
+    void theMeetingsHomeHasALogoPerProgramThatShowsItsKeysAndOpensItWhenHeld()
+    {
+        const DeckProfile p = load("meetings");
+        struct Want {
+            int index;
+            const char *page, *logo;
+            Action::Type heldType;
+            const char *target;
+        };
+        for (const Want &w : {Want{2, "meet", "kdeck.google_meet", Action::Open, "https://meet.google.com/"},
+                              Want{3, "teams", "kdeck.microsoft_teams", Action::Open, "https://teams.microsoft.com/"},
+                              Want{4, "slack", "kdeck.slack", Action::Launch, "slack"}}) {
+            const DeckKeySpec *k = presetKeyAt(p, "meetings", w.index);
+            QVERIFY2(k && k->nav && k->nav->op == NavAction::Goto && k->nav->page == w.page, w.page);
+            QVERIFY2(themeIconNames(k->iconPath).first() == w.logo, w.page);
+            QVERIFY2(k->longPress.action && k->longPress.action->type == w.heldType && k->longPress.action->target == w.target, w.page);
         }
     }
     void theObsPresetsHoldNoConnectionAndNoSecret()

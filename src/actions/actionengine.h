@@ -61,6 +61,10 @@ public:
     /// runner an Obs action reports that OBS control is not set up. Needs no input device.
     using ObsRunner = std::function<void(const Action &action, std::function<void(const QString &error)> done)>;
     void setObsRunner(ObsRunner runner) { m_obsRunner = std::move(runner); }
+    /// How an Audio action (mute the microphone or the speakers) is carried out: like the Obs runner, it is handed the action and a function
+    /// to call once with how it went, later. Without a runner the action reports that audio control is not set up. Needs no input device.
+    using AudioRunner = ObsRunner;
+    void setAudioRunner(AudioRunner runner) { m_audioRunner = std::move(runner); }
     /// The clipboard a Text action goes through. Not owned. Without one, Text actions report an error and do nothing.
     void setClipboard(Clipboard *clipboard) { m_clipboard = clipboard; }
     /// The waits of a Text action, in milliseconds: after the text is on the clipboard (before the paste shortcut), after the
@@ -128,6 +132,7 @@ private:
     AppLocator m_appLocator;
     Notifier m_notifier;
     ObsRunner m_obsRunner;
+    AudioRunner m_audioRunner;
     struct MacroRun {
         Action action;
         int next = 0;

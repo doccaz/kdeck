@@ -1,0 +1,14 @@
+The logos in data/icons/logos are trademarks of their owners (obs-folder.svg is Google's Material folder, under the Apache License 2.0, with the OBS mark on it):
+
+  - OBS and the OBS Studio logo: the OBS Project (artwork by Hugh "Jim" Bailey)
+  - Google Meet: Google LLC
+  - Microsoft Teams: Microsoft Corporation
+  - Slack: Slack Technologies, LLC
+
+Their artwork consists of simple geometric shapes and is classed as not copyrightable (public domain) by Wikimedia Commons, where the files come
+from (the OBS one is simplified so that Qt's SVG renderer draws it correctly: the shapes are the same). They are included only to identify the
+programs that KDeck's ready-made profiles control, in the way a desktop's icon theme identifies an application. KDeck is an independent project
+and is not affiliated with, sponsored by or endorsed by any of these owners.
+
+The trademarks remain the property of their owners and any use of them is subject to the owners' own brand guidelines. These files are NOT covered
+by the licence of KDeck's code. If an owner objects to a file being here, it will be removed.

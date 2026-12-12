@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 KDeck contributors
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 
+#include "audioactions.h"
 #include "deckactions.h"
 #include "deckdbus.h"
 #include "kwintracker.h"
@@ -134,6 +135,10 @@ int main(int argc, char **argv)
     ObsActions obs(&service, parser.isSet(configOpt) ? QFileInfo(parser.value(configOpt)).absoluteDir().filePath(QStringLiteral("obs.json"))
                                                       : ObsSettings::defaultPath());
     actions.setObsActions(&obs);
+    // The system's sound (PipeWire): a key that mutes the microphone or the speakers. It looks at the sound system only while some key uses it.
+    WpctlBackend audioBackend;
+    AudioActions audio(&service, &audioBackend);
+    actions.setAudioActions(&audio);
     DeckDBus dbus(&service);
     dbus.setActions(&actions);
     dbus.setObs(&obs);

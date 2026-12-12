@@ -1,0 +1,354 @@
+{
+  "version": 2,
+  "name": "Meetings",
+  "description": "For calls in Google Meet, Microsoft Teams and Slack. The Mic and Speakers keys mute the system's default microphone and speakers for every program at once, whichever window has the focus, and show a red MUTED strip while muted (also when something else mutes them). The Meet, Teams and Slack pages come up by themselves when that call's window has the focus (Meet and Teams are matched by the title of the browser window, Slack by its application), and their keys send the programs' own shortcuts to the focused window. On the home page, press a logo to see that program's keys, or hold it to open the program (Meet and Teams in the browser). Teams has no shortcut for the camera in its web app: that key works in the desktop apps. If a page does not appear, change its rule on the Applications tab.",
+  "icon": "theme:kdeck.headset|folder",
+  "start": "meetings",
+  "pages": [
+    {
+      "id": "meetings",
+      "name": "Meetings",
+      "keys": [
+        {
+          "index": 0,
+          "text": "Mic",
+          "action": {
+            "type": "audio",
+            "op": "micmute"
+          },
+          "icon": "theme:kdeck.mic|audio-input-microphone",
+          "looks": [
+            {
+              "badge": "muted"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "text": "Speakers",
+          "action": {
+            "type": "audio",
+            "op": "speakermute"
+          },
+          "icon": "theme:kdeck.speakers|audio-volume-high",
+          "looks": [
+            {
+              "badge": "muted"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "text": "Meet",
+          "action": {
+            "type": "page",
+            "op": "goto",
+            "page": "meet"
+          },
+          "long": {
+            "type": "open",
+            "target": "https://meet.google.com/"
+          },
+          "icon": "theme:kdeck.google_meet|camera-video"
+        },
+        {
+          "index": 3,
+          "text": "Teams",
+          "action": {
+            "type": "page",
+            "op": "goto",
+            "page": "teams"
+          },
+          "long": {
+            "type": "open",
+            "target": "https://teams.microsoft.com/"
+          },
+          "icon": "theme:kdeck.microsoft_teams|system-users"
+        },
+        {
+          "index": 4,
+          "text": "Slack",
+          "action": {
+            "type": "page",
+            "op": "goto",
+            "page": "slack"
+          },
+          "long": {
+            "type": "launch",
+            "app": "slack"
+          },
+          "icon": "theme:kdeck.slack|dialog-messages"
+        }
+      ]
+    },
+    {
+      "id": "meet",
+      "name": "Google Meet",
+      "keys": [
+        {
+          "index": 0,
+          "text": "Mic",
+          "action": {
+            "type": "audio",
+            "op": "micmute"
+          },
+          "icon": "theme:kdeck.mic|audio-input-microphone",
+          "looks": [
+            {
+              "badge": "muted"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "text": "Speakers",
+          "action": {
+            "type": "audio",
+            "op": "speakermute"
+          },
+          "icon": "theme:kdeck.speakers|audio-volume-high",
+          "looks": [
+            {
+              "badge": "muted"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "text": "Camera",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "e"
+            ]
+          },
+          "icon": "theme:kdeck.camera|camera-web"
+        },
+        {
+          "index": 3,
+          "text": "Hand",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "alt",
+              "h"
+            ]
+          },
+          "icon": "theme:kdeck.hand|meeting-attending"
+        },
+        {
+          "index": 4,
+          "text": "Mute Meet",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "d"
+            ]
+          },
+          "icon": "theme:kdeck.google_meet|camera-video"
+        },
+        {
+          "index": 10,
+          "text": "Home",
+          "action": {
+            "type": "page",
+            "op": "goto",
+            "page": "meetings"
+          },
+          "icon": "theme:kdeck.home|go-home"
+        }
+      ]
+    },
+    {
+      "id": "teams",
+      "name": "Microsoft Teams",
+      "keys": [
+        {
+          "index": 0,
+          "text": "Mic",
+          "action": {
+            "type": "audio",
+            "op": "micmute"
+          },
+          "icon": "theme:kdeck.mic|audio-input-microphone",
+          "looks": [
+            {
+              "badge": "muted"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "text": "Speakers",
+          "action": {
+            "type": "audio",
+            "op": "speakermute"
+          },
+          "icon": "theme:kdeck.speakers|audio-volume-high",
+          "looks": [
+            {
+              "badge": "muted"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "text": "Camera",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "shift",
+              "o"
+            ]
+          },
+          "icon": "theme:kdeck.camera|camera-web"
+        },
+        {
+          "index": 3,
+          "text": "Hand",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "shift",
+              "k"
+            ]
+          },
+          "icon": "theme:kdeck.hand|meeting-attending"
+        },
+        {
+          "index": 4,
+          "text": "Mute Teams",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "shift",
+              "m"
+            ]
+          },
+          "icon": "theme:kdeck.microsoft_teams|system-users"
+        },
+        {
+          "index": 8,
+          "text": "Leave",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "shift",
+              "h"
+            ]
+          },
+          "icon": "theme:kdeck.leave|call-stop"
+        },
+        {
+          "index": 10,
+          "text": "Home",
+          "action": {
+            "type": "page",
+            "op": "goto",
+            "page": "meetings"
+          },
+          "icon": "theme:kdeck.home|go-home"
+        }
+      ]
+    },
+    {
+      "id": "slack",
+      "name": "Slack",
+      "keys": [
+        {
+          "index": 0,
+          "text": "Mic",
+          "action": {
+            "type": "audio",
+            "op": "micmute"
+          },
+          "icon": "theme:kdeck.mic|audio-input-microphone",
+          "looks": [
+            {
+              "badge": "muted"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "text": "Speakers",
+          "action": {
+            "type": "audio",
+            "op": "speakermute"
+          },
+          "icon": "theme:kdeck.speakers|audio-volume-high",
+          "looks": [
+            {
+              "badge": "muted"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "text": "Huddle",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "shift",
+              "h"
+            ]
+          },
+          "icon": "theme:kdeck.headset|call-start"
+        },
+        {
+          "index": 3,
+          "text": "Huddle mic",
+          "action": {
+            "type": "keys",
+            "keys": [
+              "ctrl",
+              "shift",
+              "space"
+            ]
+          },
+          "icon": "theme:kdeck.slack|dialog-messages"
+        },
+        {
+          "index": 10,
+          "text": "Home",
+          "action": {
+            "type": "page",
+            "op": "goto",
+            "page": "meetings"
+          },
+          "icon": "theme:kdeck.home|go-home"
+        }
+      ]
+    }
+  ],
+  "apps": [
+    {
+      "app": "slack",
+      "page": "slack"
+    },
+    {
+      "app": "com.slack.Slack",
+      "page": "slack"
+    },
+    {
+      "title": "Microsoft Teams",
+      "page": "teams"
+    },
+    {
+      "title": "Meet - ",
+      "page": "meet"
+    },
+    {
+      "title": "Meet – ",
+      "page": "meet"
+    }
+  ]
+}

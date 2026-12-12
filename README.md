@@ -44,8 +44,11 @@ real device) and puts the setup where a Plasma user looks for it: a page in Syst
   up to eight pictures ("looks"), advanced by pressing it or set by a script, a look can carry a **badge** (a coloured strip with
   REC, LIVE, PVW, ON, IN USE, MUTED or REPLAY) that may flash, and the large cell can show a clock, the machine's stats, or a picture.
 - **Key actions**: key combinations, mouse clicks and scrolling, run a command, macros (`ctrl+a; wait 100; click left`), typed text,
-  open a web address or a file, start an application, show a notification, and the OBS actions below. A key can mean three things:
-  pressed, held, or pressed twice.
+  open a web address or a file, start an application, show a notification, mute the system's microphone or speakers (with the muted
+  state shown on the key), and the OBS actions below. A key can mean three things: pressed, held, or pressed twice. A ready-made
+  **Meetings** profile has the mute keys and the shortcuts of Google Meet, Microsoft Teams and Slack, on pages that come up by themselves
+  when that call's window has the focus: [docs/meetings.md](docs/meetings.md). The icons it uses (and the marks of OBS Studio, Google Meet, Microsoft
+  Teams and Slack) are described in [docs/icons.md](docs/icons.md).
 - **OBS Studio control**: record, stream, virtual camera, replay buffer, save the replay, Studio Mode and its transition, scenes,
   the preview scene, transitions, scene collections, profiles, source visibility, mute, and a screenshot of the live scene. A key
   shows what OBS is doing (recording, live, muted, ...) and follows OBS even when you change things in OBS itself. The key editor
@@ -241,4 +244,6 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 
 `GPL-2.0-only OR GPL-3.0-only` (the sources also allow the later versions that the KDE e.V. accepts). Small files such as the udev
 rules, the metadata and the build files are under BSD-3-Clause or CC0-1.0. Every file's licence is stated by an SPDX header or by
-[REUSE.toml](REUSE.toml), and the texts are in [LICENSES/](LICENSES/).
+[REUSE.toml](REUSE.toml), and the texts are in [LICENSES/](LICENSES/). The key glyphs are Google's Material Symbols (Apache-2.0). The logos of OBS Studio,
+Google Meet, Microsoft Teams and Slack are **trademarks of their owners**, included only to identify those programs and not under the licence of the code
+([docs/icons.md](docs/icons.md)).

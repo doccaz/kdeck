@@ -68,6 +68,8 @@ ColumnLayout {
         { value: "text", text: i18n("Type some text") },
         { value: "open", text: i18n("Open a web address or a file") },
         { value: "launch", text: i18n("Start an application") },
+        { value: "audio-micmute", text: i18n("Microphone: mute or unmute") },
+        { value: "audio-speakermute", text: i18n("Speakers: mute or unmute") },
         { value: "obs-record", text: i18n("OBS: start or stop recording") },
         { value: "obs-stream", text: i18n("OBS: start or stop streaming") },
         { value: "obs-virtualcam", text: i18n("OBS: turn the virtual camera on or off") },
@@ -114,9 +116,10 @@ ColumnLayout {
         launchBox.currentIndex = launchBox.indexOfValue(current)
     }
     // These need nothing typed, so choosing them applies at once; the others wait for the text.
-    readonly property var immediate: ["none", "next", "prev", "back", "click", "scroll", "goto", "folder", "obs-record", "obs-stream", "obs-virtualcam", "obs-studiomode",
+    readonly property var immediate: ["none", "next", "prev", "back", "click", "scroll", "goto", "folder", "audio-micmute", "audio-speakermute", "obs-record", "obs-stream", "obs-virtualcam", "obs-studiomode",
                                        "obs-replaybuffer", "obs-savereplay", "obs-transition", "obs-screenshot"]
     readonly property bool isObs: draftKind.indexOf("obs-") === 0
+    readonly property bool isAudio: draftKind.indexOf("audio-") === 0
     // What each OBS kind that takes a name asks for: the label, the hint in the empty field, and what the daemon lists to choose from.
     readonly property var obsNamed: ({
         "obs-scene": { label: i18n("Scene:"), hint: i18n("The scene's name, exactly as in OBS"), list: "scenes" },
@@ -779,6 +782,17 @@ ColumnLayout {
             text: ed.slot !== 0 || !ed.obsShowsState
                 ? reach + (ed.draftKind === "obs-screenshot" ? " " + i18n("The picture is saved in the Pictures/KDeck folder of this computer.") : "")
                 : reach + " " + i18n("To show what OBS is doing on this key, give it a second look: it is shown while recording, streaming, on, live or muted, and the first look otherwise.") + " " + i18n("Give that look a badge to mark it on the deck, and make the badge flash for what is running.")
+        }
+        QQC2.Label {
+            objectName: "audioHint"
+            Layout.fillWidth: true
+            visible: ed.isAudio
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            opacity: 0.8
+            text: i18n("Mutes or unmutes the default microphone (or speakers) for every program at once, whichever window has the focus. It needs PipeWire's wpctl.")
+                + (ed.slot !== 0 ? "" : " " + i18n("To show whether it is muted on this key, give it a second look: it is shown while muted, and the first look otherwise.")
+                   + " " + i18n("A badge (MUTED) on that look marks it on the deck."))
         }
         QQC2.ScrollView {
             Kirigami.FormData.label: i18n("Text:")

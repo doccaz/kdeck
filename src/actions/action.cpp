@@ -182,7 +182,7 @@ bool Action::operator==(const Action &o) const
 {
     return type == o.type && keys == o.keys && mouseButton == o.mouseButton && hold == o.hold && scrollDirection == o.scrollDirection
         && notches == o.notches && program == o.program && args == o.args && steps == o.steps && title == o.title && message == o.message
-        && typed == o.typed && pressEnter == o.pressEnter && target == o.target && obsOp == o.obsOp && obsScene == o.obsScene;
+        && typed == o.typed && pressEnter == o.pressEnter && target == o.target && obsOp == o.obsOp && obsScene == o.obsScene && audioOp == o.audioOp;
 }
 
 bool Action::isValid() const
@@ -210,6 +210,7 @@ bool Action::isValid() const
     case Text: return !hold && typedTextProblem(typed).isEmpty() && validKeyList(keys);
     case Open: return !hold && openTargetProblem(target).isEmpty();
     case Launch: return !hold && launchIdProblem(target).isEmpty();
+    case Audio: return !hold && audioOp >= AudioMicMute && audioOp <= AudioSpeakerMute;
     case Obs:
         return !hold && obsProblem(obsOp, target, obsScene).isEmpty() && (obsNeedsName(obsOp) || target.isEmpty()) && (obsNeedsScene(obsOp) || obsScene.isEmpty());
     }
@@ -272,6 +273,10 @@ QJsonObject Action::toJson() const
     case Launch:
         o.insert(QStringLiteral("type"), QStringLiteral("launch"));
         o.insert(QStringLiteral("app"), target);
+        break;
+    case Audio:
+        o.insert(QStringLiteral("type"), QStringLiteral("audio"));
+        o.insert(QStringLiteral("op"), audioOpName(audioOp));
         break;
     case Obs:
         o.insert(QStringLiteral("type"), QStringLiteral("obs"));
@@ -360,6 +365,12 @@ std::optional<Action> Action::fromJson(const QJsonObject &json)
             if (!json.value(QStringLiteral("scene")).isString()) return std::nullopt;
             a.obsScene = json.value(QStringLiteral("scene")).toString();
         }
+    } else if (type == QLatin1String("audio")) {
+        a.type = Audio;
+        if (!json.value(QStringLiteral("op")).isString()) return std::nullopt;
+        const auto op = audioOpFromName(json.value(QStringLiteral("op")).toString());
+        if (!op) return std::nullopt;
+        a.audioOp = *op;
     } else if (type == QLatin1String("launch")) {
         a.type = Launch;
         if (!json.value(QStringLiteral("app")).isString()) return std::nullopt;
@@ -609,6 +620,28 @@ std::optional<Action> Action::fromObs(ObsOp op, const QString &name, const QStri
     return a.isValid() ? std::optional<Action>(a) : std::nullopt;
 }
 
+QString Action::audioOpName(AudioOp op) { return QLatin1String(op == AudioSpeakerMute ? "speakermute" : "micmute"); }
+
+std::optional<Action::AudioOp> Action::audioOpFromName(const QString &name)
+{
+    if (name == QLatin1String("micmute")) return AudioMicMute;
+    if (name == QLatin1String("speakermute")) return AudioSpeakerMute;
+    return std::nullopt;
+}
+
+std::optional<Action> Action::fromAudio(AudioOp op)
+{
+    Action a;
+    a.type = Audio;
+    a.audioOp = op;
+    return a.isValid() ? std::optional<Action>(a) : std::nullopt;
+}
+
+bool Action::showsState() const
+{
+    return type == Audio || (type == Obs && obsShowsState(obsOp));
+}
+
 QString Action::launchIdProblem(const QString &id)
 {
     QString s = id.trimmed();
@@ -850,6 +883,7 @@ QString Action::summary() const
     case Notify: return i18n("Notify: %1", title);
     case Open: return i18n("Open %1", target);
     case Launch: return i18n("Start %1", target);
+    case Audio: return audioOp == AudioSpeakerMute ? i18n("Speakers: mute or unmute") : i18n("Microphone: mute or unmute");
     case Text: {
         QString one = typed.simplified();
         if (one.size() > 30) one = one.left(29) + QChar(0x2026);

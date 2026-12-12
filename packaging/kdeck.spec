@@ -131,7 +131,7 @@ dbus-run-session -- bash -e %{_builddir}/run-tests.sh
 
 %files -f %{name}.lang
 %license LICENSES/*
-%doc README.md docs/obs.md docs/translating.md
+%doc README.md docs/obs.md docs/meetings.md docs/icons.md docs/translating.md
 %{_bindir}/kdeck-daemon
 %{_userunitdir}/kdeck-daemon.service
 # lets whoever sits at the active seat open the deck's hidraw node (uaccess)
@@ -141,6 +141,9 @@ dbus-run-session -- bash -e %{_builddir}/run-tests.sh
 %{_datadir}/applications/org.kde.kdeck.desktop
 %{_datadir}/applications/kcm_kdeck.desktop
 %{_datadir}/icons/hicolor/scalable/apps/kdeck.svg
+# the icons of the ready-made profiles: glyphs, and the logos of OBS Studio, Google Meet, Microsoft Teams and Slack (trademarks of their owners)
+%{_datadir}/icons/hicolor/scalable/actions/kdeck.*.svg
+%{_datadir}/icons/hicolor/scalable/apps/kdeck.*.svg
 %{_datadir}/icons/hicolor/symbolic/apps/kdeck-symbolic.svg
 %{_datadir}/knotifications6/kdeck.notifyrc
 %{_datadir}/kdeck/

@@ -1202,6 +1202,30 @@ private Q_SLOTS:
         QVERIFY(!item("obsHint")->property("text").toString().contains("second look")); // the held press does not
         QVERIFY(item("obsHint")->property("text").toString().contains("WebSocket"));
     }
+    // --- the system's sound ---------------------------------------------------------------------------------------------------------
+    void theAudioKindsAreInTheEditorApplyAtOnceAndTheHintSaysHowToShowTheState()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        selectKey(3);
+        edit(item("labelField"), "Mic");
+        QVERIFY(!item("audioHint")->isVisible()); // only for the audio kinds
+        pick(item("kindBox"), "audio-micmute"); // nothing to type: it applies at once
+        QVERIFY(keyOn("a", 3)->action && keyOn("a", 3)->action->type == Action::Audio);
+        QCOMPARE(keyOn("a", 3)->action->audioOp, Action::AudioMicMute);
+        QVERIFY(item("audioHint")->isVisible());
+        QVERIFY(!item("obsNameField")->isVisible());
+        QVERIFY(!item("obsHint")->isVisible()); // it is not OBS
+        QVERIFY(item("audioHint")->property("text").toString().contains("second look")); // the normal press shows state
+        click(item("slotTab1"));
+        QVERIFY(!item("audioHint")->property("text").toString().contains("second look")); // the held press does not
+        click(item("slotTab0"));
+        pick(item("kindBox"), "audio-speakermute");
+        QCOMPARE(keyOn("a", 3)->action->audioOp, Action::AudioSpeakerMute);
+        pick(item("kindBox"), "none");
+        QVERIFY(!keyOn("a", 3)->action);
+        QVERIFY(!item("audioHint")->isVisible());
+    }
     void theNewObsKindsAreInTheEditorAndTheOnesThatNeedNothingApplyAtOnce()
     {
         m_view = makeView();

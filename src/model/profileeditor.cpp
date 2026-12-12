@@ -66,6 +66,7 @@ QString kindOfBinding(const KeyBinding &b)
         case Action::Open: return QStringLiteral("open");
         case Action::Launch: return QStringLiteral("launch");
         case Action::Obs: return QStringLiteral("obs-") + Action::obsOpName(b.action->obsOp);
+        case Action::Audio: return QStringLiteral("audio-") + Action::audioOpName(b.action->audioOp);
         }
     }
     return QStringLiteral("none");
@@ -95,6 +96,7 @@ QString actionTextOfBinding(const KeyBinding &b)
     case Action::Open: return a.target;
     case Action::Launch: return a.target;
     case Action::Obs: return a.target; // the scene or input; empty for the toggles
+    case Action::Audio: return {};     // nothing to type
     }
     return {};
 }
@@ -689,8 +691,9 @@ QString ProfileEditor::setKeyCycle(int index, bool cycle)
     const DeckKeySpec *now = keySpec(index);
     if (cycle && (!now || now->looks.isEmpty()))
         return i18n("Add another look first: there is nothing to move on to");
-    if (cycle && now->action && now->action->type == Action::Obs && Action::obsShowsState(now->action->obsOp))
-        return i18n("A key that controls OBS shows OBS's state, so it cannot also show its next look when pressed");
+    if (cycle && now->action && now->action->showsState())
+        return now->action->type == Action::Audio ? i18n("A key that mutes the microphone or the speakers shows their state, so it cannot also show its next look when pressed")
+                                                  : i18n("A key that controls OBS shows OBS's state, so it cannot also show its next look when pressed");
     if (DeckKeySpec *k = keyForEdit(index))
         k->cycle = cycle;
     edited(index);
@@ -794,7 +797,12 @@ DeckProfile ProfileEditor::keepingUsersLook(DeckProfile next) const
     next.feedback = m_p.feedback;           // and how the deck answers a press and a page change
     next.name.clear();                      // and a name or description from outside is not copied into their file
     next.description.clear();
-    next.apps.clear();                      // rules name pages of the old set, which are gone
+    next.icon.clear();
+    // The rules of the profile that was there name its pages, which are gone with it. What the new one brings (a ready-made profile whose pages
+    // appear by themselves) names its own pages: it keeps those, and only those that fit.
+    next.apps.removeIf([&next](const AppRule &r) { return !next.page(r.page); });
+    while (next.apps.size() > DeckStore::MaxAppRules)
+        next.apps.removeLast();
     return next;
 }
 
@@ -897,6 +905,12 @@ QString ProfileEditor::addPreset(const QString &id, bool keyOnFirstPage)
                         (*nav)->page = renamed.value((*nav)->page);
     if (added.isEmpty())
         return {};
+    // The pages' rules come along (after the person's own), naming the pages under the ids they got here.
+    QList<AppRule> newRules = preset->apps;
+    for (AppRule &r : newRules)
+        r.page = renamed.value(r.page, r.page);
+    if (m_p.apps.size() + newRules.size() > DeckStore::MaxAppRules)
+        return i18n("There is no room for the rules of that profile: a profile has at most %1", DeckStore::MaxAppRules);
     // Everything that can be refused is asked before anything changes. The page the profile starts on, under the id it got here, is where a
     // folder key opens; the page shown first here is where the key goes.
     DeckPage *entry = &added.first();
@@ -934,11 +948,12 @@ QString ProfileEditor::addPreset(const QString &id, bool keyOnFirstPage)
         }
         DeckKeySpec &key = keySlot(*shown, keyAt);
         key.text = nameForAKey(preset->name, entry->name);
-        key.iconPath = QStringLiteral("theme:folder");
+        key.iconPath = preset->icon.isEmpty() ? QStringLiteral("theme:folder") : preset->icon; // the profile's own picture, when it has one
         key.nav = NavAction{NavAction::Folder, entry->id};
     }
     const QString firstNew = added.first().id;
     m_p.pages.append(added);
+    m_p.apps.append(newRules);
     m_selected = firstNew;
     Q_EMIT selectedPageChanged();
     edited(-1, true);
@@ -1137,6 +1152,11 @@ QString ProfileEditor::setKeyAction(int index, const QString &kind, const QStrin
             return Action::notifyTextProblem(text);
     } else if (kind.startsWith(QLatin1String("obs-"))) {
         return setKeyObsAction(index, kind, text, {}, slot); // the ops with two names (a source) go through setKeyObsAction directly
+    } else if (kind.startsWith(QLatin1String("audio-"))) { // the system's sound: nothing to type
+        const auto op = Action::audioOpFromName(kind.mid(6));
+        if (!op)
+            return i18n("Unknown kind of action \"%1\"", kind);
+        action = Action::fromAudio(*op);
     } else if (kind == QLatin1String("macro")) {
         action = Action::fromMacroText(text);
         if (!action)
@@ -1172,8 +1192,10 @@ QString ProfileEditor::storeBinding(int index, int slot, const KeyBinding &bindi
     if (slot == NormalPress) {
         if (binding.action && binding.action->hold && now && (!now->longPress.isEmpty() || !now->doublePress.isEmpty()))
             return i18n("A key with a long or double press acts when it comes up, so it cannot be held. Take those away first.");
-        if (binding.action && binding.action->type == Action::Obs && Action::obsShowsState(binding.action->obsOp) && now && now->cycle)
-            return i18n("A key that controls OBS shows OBS's state, so it cannot also show its next look when pressed. Turn that off first.");
+        if (binding.action && binding.action->showsState() && now && now->cycle)
+            return binding.action->type == Action::Audio
+                ? i18n("A key that mutes the microphone or the speakers shows their state, so it cannot also show its next look when pressed. Turn that off first.")
+                : i18n("A key that controls OBS shows OBS's state, so it cannot also show its next look when pressed. Turn that off first.");
     } else if (!binding.isEmpty()) {
         if (index == DeckStore::MaxKeyIndex)
             return i18n("The large cell takes no long or double press");

@@ -162,6 +162,18 @@ void ActionEngine::perform(const Action &action, int key)
         });
         return;
     }
+    if (action.type == Action::Audio) { // the system's sound answers later; no input device either
+        if (!m_audioRunner) {
+            setError(i18n("Audio control is not set up"));
+            return;
+        }
+        QPointer<ActionEngine> self(this);
+        m_audioRunner(action, [self](const QString &error) {
+            if (self)
+                self->setError(error);
+        });
+        return;
+    }
     if (action.type == Action::Notify) { // needs no input device either
         if (m_notifier && m_notifier(action.title, action.message))
             setError(QString());
@@ -201,6 +213,7 @@ void ActionEngine::perform(const Action &action, int key)
     case Action::Open:
     case Action::Launch:
     case Action::Obs:
+    case Action::Audio:
         return;
     }
     if (action.hold) {

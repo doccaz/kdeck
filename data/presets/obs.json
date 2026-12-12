@@ -2,6 +2,7 @@
   "version": 2,
   "name": "OBS Studio",
   "description": "Record, stream, virtual camera, Studio Mode, a scene and the two default audio inputs of a fresh OBS Studio. Keys show what OBS is doing. Enable OBS's WebSocket server first (Tools > WebSocket Server Settings) and enter its address and password on the Settings tab. Rename the scene and inputs to match yours.",
+  "icon": "theme:kdeck.obs_folder|folder",
   "start": "obs",
   "pages": [
     {

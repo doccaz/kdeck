@@ -1038,6 +1038,50 @@ private Q_SLOTS:
         named.target = "x";
         QVERIFY2(!named.isValid(), "a toggle with a name is not a valid action");
     }
+    // --- the system's audio: mute the microphone or the speakers ------------------------------------------------------------------------
+    void anAudioActionHasFixedNamesAndRoundTripsThroughTheFile()
+    {
+        for (const auto &c : {std::pair{Action::AudioMicMute, "micmute"}, std::pair{Action::AudioSpeakerMute, "speakermute"}}) {
+            QCOMPARE(Action::audioOpName(c.first), QString(c.second));
+            QCOMPARE(*Action::audioOpFromName(QString(c.second)), c.first);
+            const auto a = Action::fromAudio(c.first);
+            QVERIFY(a && a->isValid());
+            QCOMPARE(a->type, Action::Audio);
+            const QJsonObject j = a->toJson();
+            QCOMPARE(j.value("type").toString(), QString("audio"));
+            QCOMPARE(j.value("op").toString(), QString(c.second));
+            QCOMPARE(j.size(), 2); // nothing else: no name, no hold
+            QVERIFY(*Action::fromJson(j) == *a);
+        }
+        QVERIFY(!Action::audioOpFromName("volume"));
+        QVERIFY(!Action::audioOpFromName(""));
+        QVERIFY(!(*Action::fromAudio(Action::AudioMicMute) == *Action::fromAudio(Action::AudioSpeakerMute)));
+        QVERIFY(!(*Action::fromAudio(Action::AudioMicMute) == *Action::fromObs(Action::ObsRecord, {})));
+    }
+    void anAudioActionInAFileMustBeRight()
+    {
+        auto parse = [](const QJsonObject &o) { return Action::fromJson(o).has_value(); };
+        QVERIFY(parse(QJsonObject{{"type", "audio"}, {"op", "micmute"}}));
+        QVERIFY(!parse(QJsonObject{{"type", "audio"}}));                                 // no op
+        QVERIFY(!parse(QJsonObject{{"type", "audio"}, {"op", 3}}));                      // not a string
+        QVERIFY(!parse(QJsonObject{{"type", "audio"}, {"op", "mute"}}));                 // not one of ours
+        QVERIFY(!parse(QJsonObject{{"type", "audio"}, {"op", "micmute"}, {"hold", true}})); // a toggle is never held
+        QVERIFY(parse(QJsonObject{{"type", "audio"}, {"op", "micmute"}, {"hold", false}}));
+        Action held = *Action::fromAudio(Action::AudioMicMute);
+        held.hold = true;
+        QVERIFY(!held.isValid());
+    }
+    void anAudioActionSaysWhatItDoesAndShowsState()
+    {
+        QCOMPARE(Action::fromAudio(Action::AudioMicMute)->summary(), QString("Microphone: mute or unmute"));
+        QCOMPARE(Action::fromAudio(Action::AudioSpeakerMute)->summary(), QString("Speakers: mute or unmute"));
+        // both follow what the system is doing; a key that does one cannot also cycle through its looks
+        QVERIFY(Action::fromAudio(Action::AudioMicMute)->showsState());
+        QVERIFY(Action::fromAudio(Action::AudioSpeakerMute)->showsState());
+        QVERIFY(Action::fromObs(Action::ObsRecord, {})->showsState());
+        QVERIFY(!Action::fromObs(Action::ObsScreenshot, {})->showsState());
+        QVERIFY(!Action::fromOpenTarget("https://kde.org")->showsState());
+    }
     void obsActionsSayWhatTheyDo()
     {
         QCOMPARE(Action::fromObs(Action::ObsRecord, {})->summary(), QString("OBS: record"));

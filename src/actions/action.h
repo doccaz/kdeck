@@ -36,7 +36,7 @@ struct MacroStep {
 /// short macro. For keys, clicks and scrolls a "tap" happens when the button goes down, and a "hold" keeps the keys or
 /// the mouse button down (or keeps scrolling) until the button comes up.
 struct Action {
-    enum Type { Keys, Click, Scroll, Run, Macro, Notify, Text, Open, Launch, Obs };
+    enum Type { Keys, Click, Scroll, Run, Macro, Notify, Text, Open, Launch, Obs, Audio };
     /// What an Obs action asks of OBS Studio. Most toggle something OBS knows the state of (recording, a mute, which scene is live), so a key
     /// that does one can show that state (see obsShowsState); the others are momentary (save the replay, trigger the Studio Mode transition,
     /// take a screenshot). Some are named: a scene (which becomes the program scene), an input, a transition, the preview scene, a scene
@@ -58,6 +58,9 @@ struct Action {
         ObsProfile,
         ObsSource
     };
+    /// What an Audio action does to the system's sound (PipeWire, through wpctl): mute or unmute the default microphone or the default speakers. A
+    /// toggle that works for every program at once, whichever window has the focus, and whose state can be read back, so a key that does one shows it.
+    enum AudioOp { AudioMicMute, AudioSpeakerMute };
     enum ScrollDirection { ScrollUp, ScrollDown, ScrollLeft, ScrollRight };
     static int maxKeys() { return 6; }
     static int maxNotches() { return 20; }
@@ -83,6 +86,7 @@ struct Action {
     bool pressEnter = false; ///< Text: press Enter after it, to send a chat message for example
     QString target;        ///< Open: a web address or a file; Launch: the desktop id of an application; Obs: the name (of a scene, an input, a source ...)
     ObsOp obsOp = ObsRecord; ///< Obs
+    AudioOp audioOp = AudioMicMute; ///< Audio
     QString obsScene;        ///< Obs source: the scene the source is in
 
     bool isValid() const;
@@ -137,6 +141,13 @@ struct Action {
     /// Does a key that does this show OBS's state (look 2 while it is on)? False for the momentary ones: they have no state, so such a key
     /// is left alone by the OBS feedback and may cycle through its looks like any other key.
     static bool obsShowsState(ObsOp op);
+    /// Audio: mute or unmute the default microphone or speakers. Takes no name and is never held; nullopt never happens for a valid op.
+    static std::optional<Action> fromAudio(AudioOp op);
+    static QString audioOpName(AudioOp op); ///< "micmute", "speakermute": the name in the file
+    static std::optional<AudioOp> audioOpFromName(const QString &name);
+    /// Does a key that does this show the state of what it controls (look 2 while it is on)? Obs ops that toggle something, and both Audio ops.
+    /// Such a key cannot also cycle through its looks when pressed.
+    bool showsState() const;
     /// "Ctrl+Shift+Z", "Hold Space", "Middle click", "Scroll down x3", "Run firefox", "Macro: ctrl+a; wait 100"
     QString summary() const;
     bool operator==(const Action &o) const;
