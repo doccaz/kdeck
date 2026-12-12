@@ -5,6 +5,8 @@ All notable changes are listed here, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-12
+
 ### Added
 - **Mute the system's microphone or speakers** with a key (`{"type": "audio", "op": "micmute"}` or `"speakermute"`; *Microphone: mute or unmute* in the
   key editor). It acts on the default device through PipeWire (`wpctl`), so it works for every program at once, whichever window has the focus, and the

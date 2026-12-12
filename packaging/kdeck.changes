@@ -1,4 +1,22 @@
 -------------------------------------------------------------------
+Sat Dec 12 21:00:00 UTC 2026 - Erico Mendonca <erico.mendonca@gmail.com>
+
+- Update to 0.7.0:
+  * Keys that mute the system's microphone or speakers through PipeWire,
+    with the state shown on the key (wireplumber and pulseaudio-utils are
+    now recommended)
+  * A ready-made Meetings profile for Google Meet, Microsoft Teams and
+    Slack: their own shortcuts, on pages that come up by themselves when the
+    call's window has the focus
+  * Icons for the keys, the logos of OBS Studio, Google Meet, Microsoft
+    Teams and Slack (trademarks of their owners), a folder with the OBS
+    logo for the OBS profiles, and an icon name field in the key editor
+  * The desktop entry, notifications and AppStream metadata in Brazilian
+    Portuguese
+  * Updates sent to the deck keep their gap on every path; a profile's
+    per-application rules are kept when it is loaded or added
+
+-------------------------------------------------------------------
 Fri Dec 11 21:00:00 UTC 2026 - Erico Mendonca <erico.mendonca@gmail.com>
 
 - Update to 0.6.1:
