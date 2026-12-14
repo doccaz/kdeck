@@ -321,7 +321,7 @@ private Q_SLOTS:
         for (const char *p : {"firefox", "dolphin", "konsole", "kate", "systemsettings", "spectacle"})
             QVERIFY2(programs.contains(QString::fromLatin1(p)), p);
         QVERIFY(programs.contains("chromium") || programs.contains("google-chrome-stable") || programs.contains("brave")); // a Chromium-family browser
-        for (const char *c : {"ctrl+t", "ctrl+w", "ctrl+shift+t", "alt+left", "alt+right", "playpause", "volumeup", "volumedown", "mute", "ctrl+c", "ctrl+v", "ctrl+z", "meta+d", "meta+l"})
+        for (const char *c : {"ctrl+t", "ctrl+w", "ctrl+shift+t", "alt+left", "alt+right", "playpause", "volumeup", "volumedown", "ctrl+c", "ctrl+v", "ctrl+z", "meta+d", "meta+l"})
             QVERIFY2(combos.contains(QString::fromLatin1(c)), c);
     }
 
@@ -492,6 +492,22 @@ private Q_SLOTS:
                 QCOMPARE(k->lookCount(), 2); // the state: the key itself with the badge over it
                 QVERIFY2(k->looks[0].text.isEmpty() && k->looks[0].iconPath.isEmpty() && k->looks[0].badge == "muted" && !k->looks[0].blink, qPrintable(page.id));
             }
+        }
+    }
+    void theEverydayMediaPageMuteKeysFollowTheStateWithTheMutedBadge()
+    {
+        const DeckProfile p = load("default");
+        const struct {
+            int index;
+            int op;
+        } keys[] = {{4, Action::AudioSpeakerMute}, {7, Action::AudioMicMute}};
+        for (const auto &want : keys) {
+            const DeckKeySpec *k = presetKeyAt(p, "media", want.index);
+            QVERIFY(k);
+            QVERIFY2(k->action && k->action->type == Action::Audio && k->action->audioOp == want.op, qPrintable(QString::number(want.index)));
+            QCOMPARE(k->lookCount(), 2); // not muted, muted: the key itself with the badge over it, as on the Meetings pages
+            QVERIFY2(k->looks[0].text.isEmpty() && k->looks[0].iconPath.isEmpty() && k->looks[0].badge == "muted" && !k->looks[0].blink, qPrintable(QString::number(want.index)));
+            QVERIFY2(!k->iconPath.contains("muted"), qPrintable(k->iconPath)); // the key's own picture is not a crossed one
         }
     }
     void theMeetingsPresetSendsEachProgramsOwnShortcuts()

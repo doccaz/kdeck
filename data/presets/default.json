@@ -428,12 +428,15 @@
           "index": 4,
           "text": "Mute",
           "action": {
-            "type": "keys",
-            "keys": [
-              "mute"
-            ]
+            "type": "audio",
+            "op": "speakermute"
           },
-          "icon": "theme:audio-volume-muted"
+          "icon": "theme:kdeck.speakers|audio-speakers",
+          "looks": [
+            {
+              "badge": "muted"
+            }
+          ]
         },
         {
           "index": 5,
@@ -461,12 +464,15 @@
           "index": 7,
           "text": "Mic mute",
           "action": {
-            "type": "keys",
-            "keys": [
-              "micmute"
-            ]
+            "type": "audio",
+            "op": "micmute"
           },
-          "icon": "theme:microphone-sensitivity-muted"
+          "icon": "theme:kdeck.mic|audio-input-microphone",
+          "looks": [
+            {
+              "badge": "muted"
+            }
+          ]
         },
         {
           "index": 8,
