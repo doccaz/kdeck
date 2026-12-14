@@ -352,8 +352,12 @@ void DeckService::evaluateWindow()
         if (m_activeRule && *m_activeRule == *hit)
             return; // still the same rule: whatever page the person moved to inside the application stays
         if (!m_activeRule) {
-            m_home = m_nav.current(); // remembered once: a rule that follows another one does not replace it
-            m_homeFolders = m_nav.stack();
+            // Remembered once: a rule that follows another one does not replace it. When the page is already the rule's own (the person pressed
+            // its key by hand) and no folder is open, there is nothing to go back to: leaving then goes to the start page, otherwise the deck
+            // would stay on, say, the Meet keys long after the call.
+            const bool alreadyThere = m_nav.current() == hit->page && m_nav.stack().isEmpty();
+            m_home = alreadyThere ? QString() : m_nav.current();
+            m_homeFolders = alreadyThere ? QStringList() : m_nav.stack();
         }
         m_activeRule = *hit;
         go.page = hit->page;

@@ -408,6 +408,16 @@ private Q_SLOTS:
         QVERIFY(r.s->navigate(navAction(NavAction::Back)));
         QCOMPARE(r.s->currentPage(), QString("a"));
     }
+    void aRulePageShownByHandAndNotInAFolderIsNotWhereLeavingGoesBackTo()
+    {
+        Rig r(fourPagesWithRules());
+        QVERIFY(r.s->navigate(navAction(NavAction::Goto, "b"))); // by hand, and it is the page of the dolphin rule
+        r.focus("org.kde.dolphin");
+        QCOMPARE(r.s->currentPage(), QString("b"));
+        r.focus("org.kde.kate"); // no rule: not stranded on the application's page
+        QCOMPARE(r.s->currentPage(), QString("a"));
+        QVERIFY(!r.s->appRuleActive());
+    }
     void aHomePageThatWasDeletedMeanwhileGoesToTheStartPage()
     {
         Rig r(fourPagesWithRules());
