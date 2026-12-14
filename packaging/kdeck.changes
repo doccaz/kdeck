@@ -1,4 +1,15 @@
 -------------------------------------------------------------------
+Mon Dec 14 21:00:00 UTC 2026 - Erico Mendonca <erico.mendonca@gmail.com>
+
+- Update to 0.7.1:
+  * The microphone and speaker mute keys act on every real microphone or
+    speaker, not only the default one, so a call on a USB microphone is
+    muted too; the key shows muted only when all of them are
+  * Leaving a window with a per-application rule no longer leaves the deck
+    on that rule's page when the page was already showing: it goes back to
+    the start page
+
+-------------------------------------------------------------------
 Sat Dec 12 21:00:00 UTC 2026 - Erico Mendonca <erico.mendonca@gmail.com>
 
 - Update to 0.7.0:

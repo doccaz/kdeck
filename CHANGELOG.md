@@ -5,6 +5,15 @@ All notable changes are listed here, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-14
+
+### Fixed
+- **The microphone and speakers keys now act on every real microphone or speaker, not only the default one.** A call on another device (a USB
+  microphone while the default is the laptop's) was not muted. A press mutes all of them when any is live and unmutes all when every one is muted, and the
+  key shows muted only when all are. The devices are listed with `pactl`; without it the keys fall back to the default device through `wpctl`.
+- **Leaving a window with a per-application rule no longer strands the deck on the rule's page** when that page was already showing (the person had
+  pressed its key by hand): the deck now goes back to the start page. A folder open on that page still keeps its way back.
+
 ## [0.7.0] - 2026-12-12
 
 ### Added

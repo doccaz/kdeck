@@ -1,3 +1,12 @@
+kdeck (0.7.1-1) unstable; urgency=medium
+
+  * The microphone and speaker mute keys act on every real microphone or
+    speaker, not only the default one. Leaving a window with a
+    per-application rule no longer leaves the deck on that rule's page when
+    it was already showing.
+
+ -- Erico Mendonca <doccaz@users.noreply.github.com>  Mon, 14 Dec 2026 21:00:00 +0000
+
 kdeck (0.7.0-1) unstable; urgency=medium
 
   * Keys that mute the system's microphone or speakers (PipeWire, shown on
