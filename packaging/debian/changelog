@@ -1,3 +1,10 @@
+kdeck (0.7.2-1) unstable; urgency=medium
+
+  * The Mute and Mic mute keys of the Everyday profile's Media page follow
+    the sound and show the MUTED badge, like the Meetings pages.
+
+ -- Erico Mendonca <doccaz@users.noreply.github.com>  Mon, 14 Dec 2026 23:00:00 +0000
+
 kdeck (0.7.1-1) unstable; urgency=medium
 
   * The microphone and speaker mute keys act on every real microphone or

@@ -5,6 +5,14 @@ All notable changes are listed here, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-14
+
+### Changed
+- **The Mute and Mic mute keys of the Everyday profile's Media page show their state.** They sent the plain media keys with a fixed crossed icon, so the
+  picture never followed the sound. They are now the audio actions (every speaker, every microphone) with the same icons as the Meetings pages and the
+  red MUTED strip while muted. An existing profile keeps its own keys: load the preset again, or change the two keys' action to *Microphone/Speakers:
+  mute or unmute* and give them a second look with the *muted* badge.
+
 ## [0.7.1] - 2026-12-14
 
 ### Fixed

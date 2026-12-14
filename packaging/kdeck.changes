@@ -1,4 +1,12 @@
 -------------------------------------------------------------------
+Mon Dec 14 23:00:00 UTC 2026 - Erico Mendonca <erico.mendonca@gmail.com>
+
+- Update to 0.7.2:
+  * The Mute and Mic mute keys of the Everyday profile's Media page are
+    now the audio actions and show the MUTED badge like the Meetings pages
+    instead of a fixed crossed icon
+
+-------------------------------------------------------------------
 Mon Dec 14 21:00:00 UTC 2026 - Erico Mendonca <erico.mendonca@gmail.com>
 
 - Update to 0.7.1:
