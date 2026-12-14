@@ -820,7 +820,7 @@ ColumnLayout {
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
             opacity: 0.8
-            text: i18n("Mutes or unmutes the default microphone (or speakers) for every program at once, whichever window has the focus. It needs PipeWire's wpctl.")
+            text: i18n("Mutes or unmutes every microphone (or every pair of speakers) for every program at once, whichever window has the focus and whichever device the call uses. It needs pactl, or PipeWire's wpctl for the default device.")
                 + (ed.slot !== 0 ? "" : " " + i18n("To show whether it is muted on this key, give it a second look: it is shown while muted, and the first look otherwise.")
                    + " " + i18n("A badge (MUTED) on that look marks it on the deck."))
         }

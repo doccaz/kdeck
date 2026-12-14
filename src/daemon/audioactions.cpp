@@ -7,6 +7,7 @@
 
 #include <KLocalizedString>
 #include <QPointer>
+#include <QProcessEnvironment>
 #include <QRegularExpression>
 
 // --- the real sound system ---------------------------------------------------------------------------------------------------------------------
@@ -45,12 +46,20 @@ bool WpctlBackend::parseVolume(const QString &output, bool *muted)
 
 void WpctlBackend::run(const QStringList &args, std::function<void(bool started, int code, const QString &out)> done)
 {
+    runProgram(QStringLiteral("wpctl"), args, std::move(done));
+}
+
+void WpctlBackend::runProgram(const QString &program, const QStringList &args, std::function<void(bool started, int code, const QString &out)> done)
+{
     if (m_runner) {
-        m_runner(QStringLiteral("wpctl"), args, std::move(done));
+        m_runner(program, args, std::move(done));
         return;
     }
     auto *p = new QProcess(this);
     p->setProcessChannelMode(QProcess::MergedChannels);
+    auto env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C")); // pactl says "Mute: sim" in Portuguese; what we read is the English
+    p->setProcessEnvironment(env);
     auto timer = new QTimer(p);
     timer->setSingleShot(true);
     auto finished = std::make_shared<bool>(false);
@@ -68,44 +77,165 @@ void WpctlBackend::run(const QStringList &args, std::function<void(bool started,
     });
     connect(p, &QProcess::finished, p, [finish](int code, QProcess::ExitStatus) { finish(true, code); });
     connect(timer, &QTimer::timeout, p, [p] { p->kill(); });
-    p->start(QStringLiteral("wpctl"), args);
+    p->start(program, args);
     timer->start(RunTimeoutMs);
+}
+
+QStringList WpctlBackend::parseDeviceNames(const QString &output)
+{
+    QStringList names;
+    const QStringList lines = output.split(QLatin1Char('\n'));
+    for (const QString &line : lines) {
+        const QStringList cols = line.split(QLatin1Char('\t'));
+        // a monitor is a copy of what a speaker plays, not a microphone
+        if (cols.size() >= 2 && !cols[1].isEmpty() && !cols[1].endsWith(QLatin1String(".monitor")))
+            names.append(cols[1]);
+    }
+    return names;
+}
+
+bool WpctlBackend::parseMute(const QString &output, bool *muted)
+{
+    static const QRegularExpression re(QStringLiteral("^Mute:\\s*(yes|no)\\s*$"), QRegularExpression::MultilineOption);
+    const auto m = re.match(output);
+    if (!m.hasMatch())
+        return false;
+    *muted = m.captured(1) == QLatin1String("yes");
+    return true;
+}
+
+// Every real device of that kind, by name. When they cannot be listed (no pactl, an answer that makes no sense, none at all) it is the default
+// one, through wpctl, which is how the keys worked before they looked at every device.
+void WpctlBackend::devices(Target target, std::function<void(const QStringList &nodes)> done)
+{
+    const QString kind = target == Microphone ? QStringLiteral("sources") : QStringLiteral("sinks");
+    const QStringList fallback{nodeName(target)};
+    QPointer<WpctlBackend> self(this);
+    runProgram(QStringLiteral("pactl"), {QStringLiteral("list"), QStringLiteral("short"), kind},
+               [done = std::move(done), fallback](bool started, int code, const QString &out) {
+                   const QStringList names = (started && code == 0) ? parseDeviceNames(out) : QStringList();
+                   done(names.isEmpty() ? fallback : names);
+               });
+}
+
+// A node that starts with @ is wpctl's default one; anything else is a device name for pactl.
+void WpctlBackend::readNode(Target target, const QString &node, std::function<void(bool started, bool understood, bool muted, const QString &why)> done)
+{
+    if (node.startsWith(QLatin1Char('@'))) {
+        run({QStringLiteral("get-volume"), node}, [done = std::move(done)](bool started, int code, const QString &out) {
+            bool muted = false;
+            const bool ok = code == 0 && parseVolume(out, &muted);
+            done(started, ok, muted, ok ? QString() : out.trimmed().section(QLatin1Char('\n'), 0, 0));
+        });
+        return;
+    }
+    const QString verb = target == Microphone ? QStringLiteral("get-source-mute") : QStringLiteral("get-sink-mute");
+    runProgram(QStringLiteral("pactl"), {verb, node}, [done = std::move(done)](bool started, int code, const QString &out) {
+        bool muted = false;
+        const bool ok = code == 0 && parseMute(out, &muted);
+        done(started, ok, muted, ok ? QString() : out.trimmed().section(QLatin1Char('\n'), 0, 0));
+    });
+}
+
+void WpctlBackend::writeNode(Target target, const QString &node, bool mute, std::function<void(bool started, int code, const QString &out)> done)
+{
+    if (node.startsWith(QLatin1Char('@'))) {
+        run({QStringLiteral("set-mute"), node, mute ? QStringLiteral("1") : QStringLiteral("0")}, std::move(done));
+        return;
+    }
+    const QString verb = target == Microphone ? QStringLiteral("set-source-mute") : QStringLiteral("set-sink-mute");
+    runProgram(QStringLiteral("pactl"), {verb, node, mute ? QStringLiteral("1") : QStringLiteral("0")}, std::move(done));
+}
+
+// Asks each node; ok only when all could be read, muted only when all are muted.
+void WpctlBackend::readNodes(Target target, const QStringList &nodes, Reply reply)
+{
+    struct State {
+        int left;
+        bool failed = false, allMuted = true;
+        QString why;
+        Reply reply;
+    };
+    auto st = std::make_shared<State>();
+    st->left = int(nodes.size());
+    st->reply = std::move(reply);
+    for (const QString &node : nodes) {
+        readNode(target, node, [st, node](bool started, bool understood, bool muted, const QString &why) {
+            if (!started) {
+                st->failed = true;
+                if (st->why.isEmpty())
+                    st->why = node.startsWith(QLatin1Char('@')) ? i18n("Could not run wpctl: is WirePlumber's wpctl installed?") : i18n("Could not run pactl: is it installed?");
+            } else if (!understood) {
+                st->failed = true;
+                if (st->why.isEmpty())
+                    st->why = why.isEmpty() ? i18n("The sound system gave an answer that could not be understood") : why;
+            } else {
+                st->allMuted = st->allMuted && muted;
+            }
+            if (--st->left == 0)
+                st->reply(!st->failed, !st->failed && st->allMuted, st->failed ? st->why : QString());
+        });
+    }
 }
 
 void WpctlBackend::read(Target target, Reply reply)
 {
-    run({QStringLiteral("get-volume"), nodeName(target)}, [reply = std::move(reply)](bool started, int code, const QString &out) {
-        if (!started) {
-            reply(false, false, i18n("Could not run wpctl: is WirePlumber's wpctl installed?"));
-            return;
-        }
-        bool muted = false;
-        if (code == 0 && parseVolume(out, &muted)) {
-            reply(true, muted, QString());
-            return;
-        }
-        const QString why = out.trimmed().section(QLatin1Char('\n'), 0, 0);
-        reply(false, false, why.isEmpty() ? i18n("wpctl gave an answer that could not be understood") : why);
+    QPointer<WpctlBackend> self(this);
+    devices(target, [self, target, reply = std::move(reply)](const QStringList &nodes) mutable {
+        if (self)
+            self->readNodes(target, nodes, std::move(reply));
+        else
+            reply(false, false, QString());
     });
 }
 
+// The key mutes everything that could be heard (or hear): all the devices when any is live, all of them unmuted when every one is muted. Meet or
+// Teams may be using any device, not only the default one, and a call is never half muted this way.
 void WpctlBackend::toggle(Target target, Reply reply)
 {
     QPointer<WpctlBackend> self(this);
-    run({QStringLiteral("set-mute"), nodeName(target), QStringLiteral("toggle")}, [self, target, reply = std::move(reply)](bool started, int code, const QString &out) {
-        if (!started) {
-            reply(false, false, i18n("Could not run wpctl: is WirePlumber's wpctl installed?"));
-            return;
-        }
-        if (code != 0) {
-            const QString why = out.trimmed().section(QLatin1Char('\n'), 0, 0);
-            reply(false, false, why.isEmpty() ? i18n("wpctl could not change the mute") : why);
-            return;
-        }
-        if (self)
-            self->read(target, reply); // the state it has now, as the sound system says it
-        else
+    devices(target, [self, target, reply = std::move(reply)](const QStringList &nodes) mutable {
+        if (!self) {
             reply(false, false, QString());
+            return;
+        }
+        self->readNodes(target, nodes, [self, target, nodes, reply](bool ok, bool allMuted, const QString &why) {
+            if (!self) {
+                reply(false, false, QString());
+                return;
+            }
+            if (!ok) {
+                reply(false, false, why);
+                return;
+            }
+            struct State {
+                int left;
+                bool failed = false;
+                QString why;
+            };
+            auto st = std::make_shared<State>();
+            st->left = int(nodes.size());
+            for (const QString &node : nodes) {
+                self->writeNode(target, node, !allMuted, [self, target, reply, st, node](bool started, int code, const QString &out) {
+                    if (!started || code != 0) {
+                        st->failed = true;
+                        if (st->why.isEmpty()) {
+                            const QString w = out.trimmed().section(QLatin1Char('\n'), 0, 0);
+                            const QString prog = node.startsWith(QLatin1Char('@')) ? QStringLiteral("wpctl") : QStringLiteral("pactl");
+                            st->why = !started ? i18n("Could not run %1: is it installed?", prog) : (w.isEmpty() ? i18n("The mute could not be changed") : w);
+                        }
+                    }
+                    if (--st->left > 0)
+                        return;
+                    if (st->failed)
+                        reply(false, false, st->why);
+                    else if (self)
+                        self->read(target, reply); // the state it has now, as the sound system says it
+                    else
+                        reply(false, false, QString());
+                });
+            }
+        });
     });
 }
 

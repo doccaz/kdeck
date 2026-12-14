@@ -383,13 +383,21 @@ msgid "Could not run wpctl: is WirePlumber's wpctl installed?"
 msgstr ""
 "Não foi possível executar o wpctl: o wpctl do WirePlumber está instalado?"
 
-#: src/daemon/audioactions.cpp:88
-msgid "wpctl gave an answer that could not be understood"
-msgstr "O wpctl deu uma resposta que não pôde ser entendida"
+#: src/daemon/audioactions.cpp:167
+msgid "Could not run pactl: is it installed?"
+msgstr "Não foi possível executar o pactl: ele está instalado?"
 
-#: src/daemon/audioactions.cpp:102
-msgid "wpctl could not change the mute"
-msgstr "O wpctl não conseguiu alterar o silenciamento"
+#: src/daemon/audioactions.cpp:171
+msgid "The sound system gave an answer that could not be understood"
+msgstr "O sistema de som deu uma resposta que não pôde ser entendida"
+
+#: src/daemon/audioactions.cpp:225
+msgid "Could not run %1: is it installed?"
+msgstr "Não foi possível executar o %1: ele está instalado?"
+
+#: src/daemon/audioactions.cpp:225
+msgid "The mute could not be changed"
+msgstr "Não foi possível alterar o silenciamento"
 
 #: src/daemon/audioactions.cpp:297
 msgid "That is not an audio action"
@@ -1229,12 +1237,14 @@ msgstr ""
 
 #: src/kcm/ui/KeyEditor.qml:823
 msgid ""
-"Mutes or unmutes the default microphone (or speakers) for every program at "
-"once, whichever window has the focus. It needs PipeWire's wpctl."
+"Mutes or unmutes every microphone (or every pair of speakers) for every "
+"program at once, whichever window has the focus and whichever device the "
+"call uses. It needs pactl, or PipeWire's wpctl for the default device."
 msgstr ""
-"Silencia ou reativa o microfone padrão (ou os alto-falantes) para todos os "
-"programas de uma vez, qualquer que seja a janela em foco. Precisa do wpctl "
-"do PipeWire."
+"Silencia ou reativa todos os microfones (ou todos os pares de alto-falantes) "
+"para todos os programas de uma vez, qualquer que seja a janela em foco e o "
+"dispositivo usado na chamada. Precisa do pactl, ou do wpctl do PipeWire para "
+"o dispositivo padrão."
 
 #: src/kcm/ui/KeyEditor.qml:824
 msgid ""

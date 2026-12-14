@@ -9,15 +9,16 @@ and speakers, which can be read back, and it sends each program's **own keyboard
 Two key actions, in the key editor under *Microphone: mute or unmute* and *Speakers: mute or unmute* (`{"type": "audio", "op": "micmute"}` and
 `"speakermute"` in `deck.json`):
 
-- they mute or unmute the **default** microphone, or the default speakers, through PipeWire. Every program is muted at once, whichever window has
-  the focus, and that is the whole point: the key works in the middle of a call even when Meet, Teams or Slack is not in front;
+- they mute or unmute **every** real microphone, or every pair of speakers, through PipeWire (not only the default device: a call may be on a USB
+  microphone while the default is the laptop's). The key shows *muted* only when all of them are, and a press mutes all when any is live. Every
+  program is muted at once, whichever window has the focus, and that is the whole point: the key works in the middle of a call even when Meet, Teams or Slack is not in front;
 - the key **shows the state**. Give the key a second look (Look 2), and it is shown while muted and the first look otherwise. A look with a badge
   and nothing else keeps the key's label and picture and puts a red **MUTED** strip over them (see [obs.md](obs.md) for badges). It also follows
   a mute made elsewhere: a keyboard's mute key, the volume applet, another program. KDeck looks at the sound system only while a key of the profile
   uses it;
 - a key that does this cannot also *show its next look when pressed* (the two would fight); the editor and the file both refuse that combination;
-- it needs **`wpctl`** (WirePlumber's tool, installed with PipeWire on current desktops) and, to hear about changes at once, `pactl` (it asks again
-  every few seconds without it). A failure shows as a notification with the program's own words.
+- it needs **`pactl`** (it lists the devices and sets their mute, and tells KDeck about changes at once; without it the keys use **`wpctl`**,
+  WirePlumber's tool, on the default device only, and KDeck asks again every few seconds). A failure shows as a notification with the program's own words.
 
 Meet notices a muted system microphone and says so ("Your microphone is muted"), but its own mute button is not the one that moved: the key and the
 call can disagree about which of them did it. That is the price of not needing anything inside the browser.

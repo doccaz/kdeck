@@ -295,7 +295,7 @@ private Q_SLOTS:
     }
 };
 
-// --- the real backend, with a stand-in for wpctl -----------------------------------------------------------------------------------------------
+// --- the real backend, with stand-ins for wpctl and pactl -------------------------------------------------------------------------------------
 class TstWpctlBackend : public QObject
 {
     Q_OBJECT
@@ -304,18 +304,50 @@ class TstWpctlBackend : public QObject
         QStringList args;
     };
     QList<Call> calls;
-    QString output = QStringLiteral("Volume: 0.25\n");
-    int exitCode = 0;
-    bool startFails = false;
+    // what `pactl list short sources` and `... sinks` say (names only; the other columns are as pactl writes them)
+    QStringList sources, sinks;
+    QHash<QString, bool> muted; // by device name
+    QString wpctlOutput = QStringLiteral("Volume: 0.25\n"); // for the default device, when the devices cannot be listed
+    bool listFails = false, startFails = false, setFails = false;
+    int wpctlExit = 0;
 
+    static QString shortList(const QStringList &names)
+    {
+        QString out;
+        int i = 10;
+        for (const QString &n : names)
+            out += QString("%1\t%2\tPipeWire\ts16le 2ch 48000Hz\tSUSPENDED\n").arg(i++).arg(n);
+        return out;
+    }
     WpctlBackend::Runner runner()
     {
         return [this](const QString &program, const QStringList &args, std::function<void(bool started, int code, const QString &out)> done) {
             calls.append({program, args});
-            const QString out = output;
-            const int c = exitCode;
-            const bool ok = !startFails;
-            QTimer::singleShot(0, [done, ok, c, out] { done(ok, c, out); });
+            bool ok = !startFails;
+            int code = 0;
+            QString out;
+            if (program == "wpctl") {
+                code = wpctlExit;
+                out = wpctlOutput;
+            } else if (args.value(0) == "list") {
+                if (listFails)
+                    code = 1;
+                out = shortList(args.value(2) == "sources" ? sources : sinks);
+            } else if (args.value(0).startsWith("get-")) {
+                const QString n = args.value(1);
+                if (!muted.contains(n)) {
+                    code = 1;
+                    out = "Failure: No such entity\n";
+                } else
+                    out = muted[n] ? "Mute: yes\n" : "Mute: no\n";
+            } else if (args.value(0).startsWith("set-")) {
+                if (setFails) {
+                    code = 1;
+                    out = "Failure: Access denied\n";
+                } else
+                    muted[args.value(1)] = args.value(2) == "1";
+            }
+            QTimer::singleShot(0, [done, ok, code, out] { done(ok, code, out); });
         };
     }
     struct Result {
@@ -330,66 +362,140 @@ class TstWpctlBackend : public QObject
             QTest::qWait(5);
         return *r;
     }
+    Result toggleWait(WpctlBackend &b, AudioBackend::Target t)
+    {
+        auto r = std::make_shared<Result>();
+        b.toggle(t, [r](bool ok, bool muted, const QString &err) { *r = {true, ok, muted, err}; });
+        for (int i = 0; i < 200 && !r->called; ++i)
+            QTest::qWait(5);
+        return *r;
+    }
+    int countCalls(const QString &program, const QString &verb)
+    {
+        int n = 0;
+        for (const Call &c : calls)
+            n += c.program == program && c.args.value(0) == verb;
+        return n;
+    }
 
 private Q_SLOTS:
     void init()
     {
         calls.clear();
-        output = QStringLiteral("Volume: 0.25\n");
-        exitCode = 0;
-        startFails = false;
+        sources = {"alsa_output.pci.monitor", "alsa_input.pci.analog", "alsa_output.usb.monitor", "alsa_input.usb.analog"};
+        sinks = {"alsa_output.pci.analog", "alsa_output.usb.analog"};
+        muted = {{"alsa_input.pci.analog", false}, {"alsa_input.usb.analog", false}, {"alsa_output.pci.analog", false}, {"alsa_output.usb.analog", false}};
+        wpctlOutput = QStringLiteral("Volume: 0.25\n");
+        listFails = startFails = setFails = false;
+        wpctlExit = 0;
     }
-    void readingAskstheDefaultMicrophoneOrSpeakersAndFindsMuted()
+    void theListOfDevicesLeavesOutMonitorsAndTakesNames()
+    {
+        QCOMPARE(WpctlBackend::parseDeviceNames(shortList(sources)), (QStringList{"alsa_input.pci.analog", "alsa_input.usb.analog"}));
+        QCOMPARE(WpctlBackend::parseDeviceNames(shortList(sinks)), (QStringList{"alsa_output.pci.analog", "alsa_output.usb.analog"}));
+        QVERIFY(WpctlBackend::parseDeviceNames(QString()).isEmpty());
+        QVERIFY(WpctlBackend::parseDeviceNames("garbage without tabs\n").isEmpty());
+    }
+    void theMuteAnswerIsReadFromPactlsEnglishOnly()
+    {
+        bool m = false;
+        QVERIFY(WpctlBackend::parseMute("Mute: yes\n", &m) && m);
+        QVERIFY(WpctlBackend::parseMute("Mute: no\n", &m) && !m);
+        QVERIFY(!WpctlBackend::parseMute("Mute: maybe\n", &m));
+        QVERIFY(!WpctlBackend::parseMute("Failure: No such entity\n", &m));
+    }
+    void readingLooksAtEveryRealDeviceAndIsMutedOnlyWhenAllAre()
     {
         WpctlBackend b(runner());
+        Result r = readWait(b, AudioBackend::Microphone);
+        QVERIFY(r.ok && !r.muted);
+        QCOMPARE(countCalls("pactl", "get-source-mute"), 2);
+        muted["alsa_input.pci.analog"] = true; // the internal one is muted, the one in use is not
+        QVERIFY(!readWait(b, AudioBackend::Microphone).muted);
+        muted["alsa_input.usb.analog"] = true;
+        QVERIFY(readWait(b, AudioBackend::Microphone).muted);
+        // speakers are asked with the sink verb and their own list
+        calls.clear();
+        r = readWait(b, AudioBackend::Speakers);
+        QVERIFY(r.ok && !r.muted);
+        QCOMPARE(countCalls("pactl", "get-sink-mute"), 2);
+        QCOMPARE(countCalls("pactl", "get-source-mute"), 0);
+        QCOMPARE(calls.first().args, (QStringList{"list", "short", "sinks"}));
+    }
+    void togglingMutesEveryDeviceNotOnlyTheDefaultOne()
+    {
+        WpctlBackend b(runner());
+        muted["alsa_input.pci.analog"] = true; // one is already muted, the other is live: the key mutes, it does not unmute
+        const Result r = toggleWait(b, AudioBackend::Microphone);
+        QVERIFY(r.called && r.ok && r.muted);
+        QVERIFY(muted["alsa_input.pci.analog"] && muted["alsa_input.usb.analog"]);
+        QVERIFY(!muted["alsa_output.usb.analog"]); // speakers are not touched by the microphone key
+        QCOMPARE(countCalls("pactl", "set-source-mute"), 2);
+        QCOMPARE(countCalls("wpctl", "set-mute"), 0);
+    }
+    void togglingWhenAllAreMutedUnmutesAll()
+    {
+        WpctlBackend b(runner());
+        for (auto it = muted.begin(); it != muted.end(); ++it)
+            it.value() = true;
+        const Result r = toggleWait(b, AudioBackend::Speakers);
+        QVERIFY(r.ok && !r.muted);
+        QVERIFY(!muted["alsa_output.pci.analog"] && !muted["alsa_output.usb.analog"]);
+        QVERIFY(muted["alsa_input.usb.analog"]); // microphones stay as they were
+        QCOMPARE(countCalls("pactl", "set-sink-mute"), 2);
+    }
+    void whenTheDevicesCannotBeListedTheDefaultOneThroughWpctlIsUsed()
+    {
+        WpctlBackend b(runner());
+        listFails = true;
         QVERIFY(!readWait(b, AudioBackend::Microphone).muted);
         QCOMPARE(calls.last().program, QString("wpctl"));
         QCOMPARE(calls.last().args, (QStringList{"get-volume", "@DEFAULT_AUDIO_SOURCE@"}));
-        output = QStringLiteral("Volume: 0.40 [MUTED]\n");
+        wpctlOutput = QStringLiteral("Volume: 0.40 [MUTED]\n");
         const Result r = readWait(b, AudioBackend::Speakers);
         QVERIFY(r.ok && r.muted);
         QCOMPARE(calls.last().args, (QStringList{"get-volume", "@DEFAULT_AUDIO_SINK@"}));
+        calls.clear();
+        const Result t = toggleWait(b, AudioBackend::Microphone);
+        QVERIFY(t.ok && t.muted);
+        QCOMPARE(calls[1].program, QString("wpctl")); // (calls[0] is the get-volume of the toggle's own look)
+        bool setSeen = false;
+        for (const Call &c : calls)
+            setSeen = setSeen || (c.program == "wpctl" && c.args.value(0) == "set-mute" && c.args.value(1) == "@DEFAULT_AUDIO_SOURCE@");
+        QVERIFY(setSeen);
     }
-    void togglingSetsMuteThenReadsWhatItIsNow()
+    void aListWithNoRealDeviceFallsBackToTheDefaultToo()
     {
         WpctlBackend b(runner());
-        output = QStringLiteral("Volume: 0.25 [MUTED]\n");
-        auto r = std::make_shared<Result>();
-        b.toggle(AudioBackend::Microphone, [r](bool ok, bool muted, const QString &err) { *r = {true, ok, muted, err}; });
-        for (int i = 0; i < 200 && !r->called; ++i)
-            QTest::qWait(5);
-        QVERIFY(r->ok && r->muted);
-        QCOMPARE(calls.size(), 2);
-        QCOMPARE(calls[0].args, (QStringList{"set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"}));
-        QCOMPARE(calls[1].args, (QStringList{"get-volume", "@DEFAULT_AUDIO_SOURCE@"}));
+        sources = {"alsa_output.pci.monitor"};
+        readWait(b, AudioBackend::Microphone);
+        QCOMPARE(calls.last().program, QString("wpctl"));
     }
     void aProgramThatCannotBeStartedOrFailsSaysWhy()
     {
         WpctlBackend b(runner());
-        startFails = true;
+        muted.remove("alsa_input.usb.analog"); // pactl cannot find it
         Result r = readWait(b, AudioBackend::Microphone);
         QVERIFY(r.called && !r.ok);
-        QVERIFY2(r.error.contains("wpctl"), qPrintable(r.error));
-        startFails = false;
-        exitCode = 1;
-        output = QStringLiteral("Could not find the node\n");
+        QVERIFY2(r.error.contains("No such entity"), qPrintable(r.error)); // its own words come through
+        muted["alsa_input.usb.analog"] = false;
+        setFails = true;
+        r = toggleWait(b, AudioBackend::Microphone);
+        QVERIFY(r.called && !r.ok);
+        QVERIFY2(r.error.contains("Access denied"), qPrintable(r.error));
+        QCOMPARE(countCalls("pactl", "get-source-mute"), 4); // it did not go on to read again after a failed change
+        startFails = true;
         r = readWait(b, AudioBackend::Microphone);
         QVERIFY(r.called && !r.ok);
-        QVERIFY2(r.error.contains("Could not find"), qPrintable(r.error)); // its own words come through
-        exitCode = 0;
-        auto t = std::make_shared<Result>();
-        startFails = true;
-        b.toggle(AudioBackend::Speakers, [t](bool ok, bool muted, const QString &err) { *t = {true, ok, muted, err}; });
-        for (int i = 0; i < 200 && !t->called; ++i)
-            QTest::qWait(5);
-        QVERIFY(t->called && !t->ok);
-        QVERIFY(t->error.contains("wpctl"));
-        QCOMPARE(calls.last().args.first(), QString("set-mute")); // it did not go on to read after a failed toggle
+        QVERIFY2(r.error.contains("pactl") || r.error.contains("wpctl"), qPrintable(r.error));
+        r = toggleWait(b, AudioBackend::Speakers);
+        QVERIFY(r.called && !r.ok);
     }
     void anAnswerWeDoNotUnderstandIsAnErrorNotAGuess()
     {
         WpctlBackend b(runner());
-        output = QStringLiteral("something else entirely\n");
+        listFails = true;
+        wpctlOutput = QStringLiteral("something else entirely\n");
         const Result r = readWait(b, AudioBackend::Microphone);
         QVERIFY(r.called && !r.ok);
     }

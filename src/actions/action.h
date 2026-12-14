@@ -58,7 +58,7 @@ struct Action {
         ObsProfile,
         ObsSource
     };
-    /// What an Audio action does to the system's sound (PipeWire, through wpctl): mute or unmute the default microphone or the default speakers. A
+    /// What an Audio action does to the system's sound (PipeWire, through wpctl): mute or unmute every microphone or every speaker. A
     /// toggle that works for every program at once, whichever window has the focus, and whose state can be read back, so a key that does one shows it.
     enum AudioOp { AudioMicMute, AudioSpeakerMute };
     enum ScrollDirection { ScrollUp, ScrollDown, ScrollLeft, ScrollRight };
@@ -141,7 +141,7 @@ struct Action {
     /// Does a key that does this show OBS's state (look 2 while it is on)? False for the momentary ones: they have no state, so such a key
     /// is left alone by the OBS feedback and may cycle through its looks like any other key.
     static bool obsShowsState(ObsOp op);
-    /// Audio: mute or unmute the default microphone or speakers. Takes no name and is never held; nullopt never happens for a valid op.
+    /// Audio: mute or unmute every microphone or speaker. Takes no name and is never held; nullopt never happens for a valid op.
     static std::optional<Action> fromAudio(AudioOp op);
     static QString audioOpName(AudioOp op); ///< "micmute", "speakermute": the name in the file
     static std::optional<AudioOp> audioOpFromName(const QString &name);
