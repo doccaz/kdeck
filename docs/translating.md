@@ -34,9 +34,12 @@ translation: run the two commands above, translate what `msgmerge` left empty or
 
 ## Languages
 
-Brazilian Portuguese (`po/pt_BR/kdeck.po`) is complete (all of the template). Its terms: *tecla* for a key, *página*, *aparência* for a look,
-*rótulo* for a label, *célula grande* for the large cell, *cena* and *entrada* for an OBS scene and input; "o deck" is the device. The
-words of the macro and key syntax stay in English because they are typed and parsed (`wait`, `click`, `left`, `ctrl+z`).
+Brazilian Portuguese (`po/pt_BR/kdeck.po`), Simplified Chinese (`po/zh_CN/kdeck.po`) and Traditional Chinese (`po/zh_TW/kdeck.po`)
+are complete (all of the template). Brazilian Portuguese terms: *tecla* for a key, *página*, *aparência* for a look, *rótulo* for a
+label, *célula grande* for the large cell, *cena* and *entrada* for an OBS scene and input; "o deck" is the device. Chinese terms:
+*按键*/*按鍵* for a key, *页面*/*頁面*, *外观*/*外觀* for a look, *标签*/*標籤* for a label, *大单元格*/*大儲存格* for the large cell,
+*场景*/*場景* and *来源*/*來源* for an OBS scene and source; "the deck" is *面板*. The words of the macro and key syntax stay in
+English because they are typed and parsed (`wait`, `click`, `left`, `ctrl+z`).
 
 ## Trying it
 
