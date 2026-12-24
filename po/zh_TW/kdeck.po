@@ -1,0 +1,1940 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: kdeck\n"
+"Report-Msgid-Bugs-To: https://github.com/doccaz/kdeck/issues\n"
+"POT-Creation-Date: 2026-12-15 02:59+0800\n"
+"PO-Revision-Date: 2026-12-16 20:10+0800\n"
+"Last-Translator: KDeck contributors\n"
+"Language-Team: Traditional Chinese\n"
+"Language: zh_TW\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: src/actions/action.cpp:446 src/actions/action.cpp:450
+msgid "Type a command, for example firefox --new-window"
+msgstr "輸入命令，例如 firefox --new-window"
+
+#: src/actions/action.cpp:447
+msgid "That command is too long"
+msgstr "該命令太長"
+
+#: src/actions/action.cpp:449
+msgid "A quote is not closed"
+msgstr "引號未閉合"
+
+#: src/actions/action.cpp:451
+msgid "At most 32 arguments"
+msgstr "最多 32 個參數"
+
+#: src/actions/action.cpp:477
+msgid "Type a title, for example Build done | All tests passed"
+msgstr "輸入標題，例如 建置完成 | 所有測試通過"
+
+#: src/actions/action.cpp:478
+msgid "The text contains an invalid character"
+msgstr "文字包含無效字元"
+
+#: src/actions/action.cpp:482
+msgid "A notification needs a title before the |"
+msgstr "通知需要在 | 之前提供標題"
+
+#: src/actions/action.cpp:483
+msgid "The title is too long (at most 100 characters)"
+msgstr "標題太長（最多 100 個字元）"
+
+#: src/actions/action.cpp:484
+msgid "The text is too long (at most 500 characters)"
+msgstr "文字太長（最多 500 個字元）"
+
+#: src/actions/action.cpp:518
+msgid "Type a web address or the path of a file"
+msgstr "輸入網址或檔案路徑"
+
+#: src/actions/action.cpp:519
+msgid "That is too long (at most %1 characters)"
+msgstr "內容太長（最多 %1 個字元）"
+
+#: src/actions/action.cpp:522
+msgid "Only http, https and mailto addresses can be opened"
+msgstr "只能開啟 http、https 與 mailto 位址"
+
+#: src/actions/action.cpp:524
+msgid "Type a web address (%1) or a full path that starts with / or ~/"
+msgstr "輸入網址（%1）或以 / 或 ~/ 開頭的完整路徑"
+
+#: src/actions/action.cpp:526
+msgid "The path contains an invalid character"
+msgstr "路徑包含無效字元"
+
+#: src/actions/action.cpp:572
+msgid "That name is too long (at most %1 characters)"
+msgstr "該名稱太長（最多 %1 個字元）"
+
+#: src/actions/action.cpp:574
+msgid "The name contains an invalid character"
+msgstr "名稱包含無效字元"
+
+#: src/actions/action.cpp:598
+msgid "Type the name of the scene"
+msgstr "輸入場景名稱"
+
+#: src/actions/action.cpp:599
+msgid "Type the name of the audio input"
+msgstr "輸入音訊輸入名稱"
+
+#: src/actions/action.cpp:600
+msgid "Type the name of the transition"
+msgstr "輸入轉場名稱"
+
+#: src/actions/action.cpp:601
+msgid "Type the name of the scene collection"
+msgstr "輸入場景集合名稱"
+
+#: src/actions/action.cpp:602
+msgid "Type the name of the profile"
+msgstr "輸入設定檔名稱"
+
+#: src/actions/action.cpp:603
+msgid "Type the name of the source"
+msgstr "輸入來源名稱"
+
+#: src/actions/action.cpp:608
+msgid "Type the name of the scene the source is in"
+msgstr "輸入來源所在場景的名稱"
+
+#: src/actions/action.cpp:649
+msgid "Choose an application"
+msgstr "選擇應用程式"
+
+#: src/actions/action.cpp:651
+msgid "That is not an application id"
+msgstr "這不是有效的應用程式 ID"
+
+#: src/actions/action.cpp:672
+msgid "Type the text to send"
+msgstr "輸入要傳送的文字"
+
+#: src/actions/action.cpp:673
+msgid "The text is too long (at most %1 characters)"
+msgstr "文字太長（最多 %1 個字元）"
+
+#: src/actions/action.cpp:678
+msgid "The text contains a control character that cannot be typed"
+msgstr "文字包含無法鍵入的控制字元"
+
+#: src/actions/action.cpp:679 src/actions/action.cpp:680
+msgid "The text contains an invisible direction override"
+msgstr "文字包含不可見的文字方向覆寫符號"
+
+#: src/actions/action.cpp:682 src/actions/action.cpp:685
+msgid "The text contains a broken character"
+msgstr "文字包含損壞的字元"
+
+#: src/actions/action.cpp:722
+msgid "A step is empty"
+msgstr "有步驟為空"
+
+#: src/actions/action.cpp:727
+msgid "wait needs a number of milliseconds, for example wait 200"
+msgstr "wait 需要毫秒數，例如 wait 200"
+
+#: src/actions/action.cpp:728
+msgid "A wait is between 1 and %1 ms"
+msgstr "等待時間必須在 1 到 %1 毫秒之間"
+
+#: src/actions/action.cpp:735
+msgid "Unknown mouse button: %1 (use left, middle or right)"
+msgstr "未知的滑鼠按鍵：%1（請使用 left、middle 或 right）"
+
+#: src/actions/action.cpp:741
+msgid "scroll needs a direction, for example scroll down 2"
+msgstr "scroll 需要方向，例如 scroll down 2"
+
+#: src/actions/action.cpp:743
+msgid "Unknown scroll direction: %1 (use up, down, left or right)"
+msgstr "未知的捲動方向：%1（請使用 up、down、left 或 right）"
+
+#: src/actions/action.cpp:748
+msgid "Scroll by 1 to %1 notches, not %2"
+msgstr "捲動格數必須為 1 到 %1，而不是 %2"
+
+#: src/actions/action.cpp:765
+msgid ""
+"Type a macro: steps separated by ;, for example ctrl+a; wait 100; ctrl+c"
+msgstr "輸入巨集：步驟以 ; 分隔，例如 ctrl+a; wait 100; ctrl+c"
+
+#: src/actions/action.cpp:767
+msgid "At most %1 steps"
+msgstr "最多 %1 個步驟"
+
+#: src/actions/action.cpp:775
+msgid "The waits add up to too long (at most %1 ms in total)"
+msgstr "等待時間總計太長（總共最多 %1 毫秒）"
+
+#: src/actions/action.cpp:816
+msgid "Type a key combination, for example ctrl+z"
+msgstr "輸入按鍵組合，例如 ctrl+z"
+
+#: src/actions/action.cpp:821
+msgid "Keys are joined with +, for example ctrl+shift+z"
+msgstr "按鍵之間用 + 連接，例如 ctrl+shift+z"
+
+#: src/actions/action.cpp:823
+msgid "Unknown key: %1"
+msgstr "未知按鍵：%1"
+
+#: src/actions/action.cpp:824
+msgid "The key %1 is there twice"
+msgstr "按鍵 %1 出現了兩次"
+
+#: src/actions/action.cpp:827
+msgid "At most %1 keys at once"
+msgstr "同時最多 %1 個按鍵"
+
+#: src/actions/action.cpp:855
+msgid "%1 click"
+msgstr "%1 點擊"
+
+#: src/actions/action.cpp:859
+msgid "Scroll %1 x%2"
+msgstr "捲動 %1 x%2"
+
+#: src/actions/action.cpp:860
+msgid "Scroll %1"
+msgstr "捲動 %1"
+
+#: src/actions/action.cpp:862
+msgid "Run %1"
+msgstr "執行 %1"
+
+#: src/actions/action.cpp:865
+msgid "OBS: record"
+msgstr "OBS：錄製"
+
+#: src/actions/action.cpp:866
+msgid "OBS: stream"
+msgstr "OBS：串流"
+
+#: src/actions/action.cpp:867
+msgid "OBS: virtual camera"
+msgstr "OBS：虛擬攝影機"
+
+#: src/actions/action.cpp:868
+msgid "OBS: Studio Mode"
+msgstr "OBS：工作室模式"
+
+#: src/actions/action.cpp:869
+msgid "OBS: scene %1"
+msgstr "OBS：場景 %1"
+
+#: src/actions/action.cpp:870
+msgid "OBS: toggle mute of %1"
+msgstr "OBS：切換 %1 的靜音"
+
+#: src/actions/action.cpp:871
+msgid "OBS: replay buffer"
+msgstr "OBS：重播緩衝區"
+
+#: src/actions/action.cpp:872 src/kcm/ui/KeyEditor.qml:92
+msgid "OBS: save the replay"
+msgstr "OBS：儲存重播"
+
+#: src/actions/action.cpp:873
+msgid "OBS: transition (Studio Mode)"
+msgstr "OBS：轉場（工作室模式）"
+
+#: src/actions/action.cpp:874
+msgid "OBS: use the %1 transition"
+msgstr "OBS：使用 %1 轉場"
+
+#: src/actions/action.cpp:875
+msgid "OBS: preview scene %1"
+msgstr "OBS：預覽場景 %1"
+
+#: src/actions/action.cpp:876
+msgid "OBS: screenshot"
+msgstr "OBS：螢幕擷取"
+
+#: src/actions/action.cpp:877
+msgid "OBS: scene collection %1"
+msgstr "OBS：場景集合 %1"
+
+#: src/actions/action.cpp:878
+msgid "OBS: profile %1"
+msgstr "OBS：設定檔 %1"
+
+#: src/actions/action.cpp:879
+msgid "OBS: show or hide %1 in %2"
+msgstr "OBS：在 %2 中顯示或隱藏 %1"
+
+#: src/actions/action.cpp:882
+msgid "Macro: %1"
+msgstr "巨集：%1"
+
+#: src/actions/action.cpp:883
+msgid "Notify: %1"
+msgstr "通知：%1"
+
+#: src/actions/action.cpp:884 src/model/profileeditor.cpp:273
+msgid "Open %1"
+msgstr "開啟 %1"
+
+#: src/actions/action.cpp:885
+msgid "Start %1"
+msgstr "啟動 %1"
+
+#: src/actions/action.cpp:886 src/kcm/ui/KeyEditor.qml:84
+msgid "Speakers: mute or unmute"
+msgstr "喇叭：靜音或取消靜音"
+
+#: src/actions/action.cpp:886 src/kcm/ui/KeyEditor.qml:83
+msgid "Microphone: mute or unmute"
+msgstr "麥克風：靜音或取消靜音"
+
+#: src/actions/action.cpp:890
+msgid "Type: %1 + Enter"
+msgstr "鍵入：%1 + Enter"
+
+#: src/actions/action.cpp:890
+msgid "Type: %1"
+msgstr "鍵入：%1"
+
+#: src/actions/action.cpp:899
+msgid "Hold %1"
+msgstr "按住 %1"
+
+#: src/actions/actionengine.cpp:28
+msgid "The clipboard service did not answer"
+msgstr "剪貼簿服務沒有回應"
+
+#: src/actions/actionengine.cpp:126
+msgid "Could not run %1"
+msgstr "無法執行 %1"
+
+#: src/actions/actionengine.cpp:136
+msgid "Could not open %1"
+msgstr "無法開啟 %1"
+
+#: src/actions/actionengine.cpp:142
+msgid "%1 is not installed"
+msgstr "未安裝 %1"
+
+#: src/actions/actionengine.cpp:150
+msgid "Could not start %1"
+msgstr "無法啟動 %1"
+
+#: src/actions/actionengine.cpp:155
+msgid "OBS control is not set up"
+msgstr "未設定 OBS 控制"
+
+#: src/actions/actionengine.cpp:167
+msgid "Audio control is not set up"
+msgstr "未設定音訊控制"
+
+#: src/actions/actionengine.cpp:181
+msgid "Could not show the notification"
+msgstr "無法顯示通知"
+
+#: src/actions/actionengine.cpp:233
+msgid ""
+"Sending text needs the clipboard service (Klipper in KDE), which is not "
+"available"
+msgstr "傳送文字需要剪貼簿服務（KDE 中的 Klipper），但該服務不可用"
+
+#: src/actions/actionengine.cpp:240
+msgid "Too many texts are waiting to be sent"
+msgstr "等待傳送的文字過多"
+
+#: src/actions/actionengine.cpp:265
+msgid "Could not read the clipboard"
+msgstr "無法讀取剪貼簿"
+
+#: src/actions/actionengine.cpp:284
+msgid "Could not put the text on the clipboard"
+msgstr "無法將文字放入剪貼簿"
+
+#: src/actions/actionengine.cpp:371
+msgid "Could not put your clipboard back"
+msgstr "無法還原剪貼簿內容"
+
+#: src/actions/uinputsender.cpp:38
+msgid "Cannot open /dev/uinput: %1"
+msgstr "無法開啟 /dev/uinput：%1"
+
+#: src/actions/uinputsender.cpp:42
+msgid "uinput setup failed (%1): %2"
+msgstr "uinput 設定失敗（%1）：%2"
+
+#: src/actions/uinputsender.cpp:77 src/actions/uinputsender.cpp:91
+msgid "Cannot send input: %1"
+msgstr "無法傳送輸入：%1"
+
+#: src/daemon/audioactions.cpp:167
+msgid "Could not run wpctl: is WirePlumber's wpctl installed?"
+msgstr "無法執行 wpctl：是否已安裝 WirePlumber 的 wpctl？"
+
+#: src/daemon/audioactions.cpp:167
+msgid "Could not run pactl: is it installed?"
+msgstr "無法執行 pactl：是否已安裝？"
+
+#: src/daemon/audioactions.cpp:171
+msgid "The sound system gave an answer that could not be understood"
+msgstr "音效系統傳回了無法理解的回應"
+
+#: src/daemon/audioactions.cpp:225
+msgid "Could not run %1: is it installed?"
+msgstr "無法執行 %1：是否已安裝？"
+
+#: src/daemon/audioactions.cpp:225
+msgid "The mute could not be changed"
+msgstr "無法變更靜音狀態"
+
+#: src/daemon/audioactions.cpp:427
+msgid "That is not an audio action"
+msgstr "這不是音訊動作"
+
+#: src/daemon/audioactions.cpp:438
+msgid "The sound could not be changed"
+msgstr "無法變更音效"
+
+#: src/daemon/deckactions.cpp:23
+msgid "OBS control is not available"
+msgstr "OBS 控制無法使用"
+
+#: src/daemon/deckactions.cpp:37
+msgid "Audio control is not available"
+msgstr "音訊控制無法使用"
+
+#: src/daemon/main.cpp:47 src/kcm/ui/PageControls.qml:51
+#: src/model/profileeditor.cpp:441 src/model/studioimport.cpp:439
+msgid "Page %1"
+msgstr "頁面 %1"
+
+#: src/daemon/main.cpp:54
+msgid "Ulanzi D200 connected"
+msgstr "已連接 Ulanzi D200"
+
+#: src/daemon/main.cpp:54
+msgid "No Ulanzi device"
+msgstr "沒有 Ulanzi 裝置"
+
+#: src/daemon/main.cpp:57
+msgctxt "device status, then the page shown on it"
+msgid "%1 · Page: %2"
+msgstr "%1 · 頁面：%2"
+
+#: src/daemon/main.cpp:59 src/daemon/main.cpp:100 src/daemon/main.cpp:150
+msgid "KDeck"
+msgstr "KDeck"
+
+#: src/daemon/main.cpp:101
+msgid "Background service for the Ulanzi D200 stream controller"
+msgstr "Ulanzi D200 串流控制器的背景服務"
+
+#: src/daemon/main.cpp:107
+msgid "settings file (default: ~/.config/kdeck/deck.json)"
+msgstr "設定檔（預設：~/.config/kdeck/deck.json）"
+
+#: src/daemon/main.cpp:110
+msgid "do not look for a device (for tests)"
+msgstr "不尋找裝置（用於測試）"
+
+#: src/daemon/main.cpp:161
+msgid "Configure…"
+msgstr "設定…"
+
+#: src/daemon/main.cpp:165
+msgid "Brightness"
+msgstr "亮度"
+
+#: src/daemon/main.cpp:167
+msgctxt "brightness preset"
+msgid "%1%"
+msgstr "%1%"
+
+#: src/daemon/main.cpp:170
+msgid "Send the settings to the device again"
+msgstr "重新向裝置傳送設定"
+
+#: src/daemon/main.cpp:173
+msgid "Quit"
+msgstr "結束"
+
+#: src/daemon/main.cpp:181 src/daemon/main.cpp:183 src/daemon/main.cpp:188
+msgid "Ulanzi D200"
+msgstr "Ulanzi D200"
+
+#: src/daemon/main.cpp:181
+msgid "The device is connected."
+msgstr "裝置已連接。"
+
+#: src/daemon/main.cpp:183
+msgid "The device was removed."
+msgstr "裝置已移除。"
+
+#: src/daemon/obsactions.cpp:131 src/daemon/obsactions.cpp:616
+msgid "OBS is switching scene collection or profile: try again in a moment"
+msgstr "OBS 正在切換場景集合或設定檔：請稍後重試"
+
+#: src/daemon/obsactions.cpp:581
+msgid "Type the name of the scene first"
+msgstr "請先輸入場景名稱"
+
+#: src/daemon/obsactions.cpp:589
+msgid "There is no list of \"%1\""
+msgstr "沒有「%1」的清單"
+
+#: src/daemon/obsactions.cpp:606 src/daemon/obsclient.cpp:107
+#: src/daemon/obsclient.cpp:263
+msgid "OBS is not connected"
+msgstr "OBS 未連接"
+
+#: src/daemon/obsactions.cpp:715
+msgid "OBS did not say which item that is"
+msgstr "OBS 沒有說明是哪個項目"
+
+#: src/daemon/obsactions.cpp:748 src/daemon/obsactions.cpp:750
+msgid "OBS screenshot saved"
+msgstr "OBS 螢幕擷取已儲存"
+
+#: src/daemon/obsactions.cpp:768 src/daemon/obsactions.cpp:774
+msgid "OBS sent something that is not a picture"
+msgstr "OBS 傳送了不是圖片的內容"
+
+#: src/daemon/obsactions.cpp:771
+msgid "The picture from OBS is too large to keep (%1 x %2 pixels)"
+msgstr "OBS 傳來的圖片太大，無法儲存（%1 x %2 像素）"
+
+#: src/daemon/obsactions.cpp:778
+msgid "Could not create the folder %1"
+msgstr "無法建立資料夾 %1"
+
+#: src/daemon/obsactions.cpp:784
+msgid "Could not save %1"
+msgstr "無法儲存 %1"
+
+#: src/daemon/obsclient.cpp:40
+msgid ""
+"OBS did not answer. Is the WebSocket server in OBS (Tools > WebSocket Server "
+"Settings) the one at this address?"
+msgstr "OBS 沒有回應。OBS 中的 WebSocket 伺服器（工具 > WebSocket 伺服器設定）是否就是這個位址？"
+
+#: src/daemon/obsclient.cpp:76
+msgid "The connection to OBS was changed"
+msgstr "與 OBS 的連接已變更"
+
+#: src/daemon/obsclient.cpp:146 src/daemon/obsclient.cpp:159
+msgid "Could not reach OBS at %1:%2: %3"
+msgstr "無法連接到 %1:%2 上的 OBS：%3"
+
+#: src/daemon/obsclient.cpp:152
+msgid ""
+"OBS needs a password: enter the one set in its WebSocket Server Settings"
+msgstr "OBS 需要密碼：請輸入在其 WebSocket 伺服器設定中設定的密碼"
+
+#: src/daemon/obsclient.cpp:153 src/kcm/ui/SettingsPage.qml:203
+msgid "OBS did not accept the password"
+msgstr "OBS 不接受該密碼"
+
+#: src/daemon/obsclient.cpp:158
+msgid "The connection to OBS was closed"
+msgstr "與 OBS 的連接已關閉"
+
+#: src/daemon/obsclient.cpp:175
+msgid "The connection to OBS was lost"
+msgstr "與 OBS 的連接已中斷"
+
+#: src/daemon/obsclient.cpp:223
+msgid ""
+"OBS is busy (it may be changing scene collection): try again in a moment"
+msgstr "OBS 忙碌中（可能正在切換場景集合）：請稍後重試"
+
+#: src/daemon/obsclient.cpp:225
+msgid "OBS refused the request (code %1)"
+msgstr "OBS 拒絕了要求（代碼 %1）"
+
+#: src/daemon/obsclient.cpp:277
+msgid "OBS did not answer"
+msgstr "OBS 沒有回應"
+
+#: src/daemon/obssettings.cpp:27
+msgid "The host must be a name or an address, with no spaces or slashes"
+msgstr "主機必須是名稱或位址，不能包含空格或斜線"
+
+#: src/daemon/obssettings.cpp:36
+msgid "The port must be between 1 and 65535"
+msgstr "連接埠必須介於 1 與 65535 之間"
+
+#: src/daemon/obssettings.cpp:38
+msgid "The password is too long (at most %1 characters)"
+msgstr "密碼太長（最多 %1 個字元）"
+
+#: src/daemon/obssettings.cpp:59
+msgid "Cannot read %1: %2"
+msgstr "無法讀取 %1：%2"
+
+#: src/daemon/obssettings.cpp:63
+msgid "%1 is not valid JSON: %2"
+msgstr "%1 不是有效的 JSON：%2"
+
+#: src/daemon/obssettings.cpp:65
+msgid "%1 must hold a JSON object"
+msgstr "%1 必須包含一個 JSON 物件"
+
+#: src/daemon/obssettings.cpp:70
+msgid "The host in %1 must be text"
+msgstr "%1 中的主機必須是文字"
+
+#: src/daemon/obssettings.cpp:77
+msgid "The port in %1 must be a whole number between 1 and 65535"
+msgstr "%1 中的連接埠必須是 1 到 65535 之間的整數"
+
+#: src/daemon/obssettings.cpp:82
+msgid "The password in %1 must be text"
+msgstr "%1 中的密碼必須是文字"
+
+#: src/daemon/obssettings.cpp:104 src/daemon/obssettings.cpp:109
+msgid "Cannot write %1: %2"
+msgstr "無法寫入 %1：%2"
+
+#: src/kcm/ui/AppsPage.qml:39
+msgid ""
+"Show a page when an application is in front. The deck goes back to the page "
+"you chose when none of the rules fit. The first rule that fits wins, so put "
+"the more specific ones (with a title) above the general ones. Rules take "
+"effect when you press Apply."
+msgstr "當某個應用程式位於前景時顯示指定頁面。當沒有任何規則符合時，面板會返回你選擇的頁面。最先符合的規則生效，因此請把更具體的規則（含標題）放在一般規則之前。規則在你按下「套用」後生效。"
+
+#: src/kcm/ui/AppsPage.qml:47
+msgid "There are no rules yet: the deck always shows the page you chose."
+msgstr "目前還沒有規則：面板一律顯示你選擇的頁面。"
+
+#: src/kcm/ui/AppsPage.qml:85
+msgid "Application"
+msgstr "應用程式"
+
+#: src/kcm/ui/AppsPage.qml:96
+msgid "Choose from the installed applications"
+msgstr "從已安裝的應用程式中選擇"
+
+#: src/kcm/ui/AppsPage.qml:103
+msgid "Title contains (optional)"
+msgstr "標題包含（選填）"
+
+#: src/kcm/ui/AppsPage.qml:127
+msgid "Try this rule earlier"
+msgstr "將此規則前移"
+
+#: src/kcm/ui/AppsPage.qml:135
+msgid "Try this rule later"
+msgstr "將此規則後移"
+
+#: src/kcm/ui/AppsPage.qml:142
+msgid "Remove this rule"
+msgstr "移除此規則"
+
+#: src/kcm/ui/AppsPage.qml:150
+msgid "Add a rule…"
+msgstr "新增規則…"
+
+#: src/kcm/ui/AppsPage.qml:167
+msgid ""
+"The application is the name of its desktop file (for example "
+"org.kde.dolphin) or its window class. To tell apart pages of a web app that "
+"runs in a browser, leave the application empty or choose the browser and "
+"fill in part of the window's title. KDeck only watches which window is in "
+"front while at least one rule exists."
+msgstr "應用程式是其桌面檔案名稱（例如 org.kde.dolphin）或視窗類別。若要區分在瀏覽器中執行的網頁應用程式頁面，請將應用程式留空，或選擇瀏覽器並填入視窗標題的一部分。只有在至少存在一條規則時，KDeck 才會監視哪個視窗位於前景。"
+
+#: src/kcm/ui/AppsPage.qml:195
+msgid "Search applications"
+msgstr "搜尋應用程式"
+
+#: src/kcm/ui/AppsPage.qml:203
+msgid "Use “%1” as the application"
+msgstr "使用「%1」作為應用程式"
+
+#: src/kcm/ui/AppsPage.qml:227
+msgid "No installed application matches."
+msgstr "沒有符合的已安裝應用程式。"
+
+#: src/kcm/ui/DeckPage.qml:66
+msgid ""
+"Select a key to change what it shows and does. Drag a key onto another to "
+"swap them."
+msgstr "選擇一個按鍵以變更其顯示內容與動作。將一個按鍵拖曳到另一個按鍵上即可交換。"
+
+#: src/kcm/ui/KeyCell.qml:257 src/kcm/ui/KeyEditor.qml:345
+msgid "Large cell"
+msgstr "大儲存格"
+
+#: src/kcm/ui/KeyEditor.qml:63
+msgid "When held:"
+msgstr "長按時："
+
+#: src/kcm/ui/KeyEditor.qml:63
+msgid "When pressed twice:"
+msgstr "按兩次時："
+
+#: src/kcm/ui/KeyEditor.qml:63
+msgid "When pressed:"
+msgstr "按下時："
+
+#: src/kcm/ui/KeyEditor.qml:73 src/kcm/ui/KeyEditor.qml:358
+msgid "Does nothing"
+msgstr "不執行任何動作"
+
+#: src/kcm/ui/KeyEditor.qml:74
+msgid "Press keys"
+msgstr "按下按鍵"
+
+#: src/kcm/ui/KeyEditor.qml:75
+msgid "Mouse click"
+msgstr "滑鼠點擊"
+
+#: src/kcm/ui/KeyEditor.qml:76
+msgid "Scroll"
+msgstr "捲動"
+
+#: src/kcm/ui/KeyEditor.qml:77
+msgid "Run a command"
+msgstr "執行命令"
+
+#: src/kcm/ui/KeyEditor.qml:78
+msgid "Macro"
+msgstr "巨集"
+
+#: src/kcm/ui/KeyEditor.qml:79
+msgid "Show a notification"
+msgstr "顯示通知"
+
+#: src/kcm/ui/KeyEditor.qml:80
+msgid "Type some text"
+msgstr "鍵入文字"
+
+#: src/kcm/ui/KeyEditor.qml:81
+msgid "Open a web address or a file"
+msgstr "開啟網址或檔案"
+
+#: src/kcm/ui/KeyEditor.qml:82
+msgid "Start an application"
+msgstr "啟動應用程式"
+
+#: src/kcm/ui/KeyEditor.qml:85
+msgid "OBS: start or stop recording"
+msgstr "OBS：開始或停止錄製"
+
+#: src/kcm/ui/KeyEditor.qml:86
+msgid "OBS: start or stop streaming"
+msgstr "OBS：開始或停止串流"
+
+#: src/kcm/ui/KeyEditor.qml:87
+msgid "OBS: turn the virtual camera on or off"
+msgstr "OBS：開啟或關閉虛擬攝影機"
+
+#: src/kcm/ui/KeyEditor.qml:88
+msgid "OBS: turn Studio Mode on or off"
+msgstr "OBS：開啟或關閉工作室模式"
+
+#: src/kcm/ui/KeyEditor.qml:89
+msgid "OBS: switch to a scene"
+msgstr "OBS：切換到場景"
+
+#: src/kcm/ui/KeyEditor.qml:90
+msgid "OBS: mute or unmute an input"
+msgstr "OBS：將輸入靜音或取消靜音"
+
+#: src/kcm/ui/KeyEditor.qml:91
+msgid "OBS: start or stop the replay buffer"
+msgstr "OBS：開始或停止重播緩衝區"
+
+#: src/kcm/ui/KeyEditor.qml:93
+msgid "OBS: make the Studio Mode transition"
+msgstr "OBS：執行工作室模式轉場"
+
+#: src/kcm/ui/KeyEditor.qml:94
+msgid "OBS: choose the transition"
+msgstr "OBS：選擇轉場"
+
+#: src/kcm/ui/KeyEditor.qml:95
+msgid "OBS: put a scene in the Studio Mode preview"
+msgstr "OBS：將場景放入工作室模式預覽"
+
+#: src/kcm/ui/KeyEditor.qml:96
+msgid "OBS: take a screenshot of the live scene"
+msgstr "OBS：擷取直播場景的螢幕擷取畫面"
+
+#: src/kcm/ui/KeyEditor.qml:97
+msgid "OBS: switch scene collection"
+msgstr "OBS：切換場景集合"
+
+#: src/kcm/ui/KeyEditor.qml:98
+msgid "OBS: switch profile"
+msgstr "OBS：切換設定檔"
+
+#: src/kcm/ui/KeyEditor.qml:99
+msgid "OBS: show or hide a source"
+msgstr "OBS：顯示或隱藏來源"
+
+#: src/kcm/ui/KeyEditor.qml:100 src/model/profileeditor.cpp:269
+msgid "Next page"
+msgstr "下一頁"
+
+#: src/kcm/ui/KeyEditor.qml:101 src/model/profileeditor.cpp:270
+msgid "Previous page"
+msgstr "上一頁"
+
+#: src/kcm/ui/KeyEditor.qml:102
+msgid "Back (leave a folder)"
+msgstr "返回（離開資料夾）"
+
+#: src/kcm/ui/KeyEditor.qml:103
+msgid "Go to a page"
+msgstr "前往頁面"
+
+#: src/kcm/ui/KeyEditor.qml:104
+msgid "Open a page as a folder"
+msgstr "將頁面作為資料夾開啟"
+
+#: src/kcm/ui/KeyEditor.qml:109
+msgid "Ctrl+V (most programs)"
+msgstr "Ctrl+V（大多數程式）"
+
+#: src/kcm/ui/KeyEditor.qml:110
+msgid "Ctrl+Shift+V (terminals)"
+msgstr "Ctrl+Shift+V（終端機）"
+
+#: src/kcm/ui/KeyEditor.qml:111
+msgid "Shift+Insert"
+msgstr "Shift+Insert"
+
+#: src/kcm/ui/KeyEditor.qml:117 src/kcm/ui/KeyEditor.qml:121
+msgid "Choose an application…"
+msgstr "選擇應用程式…"
+
+#: src/kcm/ui/KeyEditor.qml:126
+msgid "%1 (not installed)"
+msgstr "%1（未安裝）"
+
+#: src/kcm/ui/KeyEditor.qml:137 src/kcm/ui/KeyEditor.qml:139
+msgid "Scene:"
+msgstr "場景："
+
+#: src/kcm/ui/KeyEditor.qml:137 src/kcm/ui/KeyEditor.qml:139
+msgid "The scene's name, exactly as in OBS"
+msgstr "場景名稱，必須與 OBS 中完全一致"
+
+#: src/kcm/ui/KeyEditor.qml:138
+msgid "Input:"
+msgstr "輸入："
+
+#: src/kcm/ui/KeyEditor.qml:138
+msgid "The audio input's name, exactly as in OBS"
+msgstr "音訊輸入名稱，必須與 OBS 中完全一致"
+
+#: src/kcm/ui/KeyEditor.qml:140
+msgid "Transition:"
+msgstr "轉場："
+
+#: src/kcm/ui/KeyEditor.qml:140
+msgid "The transition's name, exactly as in OBS (Cut, Fade ...)"
+msgstr "轉場名稱，必須與 OBS 中完全一致（Cut、Fade……）"
+
+#: src/kcm/ui/KeyEditor.qml:141
+msgid "Scene collection:"
+msgstr "場景集合："
+
+#: src/kcm/ui/KeyEditor.qml:141
+msgid "The scene collection's name, exactly as in OBS"
+msgstr "場景集合名稱，必須與 OBS 中完全一致"
+
+#: src/kcm/ui/KeyEditor.qml:142
+msgid "Profile:"
+msgstr "設定檔："
+
+#: src/kcm/ui/KeyEditor.qml:142
+msgid "The profile's name, exactly as in OBS"
+msgstr "設定檔名稱，必須與 OBS 中完全一致"
+
+#: src/kcm/ui/KeyEditor.qml:143
+msgid "Source:"
+msgstr "來源："
+
+#: src/kcm/ui/KeyEditor.qml:143
+msgid "The source's name, exactly as in OBS"
+msgstr "來源名稱，必須與 OBS 中完全一致"
+
+#: src/kcm/ui/KeyEditor.qml:163
+msgid "Choose from OBS…"
+msgstr "從 OBS 中選擇…"
+
+#: src/kcm/ui/KeyEditor.qml:173
+msgid ""
+"To choose from what OBS has, connect to it on the Settings tab. Until then, "
+"type the name."
+msgstr "要從 OBS 中選擇，請在「設定」分頁中連接到 OBS。在此之前，請手動輸入名稱。"
+
+#: src/kcm/ui/KeyEditor.qml:200
+msgid "OBS could not list them: %1. Type the name instead."
+msgstr "OBS 無法列出這些內容：%1。請改為輸入名稱。"
+
+#: src/kcm/ui/KeyEditor.qml:326
+msgid "Choose a file to open"
+msgstr "選擇要開啟的檔案"
+
+#: src/kcm/ui/KeyEditor.qml:334
+msgid "Choose a picture for the key"
+msgstr "為按鍵選擇圖片"
+
+#: src/kcm/ui/KeyEditor.qml:335
+msgid "Pictures (*.png *.jpg *.jpeg *.svg *.bmp *.gif *.webp)"
+msgstr "圖片 (*.png *.jpg *.jpeg *.svg *.bmp *.gif *.webp)"
+
+#: src/kcm/ui/KeyEditor.qml:335 src/kcm/ui/StudioImportBar.qml:41
+msgid "All files (*)"
+msgstr "所有檔案 (*)"
+
+#: src/kcm/ui/KeyEditor.qml:345
+msgid "Key %1"
+msgstr "按鍵 %1"
+
+#: src/kcm/ui/KeyEditor.qml:349
+msgid "Clear"
+msgstr "清除"
+
+#: src/kcm/ui/KeyEditor.qml:374
+msgid ""
+"The label is drawn at the bottom right. The clock or the load is drawn over "
+"the picture by the deck. The picture is the background of this cell on every "
+"page."
+msgstr "標籤繪製在右下角。時鐘或負載由面板繪製在圖片上方。圖片是此儲存格在所有頁面上的背景。"
+
+#: src/kcm/ui/KeyEditor.qml:385
+msgid "Pressed"
+msgstr "按下"
+
+#: src/kcm/ui/KeyEditor.qml:390
+msgid "Held"
+msgstr "長按"
+
+#: src/kcm/ui/KeyEditor.qml:392
+msgid "What the key does when it is held for about a second"
+msgstr "按住約一秒時按鍵執行的動作"
+
+#: src/kcm/ui/KeyEditor.qml:397
+msgid "Pressed twice"
+msgstr "按兩次"
+
+#: src/kcm/ui/KeyEditor.qml:399
+msgid "What the key does when it is pressed twice in a row"
+msgstr "連續按兩次時按鍵執行的動作"
+
+#: src/kcm/ui/KeyEditor.qml:407
+msgid ""
+"A key with a held or a twice-pressed action acts when it comes up, and waits "
+"a moment for a second press if it has a twice-pressed one."
+msgstr "帶有長按或按兩次動作的按鍵在按鍵放開時執行，如果設定了按兩次，則會稍等片刻以偵測第二次按下。"
+
+#: src/kcm/ui/KeyEditor.qml:416
+msgid "Look:"
+msgstr "外觀："
+
+#: src/kcm/ui/KeyEditor.qml:426
+msgid "Look %1"
+msgstr "外觀 %1"
+
+#: src/kcm/ui/KeyEditor.qml:440
+msgid "Add another look to this key"
+msgstr "為此按鍵新增另一個外觀"
+
+#: src/kcm/ui/KeyEditor.qml:452
+msgid "Remove this look"
+msgstr "移除此外觀"
+
+#: src/kcm/ui/KeyEditor.qml:458
+msgid "Pressing the key shows its next look"
+msgstr "按下按鍵會顯示下一個外觀"
+
+#: src/kcm/ui/KeyEditor.qml:465
+msgid "Badge:"
+msgstr "徽章："
+
+#: src/kcm/ui/KeyEditor.qml:472 src/kcm/ui/KeyEditor.qml:476
+msgid "None"
+msgstr "無"
+
+#: src/kcm/ui/KeyEditor.qml:483
+msgid "Flash"
+msgstr "閃爍"
+
+#: src/kcm/ui/KeyEditor.qml:509
+msgid ""
+"With no label or picture of its own, this look shows the key's first look "
+"with the badge on it."
+msgstr "如果此外觀沒有自己的標籤或圖片，則顯示按鍵的第一個外觀並疊加上徽章。"
+
+#: src/kcm/ui/KeyEditor.qml:514
+msgid "Label:"
+msgstr "標籤："
+
+#: src/kcm/ui/KeyEditor.qml:517
+msgid "Shown at the bottom right"
+msgstr "顯示在右下角"
+
+#: src/kcm/ui/KeyEditor.qml:517
+msgid "Shown on the key"
+msgstr "顯示在按鍵上"
+
+#: src/kcm/ui/KeyEditor.qml:521
+msgid "Picture:"
+msgstr "圖片："
+
+#: src/kcm/ui/KeyEditor.qml:524
+msgid "Icon…"
+msgstr "圖示…"
+
+#: src/kcm/ui/KeyEditor.qml:529
+msgid "Choose an icon from your desktop's icon theme"
+msgstr "從桌面圖示主題中選擇圖示"
+
+#: src/kcm/ui/KeyEditor.qml:533
+msgid "Picture…"
+msgstr "圖片…"
+
+#: src/kcm/ui/KeyEditor.qml:538
+msgid "Use a picture as the large cell's background"
+msgstr "將圖片用作大儲存格的背景"
+
+#: src/kcm/ui/KeyEditor.qml:538
+msgid "Use a picture from a file"
+msgstr "使用檔案中的圖片"
+
+#: src/kcm/ui/KeyEditor.qml:542
+msgid "Remove"
+msgstr "移除"
+
+#: src/kcm/ui/KeyEditor.qml:551
+msgid "Icon name:"
+msgstr "圖示名稱："
+
+#: src/kcm/ui/KeyEditor.qml:554
+msgid "A name from the icon theme, such as kdeck.home (a|b tries a, then b)"
+msgstr "圖示主題中的名稱，例如 kdeck.home（a|b 會先嘗試 a，再嘗試 b）"
+
+#: src/kcm/ui/KeyEditor.qml:556
+msgid ""
+"Type the name of an icon, for one that the chooser does not list. Use | "
+"between names to try one after another."
+msgstr "輸入圖示名稱，用於選擇器未列出的圖示。用 | 分隔多個名稱，以依序嘗試。"
+
+#: src/kcm/ui/KeyEditor.qml:576
+msgid "Large cell shows:"
+msgstr "大儲存格顯示："
+
+#: src/kcm/ui/KeyEditor.qml:581
+msgid "Nothing"
+msgstr "無"
+
+#: src/kcm/ui/KeyEditor.qml:582
+msgid "Analog clock"
+msgstr "類比時鐘"
+
+#: src/kcm/ui/KeyEditor.qml:583
+msgid "Digital time"
+msgstr "數位時間"
+
+#: src/kcm/ui/KeyEditor.qml:584
+msgid "Digital time and weekday"
+msgstr "數位時間與星期"
+
+#: src/kcm/ui/KeyEditor.qml:585
+msgid "Digital time and date"
+msgstr "數位時間與日期"
+
+#: src/kcm/ui/KeyEditor.qml:586
+msgid "Digital date, time and weekday"
+msgstr "數位日期、時間與星期"
+
+#: src/kcm/ui/KeyEditor.qml:587
+msgid "CPU, memory and GPU load"
+msgstr "CPU、記憶體與 GPU 負載"
+
+#: src/kcm/ui/KeyEditor.qml:604
+msgid ""
+"The deck draws this over the large cell's picture. With no picture chosen, "
+"the background is black so it stays readable."
+msgstr "面板會將其繪製在大儲存格的圖片上方。如果未選擇圖片，背景為黑色，以保持可讀。"
+
+#: src/kcm/ui/KeyEditor.qml:609
+msgid "Caption:"
+msgstr "說明文字："
+
+#: src/kcm/ui/KeyEditor.qml:614
+msgid "A few words drawn on the picture"
+msgstr "繪製在圖片上的一小段文字"
+
+#: src/kcm/ui/KeyEditor.qml:630
+msgid ""
+"Drawn near the bottom of the picture, in white with a dark outline. Choose a "
+"picture above, or leave it black."
+msgstr "繪製在圖片底部附近，白色文字帶深色描邊。請在上方選擇圖片，或保持黑色。"
+
+#: src/kcm/ui/KeyEditor.qml:635
+msgid "12-hour clock"
+msgstr "12 小時制時鐘"
+
+#: src/kcm/ui/KeyEditor.qml:661
+msgid "Keys:"
+msgstr "按鍵："
+
+#: src/kcm/ui/KeyEditor.qml:664
+msgid "for example ctrl+shift+z"
+msgstr "例如 ctrl+shift+z"
+
+#: src/kcm/ui/KeyEditor.qml:670
+msgid "Button:"
+msgstr "滑鼠按鈕："
+
+#: src/kcm/ui/KeyEditor.qml:674 src/kcm/ui/KeyEditor.qml:684
+msgid "Left"
+msgstr "左鍵"
+
+#: src/kcm/ui/KeyEditor.qml:674
+msgid "Middle"
+msgstr "中鍵"
+
+#: src/kcm/ui/KeyEditor.qml:674 src/kcm/ui/KeyEditor.qml:684
+msgid "Right"
+msgstr "右鍵"
+
+#: src/kcm/ui/KeyEditor.qml:680
+msgid "Direction:"
+msgstr "方向："
+
+#: src/kcm/ui/KeyEditor.qml:684
+msgid "Up"
+msgstr "向上"
+
+#: src/kcm/ui/KeyEditor.qml:684
+msgid "Down"
+msgstr "向下"
+
+#: src/kcm/ui/KeyEditor.qml:690
+msgid "Notches:"
+msgstr "格數："
+
+#: src/kcm/ui/KeyEditor.qml:699
+msgid "Command:"
+msgstr "命令："
+
+#: src/kcm/ui/KeyEditor.qml:702
+msgid "for example firefox --new-window"
+msgstr "例如 firefox --new-window"
+
+#: src/kcm/ui/KeyEditor.qml:708
+msgid "Steps:"
+msgstr "步驟："
+
+#: src/kcm/ui/KeyEditor.qml:711
+msgid "ctrl+a; wait 100; click left; scroll down 2"
+msgstr "ctrl+a; wait 100; click left; scroll down 2"
+
+#: src/kcm/ui/KeyEditor.qml:717
+msgid "Notification:"
+msgstr "通知："
+
+#: src/kcm/ui/KeyEditor.qml:720
+msgid "Title | text (the text is optional)"
+msgstr "標題 | 文字（文字選填）"
+
+#: src/kcm/ui/KeyEditor.qml:728
+msgid "In scene:"
+msgstr "所在場景："
+
+#: src/kcm/ui/KeyEditor.qml:731
+msgid "The name of the scene the source is in"
+msgstr "來源所在的場景名稱"
+
+#: src/kcm/ui/KeyEditor.qml:789
+msgid "Ask OBS again"
+msgstr "再次詢問 OBS"
+
+#: src/kcm/ui/KeyEditor.qml:811
+msgid ""
+"KDeck reaches OBS through its WebSocket server: enable it in OBS under Tools "
+"▸ WebSocket Server Settings, then enter its address and password on the "
+"Settings tab."
+msgstr "KDeck 透過 OBS 的 WebSocket 伺服器連接 OBS：請在 OBS 的「工具 ▸ WebSocket 伺服器設定」中啟用它，然後在「設定」分頁中輸入其位址與密碼。"
+
+#: src/kcm/ui/KeyEditor.qml:813
+msgid "The picture is saved in the Pictures/KDeck folder of this computer."
+msgstr "圖片儲存在此電腦的 Pictures/KDeck 資料夾中。"
+
+#: src/kcm/ui/KeyEditor.qml:814
+msgid ""
+"To show what OBS is doing on this key, give it a second look: it is shown "
+"while recording, streaming, on, live or muted, and the first look otherwise."
+msgstr "若要在此按鍵上顯示 OBS 的狀態，請為其新增第二個外觀：在錄製、串流、開啟、直播中或靜音時顯示，否則顯示第一個外觀。"
+
+#: src/kcm/ui/KeyEditor.qml:814
+msgid ""
+"Give that look a badge to mark it on the deck, and make the badge flash for "
+"what is running."
+msgstr "為該外觀新增徽章以在面板上標示，並為正在進行的操作讓徽章閃爍。"
+
+#: src/kcm/ui/KeyEditor.qml:823
+msgid ""
+"Mutes or unmutes every microphone (or every pair of speakers) for every "
+"program at once, whichever window has the focus and whichever device the "
+"call uses. It needs pactl, or PipeWire's wpctl for the default device."
+msgstr "一次將每個程式的每個麥克風（或每對喇叭）靜音或取消靜音，無論哪個視窗具有焦點、通話使用哪個裝置。它需要 pactl，或用於預設裝置的 PipeWire wpctl。"
+
+#: src/kcm/ui/KeyEditor.qml:824
+msgid ""
+"To show whether it is muted on this key, give it a second look: it is shown "
+"while muted, and the first look otherwise."
+msgstr "若要在此按鍵上顯示是否靜音，請為其新增第二個外觀：靜音時顯示，否則顯示第一個外觀。"
+
+#: src/kcm/ui/KeyEditor.qml:825
+msgid "A badge (MUTED) on that look marks it on the deck."
+msgstr "該外觀上的徽章（MUTED）會在面板上標示出靜音狀態。"
+
+#: src/kcm/ui/KeyEditor.qml:828
+msgid "Text:"
+msgstr "文字："
+
+#: src/kcm/ui/KeyEditor.qml:836
+msgid "The text to send, for example Thanks, received! 👍"
+msgstr "要傳送的文字，例如 謝謝，已收到！👍"
+
+#: src/kcm/ui/KeyEditor.qml:845
+msgid "Press Enter afterwards (for example to send a chat message)"
+msgstr "之後按下 Enter（例如傳送聊天訊息）"
+
+#: src/kcm/ui/KeyEditor.qml:851
+msgid "Paste with:"
+msgstr "貼上方式："
+
+#: src/kcm/ui/KeyEditor.qml:864
+msgid ""
+"The text is pasted through the clipboard (Klipper), so emoji and every "
+"keyboard layout work. Your clipboard is put back afterwards, but only if it "
+"held text: a copied picture is lost. Klipper's history will show the text. "
+"Terminals paste with Ctrl+Shift+V."
+msgstr "文字透過剪貼簿（Klipper）貼上，因此表情符號與各種鍵盤配置都能正常運作。之後會還原剪貼簿內容，但僅當其中是文字時：之前複製的圖片會遺失。Klipper 的歷史記錄中會顯示該文字。終端機使用 Ctrl+Shift+V 貼上。"
+
+#: src/kcm/ui/KeyEditor.qml:867
+msgid "Address or file:"
+msgstr "位址或檔案："
+
+#: src/kcm/ui/KeyEditor.qml:874
+msgid "https://example.com or /home/you/file.pdf"
+msgstr "https://example.com 或 /home/you/file.pdf"
+
+#: src/kcm/ui/KeyEditor.qml:882
+msgid "Choose a file"
+msgstr "選擇檔案"
+
+#: src/kcm/ui/KeyEditor.qml:891
+msgid ""
+"Opened with your desktop's own program for it. Only http, https and mailto "
+"addresses, or a full path to a file or folder (it may start with ~/)."
+msgstr "使用桌面內建的程式開啟。僅支援 http、https 與 mailto 位址，或指向檔案或資料夾的完整路徑（可以以 ~/ 開頭）。"
+
+#: src/kcm/ui/KeyEditor.qml:896
+msgid "Application:"
+msgstr "應用程式："
+
+#: src/kcm/ui/KeyEditor.qml:908
+msgid "Page:"
+msgstr "頁面："
+
+#: src/kcm/ui/KeyEditor.qml:922
+msgid "Keep it held while the key is held"
+msgstr "按住按鍵期間保持按住該鍵"
+
+#: src/kcm/ui/KeyEditor.qml:930 src/model/profileeditor.cpp:1194
+msgid ""
+"A key with a long or double press acts when it comes up, so it cannot be "
+"held. Take those away first."
+msgstr "帶有長按或按兩次的按鍵在放開時執行，因此不能設為按住。請先移除這些設定。"
+
+#: src/kcm/ui/PageControls.qml:35
+msgid "Delete this page?"
+msgstr "刪除此頁面？"
+
+#: src/kcm/ui/PageControls.qml:36
+msgid ""
+"%1 key(s) on it will be lost, and %2 key(s) that open it will stop doing so."
+msgstr "其中的 %1 個按鍵將遺失，%2 個開啟此頁面的按鍵將不再有效。"
+
+#: src/kcm/ui/PageControls.qml:58
+msgid "Showing on the deck now"
+msgstr "目前顯示在面板上"
+
+#: src/kcm/ui/PageControls.qml:59 src/kcm/ui/PageControls.qml:81
+msgid "Shown first"
+msgstr "首先顯示"
+
+#: src/kcm/ui/PageControls.qml:59
+msgid "A folder: the page keys skip it"
+msgstr "資料夾：頁面切換鍵會略過它"
+
+#: src/kcm/ui/PageControls.qml:65
+msgid "Add page"
+msgstr "新增頁面"
+
+#: src/kcm/ui/PageControls.qml:76
+msgid "Page name"
+msgstr "頁面名稱"
+
+#: src/kcm/ui/PageControls.qml:88
+msgid "Folder"
+msgstr "資料夾"
+
+#: src/kcm/ui/PageControls.qml:92
+msgid ""
+"A folder is opened by a key and left with Back. The keys that go to the next "
+"and the previous page step over it."
+msgstr "資料夾由按鍵開啟，用「返回」離開。前往下一頁與上一頁的按鍵會略過它。"
+
+#: src/kcm/ui/PageControls.qml:100
+msgid "Move the page earlier"
+msgstr "將頁面前移"
+
+#: src/kcm/ui/PageControls.qml:108
+msgid "Move the page later"
+msgstr "將頁面後移"
+
+#: src/kcm/ui/PageControls.qml:121
+msgid "Delete the page"
+msgstr "刪除頁面"
+
+#: src/kcm/ui/PresetPicker.qml:29
+msgid "Ready-made profile:"
+msgstr "現成的設定檔："
+
+#: src/kcm/ui/PresetPicker.qml:40
+msgid "Load"
+msgstr "載入"
+
+#: src/kcm/ui/PresetPicker.qml:45
+msgid ""
+"Replaces your pages with this profile. Nothing is sent to the deck until you "
+"press Apply, and Reset takes it back. Brightness, label style and the large "
+"cell stay as they are."
+msgstr "以此設定檔取代你的頁面。按下「套用」之前不會向面板傳送任何內容，「重設」可以復原。亮度、標籤樣式與大儲存格保持不變。"
+
+#: src/kcm/ui/PresetPicker.qml:49
+msgid "Add pages"
+msgstr "新增頁面"
+
+#: src/kcm/ui/PresetPicker.qml:54
+msgid ""
+"Adds the pages of this profile after your own. Your pages, the page shown "
+"first, your rules and your settings stay as they are. Nothing is sent to the "
+"deck until you press Apply, and Reset takes it back."
+msgstr "將此設定檔的頁面新增到你自己的頁面之後。你的頁面、首先顯示的頁面、規則與設定保持不變。按下「套用」之前不會向面板傳送任何內容，「重設」可以復原。"
+
+#: src/kcm/ui/PresetPicker.qml:60
+msgid "When adding, put a key for it on the page shown first"
+msgstr "新增時，在首先顯示的頁面上放置開啟它的按鍵"
+
+#: src/kcm/ui/PresetPicker.qml:62
+msgid ""
+"The key opens the new pages as a folder, with a Back key to return. It goes "
+"on the first free key of the page that the deck shows first."
+msgstr "該按鍵會以資料夾形式開啟新頁面，並帶有返回鍵。它放在面板首先顯示的頁面的第一個空閒按鍵上。"
+
+#: src/kcm/ui/SettingsPage.qml:22
+msgid "Label colour"
+msgstr "標籤色彩"
+
+#: src/kcm/ui/SettingsPage.qml:27
+msgid "Brightness:"
+msgstr "亮度："
+
+#: src/kcm/ui/SettingsPage.qml:41
+msgid "Page keys:"
+msgstr "頁面切換鍵："
+
+#: src/kcm/ui/SettingsPage.qml:42
+msgid "Go round from the last page to the first"
+msgstr "從最後一頁循環回到第一頁"
+
+#: src/kcm/ui/SettingsPage.qml:47
+msgid "Feedback"
+msgstr "回饋"
+
+#: src/kcm/ui/SettingsPage.qml:51
+msgid "Key press:"
+msgstr "按鍵按下："
+
+#: src/kcm/ui/SettingsPage.qml:52
+msgid "Light up a key while it is held"
+msgstr "按住按鍵時將其點亮"
+
+#: src/kcm/ui/SettingsPage.qml:56
+msgid ""
+"The deck's keys move under your finger, but the screen under the key does "
+"not change. This draws a lighter picture with a bright border while the key "
+"is down."
+msgstr "面板按鍵在你的手指下移動，但按鍵下的螢幕不會變化。此選項會在按鍵按下時繪製一張帶亮色邊框的較亮圖片。"
+
+#: src/kcm/ui/SettingsPage.qml:60
+msgid "Page change:"
+msgstr "頁面切換："
+
+#: src/kcm/ui/SettingsPage.qml:61
+msgid "Bring the new page in column by column"
+msgstr "逐欄帶入新頁面"
+
+#: src/kcm/ui/SettingsPage.qml:65
+msgid ""
+"Applies to page keys and to the page an application switches to. Saving a "
+"change in this panel always shows at once."
+msgstr "適用於頁面切換鍵與應用程式切換到的頁面。在此面板中儲存變更時一律會立即顯示。"
+
+#: src/kcm/ui/SettingsPage.qml:69
+msgid "Step time:"
+msgstr "步進時間："
+
+#: src/kcm/ui/SettingsPage.qml:75
+msgid "%1 ms"
+msgstr "%1 毫秒"
+
+#: src/kcm/ui/SettingsPage.qml:79
+msgid ""
+"Time between one column and the next. The deck draws about 30 pictures a "
+"second, so a column with three pictures never arrives faster than about a "
+"tenth of a second, whatever is set here."
+msgstr "一欄與下一欄之間的時間。面板每秒大約繪製 30 張圖片，因此無論此處設定為何，包含三張圖片的一欄永遠不會快於約十分之一秒到達。"
+
+#: src/kcm/ui/SettingsPage.qml:82
+msgid "Labels"
+msgstr "標籤"
+
+#: src/kcm/ui/SettingsPage.qml:86
+msgid "Titles:"
+msgstr "標題："
+
+#: src/kcm/ui/SettingsPage.qml:87
+msgid "Show the label on each key"
+msgstr "在每個按鍵上顯示標籤"
+
+#: src/kcm/ui/SettingsPage.qml:94
+msgid "Font:"
+msgstr "字型："
+
+#: src/kcm/ui/SettingsPage.qml:133
+msgid ""
+"Size, color and spacing are drawn into the key pictures, so the words sit "
+"above the edge. The font name and the weight are still sent, but this deck "
+"draws one face at one weight."
+msgstr "大小、色彩與間距會繪製到按鍵圖片中，因此文字位於邊緣上方。字型名稱與粗細仍會傳送，但此面板只以一種字重繪製一種字形。"
+
+#: src/kcm/ui/SettingsPage.qml:137
+msgid "Key size:"
+msgstr "按鍵大小："
+
+#: src/kcm/ui/SettingsPage.qml:145
+msgid "Spacing:"
+msgstr "間距："
+
+#: src/kcm/ui/SettingsPage.qml:151
+msgid ""
+"Pixels between the label and the bottom edge. 16 is the gap the large cell "
+"already uses, so the words stay off the curved edge."
+msgstr "標籤與底部邊緣之間的像素數。16 是大儲存格已經使用的間距，這樣文字就不會落在彎曲邊緣上。"
+
+#: src/kcm/ui/SettingsPage.qml:155
+msgid "Large cell size:"
+msgstr "大儲存格大小："
+
+#: src/kcm/ui/SettingsPage.qml:161
+msgid ""
+"Pixel size of the label drawn on the large cell. Key size is the deck's own "
+"scale, which is much smaller."
+msgstr "繪製在大儲存格上的標籤的像素大小。按鍵大小是面板自身的比例，要小得多。"
+
+#: src/kcm/ui/SettingsPage.qml:165
+msgid "Weight:"
+msgstr "粗細："
+
+#: src/kcm/ui/SettingsPage.qml:171
+msgid "80 is what the Windows app sends. This deck draws one weight anyway."
+msgstr "80 是 Windows 應用程式傳送的值。此面板無論如何只繪製一種粗細。"
+
+#: src/kcm/ui/SettingsPage.qml:174
+msgid "Colour:"
+msgstr "色彩："
+
+#: src/kcm/ui/SettingsPage.qml:177
+msgid "Choose…"
+msgstr "選擇…"
+
+#: src/kcm/ui/SettingsPage.qml:194
+msgid "OBS Studio"
+msgstr "OBS Studio"
+
+#: src/kcm/ui/SettingsPage.qml:199
+msgid "Connected to OBS"
+msgstr "已連接到 OBS"
+
+#: src/kcm/ui/SettingsPage.qml:201
+msgid "Connecting to OBS…"
+msgstr "正在連接 OBS…"
+
+#: src/kcm/ui/SettingsPage.qml:205
+msgid "OBS is not reachable"
+msgstr "無法連線到 OBS"
+
+#: src/kcm/ui/SettingsPage.qml:206
+msgid ""
+"Not connected. It connects when a key controls OBS, or once you save a "
+"connection here."
+msgstr "未連接。當有按鍵控制 OBS 時，或在此儲存連接後，會進行連接。"
+
+#: src/kcm/ui/SettingsPage.qml:238
+msgid "Status:"
+msgstr "狀態："
+
+#: src/kcm/ui/SettingsPage.qml:249
+msgid "Address:"
+msgstr "位址："
+
+#: src/kcm/ui/SettingsPage.qml:256
+msgid "Port:"
+msgstr "連接埠："
+
+#: src/kcm/ui/SettingsPage.qml:267
+msgid "Password:"
+msgstr "密碼："
+
+#: src/kcm/ui/SettingsPage.qml:270
+msgid "(saved: leave empty to keep it)"
+msgstr "（已儲存：留空以保留）"
+
+#: src/kcm/ui/SettingsPage.qml:270
+msgid "(none)"
+msgstr "（無）"
+
+#: src/kcm/ui/SettingsPage.qml:275
+msgid "Save and connect"
+msgstr "儲存並連接"
+
+#: src/kcm/ui/SettingsPage.qml:286
+msgid "Remove the saved password"
+msgstr "移除已儲存的密碼"
+
+#: src/kcm/ui/SettingsPage.qml:313
+msgid ""
+"In OBS, enable the server under Tools ▸ WebSocket Server Settings. The "
+"password is sent to OBS as it asks and kept in a file only you can read, "
+"never in the deck's profile. Use an address on this computer: the connection "
+"is not encrypted."
+msgstr "在 OBS 的「工具 ▸ WebSocket 伺服器設定」中啟用伺服器。密碼會依 OBS 的要求傳送，並儲存在只有你能讀取的檔案中，絕不會儲存在面板的設定檔裡。請使用本機位址：連接未加密。"
+
+#: src/kcm/ui/StudioImportBar.qml:32
+msgid ""
+"Imported “%1”: %2 pages with %3 keys. Nothing is sent to the deck until you "
+"press Apply, and Reset takes it back."
+msgstr "已匯入「%1」：%2 個頁面，共 %3 個按鍵。按下「套用」之前不會向面板傳送任何內容，「重設」可以復原。"
+
+#: src/kcm/ui/StudioImportBar.qml:33
+msgid ""
+"Imported %1 pages with %2 keys. Nothing is sent to the deck until you press "
+"Apply, and Reset takes it back."
+msgstr "已匯入 %1 個頁面，共 %2 個按鍵。按下「套用」之前不會向面板傳送任何內容，「重設」可以復原。"
+
+#: src/kcm/ui/StudioImportBar.qml:40
+msgid "Choose a profile exported from Ulanzi Studio"
+msgstr "選擇從 Ulanzi Studio 匯出的設定檔"
+
+#: src/kcm/ui/StudioImportBar.qml:41
+msgid "Ulanzi Studio profiles (*.ulanziDeckProfile *.ulanziProfile *.zip)"
+msgstr "Ulanzi Studio 設定檔 (*.ulanziDeckProfile *.ulanziProfile *.zip)"
+
+#: src/kcm/ui/StudioImportBar.qml:49
+msgid "Import from Ulanzi Studio…"
+msgstr "從 Ulanzi Studio 匯入…"
+
+#: src/kcm/ui/StudioImportBar.qml:53
+msgid ""
+"Replaces your pages with the layout in a profile exported from Ulanzi Studio "
+"(a .ulanziDeckProfile file). Nothing is sent to the deck until you press "
+"Apply, and Reset takes it back. Brightness, label style and the large cell "
+"stay as they are."
+msgstr "以從 Ulanzi Studio 匯出的設定檔（.ulanziDeckProfile 檔案）中的版面配置取代你的頁面。按下「套用」之前不會向面板傳送任何內容，「重設」可以復原。亮度、標籤樣式與大儲存格保持不變。"
+
+#: src/kcm/ui/main.qml:24
+msgid ""
+"The KDeck daemon is not running, so the deck cannot be changed. Start it "
+"from the application menu, or run kdeck-daemon."
+msgstr "KDeck 守護程式未執行，因此無法變更面板。請從應用程式選單啟動它，或執行 kdeck-daemon。"
+
+#: src/kcm/ui/main.qml:31
+msgid ""
+"No Ulanzi D200 is connected. Your changes are kept and will be sent when it "
+"is plugged in."
+msgstr "未連接 Ulanzi D200。你的變更已保留，插入裝置後會傳送到裝置。"
+
+#: src/kcm/ui/main.qml:45
+msgid "Key actions cannot run: %1"
+msgstr "按鍵動作無法執行：%1"
+
+#: src/kcm/ui/main.qml:52
+msgid "Could not apply: %1"
+msgstr "無法套用：%1"
+
+#: src/kcm/ui/main.qml:59
+msgid ""
+"The deck was changed by something else while you had unsaved edits. Applying "
+"will replace that change."
+msgstr "當你有未儲存的編輯時，面板被其他來源變更了。套用將取代該變更。"
+
+#: src/kcm/ui/main.qml:62
+msgid "Discard my changes"
+msgstr "捨棄我的變更"
+
+#: src/kcm/ui/main.qml:73
+msgid "Connected: %1"
+msgstr "已連接：%1"
+
+#: src/kcm/ui/main.qml:80
+msgid "Deck"
+msgstr "面板"
+
+#: src/kcm/ui/main.qml:81
+msgid "Applications"
+msgstr "應用程式"
+
+#: src/kcm/ui/main.qml:82
+msgid "Settings"
+msgstr "設定"
+
+#: src/model/daemonlink.cpp:161 src/model/daemonlink.cpp:177
+#: src/model/daemonlink.cpp:197
+msgid "The KDeck daemon is not running"
+msgstr "KDeck 守護程式未執行"
+
+#: src/model/iconstore.cpp:33
+msgid "the stored picture needs a real size"
+msgstr "儲存的圖片需要有效的尺寸"
+
+#: src/model/iconstore.cpp:36
+msgid "%1 is not a picture that can be read"
+msgstr "%1 不是可讀取的圖片"
+
+#: src/model/iconstore.cpp:49
+msgid "could not encode %1"
+msgstr "無法編碼 %1"
+
+#: src/model/iconstore.cpp:52
+msgid "cannot create %1"
+msgstr "無法建立 %1"
+
+#: src/model/profileeditor.cpp:253
+msgid "Held: %1"
+msgstr "長按：%1"
+
+#: src/model/profileeditor.cpp:255
+msgid "Twice: %1"
+msgstr "按兩次：%1"
+
+#: src/model/profileeditor.cpp:272
+msgid "Go to %1"
+msgstr "前往 %1"
+
+#: src/model/profileeditor.cpp:520
+msgid "Choose an application or give part of the window's title."
+msgstr "請選擇應用程式或填寫視窗標題的一部分。"
+
+#: src/model/profileeditor.cpp:522
+msgid "The application and the title can have at most %1 characters each."
+msgstr "應用程式與標題各自最多 %1 個字元。"
+
+#: src/model/profileeditor.cpp:524
+msgid "There is no such page."
+msgstr "沒有此頁面。"
+
+#: src/model/profileeditor.cpp:532
+msgid "There can be at most %1 rules."
+msgstr "最多只能有 %1 條規則。"
+
+#: src/model/profileeditor.cpp:547 src/model/profileeditor.cpp:563
+msgid "There is no such rule."
+msgstr "沒有此規則。"
+
+#: src/model/profileeditor.cpp:610 src/model/profileeditor.cpp:690
+#: src/model/profileeditor.cpp:706 src/model/profileeditor.cpp:720
+#: src/model/profileeditor.cpp:1096 src/model/profileeditor.cpp:1225
+#: src/model/profileeditor.cpp:1246
+msgid "There is no key %1"
+msgstr "沒有按鍵 %1"
+
+#: src/model/profileeditor.cpp:614
+msgid "The large cell takes no looks"
+msgstr "大儲存格沒有外觀"
+
+#: src/model/profileeditor.cpp:617 src/model/profileeditor.cpp:653
+msgid "This key has no look %1"
+msgstr "此按鍵沒有外觀 %1"
+
+#: src/model/profileeditor.cpp:651
+msgid "This key has only one look"
+msgstr "此按鍵只有一個外觀"
+
+#: src/model/profileeditor.cpp:674
+msgid "The key's first look has no badge: add another look for it"
+msgstr "按鍵的第一個外觀沒有徽章：請為它新增另一個外觀"
+
+#: src/model/profileeditor.cpp:678
+msgid "There is no badge called %1"
+msgstr "沒有名為 %1 的徽章"
+
+#: src/model/profileeditor.cpp:693
+msgid "Add another look first: there is nothing to move on to"
+msgstr "請先新增另一個外觀：沒有可切換到的外觀"
+
+#: src/model/profileeditor.cpp:695
+msgid ""
+"A key that mutes the microphone or the speakers shows their state, so it "
+"cannot also show its next look when pressed"
+msgstr "用於麥克風或喇叭靜音的按鍵會顯示其狀態，因此不能同時設為按下時顯示下一個外觀"
+
+#: src/model/profileeditor.cpp:696
+msgid ""
+"A key that controls OBS shows OBS's state, so it cannot also show its next "
+"look when pressed"
+msgstr "控制 OBS 的按鍵會顯示 OBS 的狀態，因此不能同時設為按下時顯示下一個外觀"
+
+#: src/model/profileeditor.cpp:708 src/model/profileeditor.cpp:722
+msgid "The large cell's picture is set on the cell itself"
+msgstr "大儲存格的圖片需在儲存格本身上設定"
+
+#: src/model/profileeditor.cpp:724 src/model/profileeditor.cpp:744
+msgid "Only files on this computer can be used"
+msgstr "只能使用此電腦上的檔案"
+
+#: src/model/profileeditor.cpp:771 src/model/profileeditor.cpp:992
+msgid "Choose an icon"
+msgstr "選擇圖示"
+
+#: src/model/profileeditor.cpp:913
+msgid ""
+"There is no room for the rules of that profile: a profile has at most %1"
+msgstr "無法容納該設定檔的規則：一個設定檔最多 %1"
+
+#: src/model/profileeditor.cpp:931
+msgid "The page shown first has no free key to put it on"
+msgstr "首先顯示的頁面上沒有空閒按鍵可放置它"
+
+#: src/model/profileeditor.cpp:938
+msgid "The first page of that profile has no free key for a way back"
+msgstr "該設定檔的第一個頁面上沒有空閒按鍵可用於放置返回鍵"
+
+#: src/model/profileeditor.cpp:945
+msgid "Back"
+msgstr "返回"
+
+#: src/model/profileeditor.cpp:968
+msgid "Choose a file on this computer."
+msgstr "請選擇此電腦上的檔案。"
+
+#: src/model/profileeditor.cpp:1117
+msgid "Choose left, middle or right"
+msgstr "請選擇左鍵、中鍵或右鍵"
+
+#: src/model/profileeditor.cpp:1132
+msgid "Choose up, down, left or right"
+msgstr "請選擇向上、向下、向左或向右"
+
+#: src/model/profileeditor.cpp:1134
+msgid "Scroll between 1 and %1 notches"
+msgstr "請在 1 到 %1 格之間捲動"
+
+#: src/model/profileeditor.cpp:1158 src/model/profileeditor.cpp:1176
+#: src/model/profileeditor.cpp:1228
+msgid "Unknown kind of action \"%1\""
+msgstr "未知的動作類型「%1」"
+
+#: src/model/profileeditor.cpp:1170
+msgid "Choose a page"
+msgstr "選擇頁面"
+
+#: src/model/profileeditor.cpp:1190
+msgid "There is no such way of pressing a key"
+msgstr "沒有這種按鍵方式"
+
+#: src/model/profileeditor.cpp:1197
+msgid ""
+"A key that mutes the microphone or the speakers shows their state, so it "
+"cannot also show its next look when pressed. Turn that off first."
+msgstr "用於麥克風或喇叭靜音的按鍵會顯示其狀態，因此不能同時設為按下時顯示下一個外觀。請先關閉該項。"
+
+#: src/model/profileeditor.cpp:1198
+msgid ""
+"A key that controls OBS shows OBS's state, so it cannot also show its next "
+"look when pressed. Turn that off first."
+msgstr "控制 OBS 的按鍵會顯示 OBS 的狀態，因此不能同時設為按下時顯示下一個外觀。請先關閉該項。"
+
+#: src/model/profileeditor.cpp:1201
+msgid "The large cell takes no long or double press"
+msgstr "大儲存格不支援長按或按兩次"
+
+#: src/model/profileeditor.cpp:1203
+msgid "A long or double press cannot be held"
+msgstr "長按或按兩次不能設為按住"
+
+#: src/model/profileeditor.cpp:1205
+msgid ""
+"Turn Hold off on the normal press first: a key with a long or double press "
+"acts when it comes up"
+msgstr "請先關閉一般按下的「按住」：帶有長按或按兩次的按鍵在放開時執行"
+
+#: src/model/profileeditor.cpp:1209
+msgid "There is no page to edit"
+msgstr "沒有可編輯的頁面"
+
+#: src/model/studioimport.cpp:62
+msgid ""
+"Keys that use a web address KDeck will not open (%1) keep their label and "
+"picture but have no action."
+msgstr "使用 KDeck 不會開啟的網址的按鍵（%1）會保留標籤與圖片，但沒有動作。"
+
+#: src/model/studioimport.cpp:64
+msgid ""
+"Keys that use a key KDeck does not have (%1) keep their label and picture "
+"but have no action."
+msgstr "使用 KDeck 沒有的鍵的按鍵（%1）會保留標籤與圖片，但沒有動作。"
+
+#: src/model/studioimport.cpp:66
+msgid ""
+"Keys that type text KDeck cannot type (%1) keep their label and picture but "
+"have no action."
+msgstr "輸入 KDeck 無法鍵入的文字的按鍵（%1）會保留標籤與圖片，但沒有動作。"
+
+#: src/model/studioimport.cpp:68
+msgid ""
+"Keys that open a program that is not installed here (%1) keep their label "
+"and picture but have no action."
+msgstr "開啟此處未安裝的程式的按鍵（%1）會保留標籤與圖片，但沒有動作。"
+
+#: src/model/studioimport.cpp:69
+msgid ""
+"Keys that do something KDeck does not have (%1) keep their label and picture "
+"but have no action."
+msgstr "執行 KDeck 不支援的動作的按鍵（%1）會保留標籤與圖片，但沒有動作。"
+
+#: src/model/studioimport.cpp:318
+msgid "Could not open the file: %1"
+msgstr "無法開啟檔案：%1"
+
+#: src/model/studioimport.cpp:322
+msgid "The file is too large to be a profile."
+msgstr "檔案太大，不可能是設定檔。"
+
+#: src/model/studioimport.cpp:338
+msgid "This is not a Studio profile: %1."
+msgstr "這不是 Studio 設定檔：%1。"
+
+#: src/model/studioimport.cpp:353
+msgid ""
+"This is not a Studio profile: the archive does not have a single manifest."
+msgstr "這不是 Studio 設定檔：壓縮檔中沒有唯一的清單檔案。"
+
+#: src/model/studioimport.cpp:365
+msgid "This is not a Studio profile: its manifest cannot be read."
+msgstr "這不是 Studio 設定檔：無法讀取其清單檔案。"
+
+#: src/model/studioimport.cpp:374
+msgid ""
+"This profile was made for the %1, whose keys are laid out differently. Only "
+"D200 profiles can be imported."
+msgstr "此設定檔是為 %1 製作的，其按鍵版面配置不同。只能匯入 D200 設定檔。"
+
+#: src/model/studioimport.cpp:381
+msgid "This is not a Studio profile: it lists no pages."
+msgstr "這不是 Studio 設定檔：它沒有列出任何頁面。"
+
+#: src/model/studioimport.cpp:420
+msgid "This is not a Studio profile: none of its pages can be found."
+msgstr "這不是 Studio 設定檔：找不到其中的任何頁面。"
+
+#: src/model/studioimport.cpp:422
+msgid "Pages the file lists but does not contain: %1."
+msgstr "檔案列出但未包含的頁面：%1。"
+
+#: src/model/studioimport.cpp:437
+msgid "Folder %1"
+msgstr "資料夾 %1"
+
+#: src/model/studioimport.cpp:591
+msgid "Website keys (%1) open their address with xdg-open."
+msgstr "網站按鍵（%1）使用 xdg-open 開啟其位址。"
+
+#: src/model/studioimport.cpp:593
+msgid ""
+"Program keys (%1) now start the installed application that stands for the "
+"program: %2."
+msgstr "程式按鍵（%1）現在會啟動代表該程式的已安裝應用程式：%2。"
+
+#: src/model/studioimport.cpp:595
+msgid "Programs with no installed application to stand for them: %1."
+msgstr "沒有已安裝應用程式可代表的程式：%1。"
+
+#: src/model/studioimport.cpp:597
+msgid ""
+"Text keys (%1) type their text by pasting it through the clipboard "
+"(Klipper), so emoji and every layout work. Your clipboard is put back "
+"afterwards."
+msgstr "文字按鍵（%1）透過剪貼簿（Klipper）貼上文字，因此表情符號與各種配置都能正常運作。之後會還原剪貼簿內容。"
+
+#: src/model/studioimport.cpp:599
+msgid ""
+"Text keys that asked to press Enter afterwards (%1) do not: that is never "
+"imported, for safety. Turn it on for a key in its editor."
+msgstr "要求之後按下 Enter 的文字按鍵（%1）不會這樣做：出於安全考量，該設定從不匯入。可在按鍵編輯器中為其開啟。"
+
+#: src/model/studioimport.cpp:601
+msgid ""
+"Text keys with line breaks (%1) keep their label and picture but have no "
+"action: pasting a line break into a terminal would run it."
+msgstr "包含換行的文字按鍵（%1）會保留標籤與圖片，但沒有動作：將換行貼上到終端機中會執行它。"
+
+#: src/model/studioimport.cpp:603
+msgid ""
+"Keyboard shortcuts (%1) were copied as they are. Check that they mean the "
+"same on this desktop."
+msgstr "鍵盤快速鍵（%1）已按原樣複製。請檢查它們在此桌面上是否意義相同。"
+
+#: src/model/studioimport.cpp:607
+msgid ""
+"Folder keys (%1) point to pages that are not in the file, or beyond the "
+"limit of %2 pages, and do nothing."
+msgstr "資料夾按鍵（%1）指向檔案中不存在的頁面，或超出了 %2 頁的限制，因此沒有作用。"
+
+#: src/model/studioimport.cpp:609
+msgid "Only the first %1 pages were imported."
+msgstr "僅匯入了前 %1 頁。"
+
+#: src/model/studioimport.cpp:611
+msgid "Pictures the file names but does not contain: %1."
+msgstr "檔案命名但不包含的圖片：%1。"
+
+#: src/model/studioimport.cpp:613
+msgid ""
+"Pictures that could not be used (an unsupported kind, or too large): %1."
+msgstr "無法使用的圖片（類型不受支援或太大）：%1。"
+
+#: src/model/studioimport.cpp:615
+msgid "Keys outside the D200's layout, left out: %1."
+msgstr "不在 D200 版面配置內的按鍵，已省略：%1。"
+
+#: src/model/studioimport.cpp:620
+msgid "The profile could not be converted: %1"
+msgstr "無法轉換設定檔：%1"

@@ -11,27 +11,46 @@ SPDX-License-Identifier: CC0-1.0
   <name>KDeck</name>
   <summary>Pages of keys, actions and OBS Studio control for the Ulanzi Stream Deck D200</summary>
   <summary xml:lang="pt_BR">Páginas de teclas, ações e controle do OBS Studio para o Ulanzi Stream Deck D200</summary>
+  <summary xml:lang="zh-CN">适用于 Ulanzi Stream Deck D200 的按键页面、操作和 OBS Studio 控制</summary>
+  <summary xml:lang="zh-TW">適用於 Ulanzi Stream Deck D200 的按鍵頁面、動作與 OBS Studio 控制</summary>
   <description>
     <p>KDeck adds a "Streamdeck" page to System Settings and a tray daemon that drives the Ulanzi D200 stream controller on Linux. It is an independent project, not affiliated with Ulanzi.</p>
     <p xml:lang="pt_BR">KDeck adiciona uma página "Streamdeck" às Configurações do Sistema e um serviço na bandeja que controla o Ulanzi D200 no Linux. É um projeto independente, sem vínculo com a Ulanzi.</p>
+    <p xml:lang="zh-CN">KDeck 在系统设置中添加了一个“Streamdeck”页面，并提供了一个在 Linux 上驱动 Ulanzi D200 流媒体控制器的托盘守护程序。它是一个独立项目，与 Ulanzi 没有任何关联。</p>
+    <p xml:lang="zh-TW">KDeck 在系統設定中加入了一個「Streamdeck」頁面，並提供了一個在 Linux 上驅動 Ulanzi D200 串流控制器的托盤守護程式。它是一個獨立專案，與 Ulanzi 沒有任何關聯。</p>
     <ul>
       <li>Pages of keys with your own labels and pictures, page keys and folders, and pages that follow the focused application</li>
       <li xml:lang="pt_BR">Páginas de teclas com seus próprios rótulos e imagens, teclas de página e pastas, e páginas que acompanham o aplicativo em foco</li>
+      <li xml:lang="zh-CN">包含自定义标签和图片的按键页面、页面切换键和文件夹，以及跟随当前活动应用程序的页面</li>
+      <li xml:lang="zh-TW">包含自訂標籤與圖片的按鍵頁面、頁面切換鍵與資料夾，以及跟隨目前活動應用程式的頁面</li>
       <li>Key actions: key combinations, mouse clicks and scrolling, commands, macros, typed text, web addresses, applications, notifications</li>
       <li xml:lang="pt_BR">Ações de tecla: combinações de teclas, cliques e rolagem do mouse, comandos, macros, texto digitado, endereços da web, aplicativos, notificações</li>
+      <li xml:lang="zh-CN">按键操作：组合键、鼠标点击和滚轮、命令、宏、键入文本、网址、应用程序、通知</li>
+      <li xml:lang="zh-TW">按鍵動作：組合鍵、滑鼠點擊與滾輪、命令、巨集、鍵入文字、網址、應用程式、通知</li>
       <li>A key can mean three things: pressed, held, or pressed twice</li>
       <li xml:lang="pt_BR">Uma tecla pode ter três significados: pressionada, mantida pressionada ou pressionada duas vezes</li>
+      <li xml:lang="zh-CN">一个按键可以有三种含义：按下、长按或双击</li>
+      <li xml:lang="zh-TW">一個按鍵可以有三種含義：按下、長按或雙擊</li>
       <li>Several pictures on one key, shown by pressing it or by a script</li>
       <li xml:lang="pt_BR">Várias imagens em uma tecla, mostradas ao pressioná-la ou por um script</li>
+      <li xml:lang="zh-CN">一个按键可有多张图片，通过按下按键或脚本显示</li>
+      <li xml:lang="zh-TW">一個按鍵可有多張圖片，透過按下按鍵或指令碼顯示</li>
       <li>Control of OBS Studio: record, stream, virtual camera, Studio Mode, scenes and muting, with the state shown on the keys</li>
       <li xml:lang="pt_BR">Controle do OBS Studio: gravar, transmitir, câmera virtual, Modo Studio, cenas e silenciar, com o estado mostrado nas teclas</li>
+      <li xml:lang="zh-CN">控制 OBS Studio：录制、直播、虚拟摄像头、工作室模式、场景和静音，并在按键上显示状态</li>
+      <li xml:lang="zh-TW">控制 OBS Studio：錄製、串流、虛擬攝影機、工作室模式、場景與靜音，並在按鍵上顯示狀態</li>
       <li>Ready-made profiles, and import of profiles made with Ulanzi's own software</li>
       <li xml:lang="pt_BR">Perfis prontos e importação de perfis feitos com o software da própria Ulanzi</li>
+      <li xml:lang="zh-CN">现成的配置档案，并可导入使用 Ulanzi 自带软件制作的配置档案</li>
+      <li xml:lang="zh-TW">現成的設定檔，並可匯入使用 Ulanzi 自帶軟體製作的設定檔</li>
     </ul>
   </description>
   <icon type="stock">kdeck</icon>
   <url type="homepage">https://github.com/doccaz/kdeck</url>
   <url type="bugtracker">https://github.com/doccaz/kdeck/issues</url>
+  <url type="help">https://github.com/doccaz/kdeck#readme</url>
+  <url type="translate">https://github.com/doccaz/kdeck/tree/main/po</url>
+  <url type="vcs-browser">https://github.com/doccaz/kdeck</url>
   <categories><category>Settings</category><category>HardwareSettings</category></categories>
   <provides><id>kcm_kdeck.desktop</id></provides>
   <releases>
