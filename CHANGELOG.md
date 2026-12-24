@@ -5,6 +5,12 @@ All notable changes are listed here, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-24
+
+### Added
+- **Simplified and Traditional Chinese** (zh_CN, zh_TW) for the control panel, the daemon, the menu entry and the application description,
+  contributed by guoyunhe.
+
 ## [0.7.2] - 2026-12-14
 
 ### Changed

@@ -1,3 +1,9 @@
+kdeck (0.8.0-1) unstable; urgency=medium
+
+  * Simplified and Traditional Chinese translations, contributed by guoyunhe.
+
+ -- Erico Mendonca <doccaz@users.noreply.github.com>  Thu, 24 Dec 2026 15:00:00 +0000
+
 kdeck (0.7.2-1) unstable; urgency=medium
 
   * The Mute and Mic mute keys of the Everyday profile's Media page follow

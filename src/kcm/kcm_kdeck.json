@@ -6,7 +6,7 @@
         "Icon": "kdeck",
         "License": "GPL-2.0-only OR GPL-3.0-only",
         "Name": "Streamdeck",
-        "Version": "0.7.2"
+        "Version": "0.8.0"
     },
     "X-KDE-Keywords": "kdeck,ulanzi,d200,stream deck,macro pad,deck,keys",
     "X-KDE-Keywords[pt_BR]": "kdeck,ulanzi,d200,stream deck,macro,deck,teclas,transmissão",
