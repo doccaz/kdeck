@@ -1688,6 +1688,7 @@ private Q_SLOTS:
         m_act->setScreenshotFolder(m_dir.filePath("notadir/inside")); // cannot be made: a file is in the way
         const Got g = runOp(Action::ObsScreenshot);
         QVERIFY2(!g.error.isEmpty(), "a screenshot that could not be saved must say so");
+        m_obs->stopListening(); // or the client is back before the next line can see it gone
         m_obs->closeAll(QWebSocketProtocol::CloseCodeGoingAway);
         QTRY_VERIFY(!m_act->client()->connected());
         m_act->setScreenshotFolder(m_dir.filePath("shots5"));
