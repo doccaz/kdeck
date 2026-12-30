@@ -13,6 +13,10 @@ Kirigami.FormLayout {
     property var editor
     property var daemon // DaemonLink: how the daemon stands with OBS Studio
 
+    // A wrapping note asks for the width of its whole text on one line unless told otherwise, and the form (with the slider
+    // and everything else that stretches) then reaches past the window.
+    readonly property int noteWidth: Kirigami.Units.gridUnit * 18
+
     function useColor(c) {
         editor.fontColor = Math.round(c.r * 255) * 65536 + Math.round(c.g * 255) * 256 + Math.round(c.b * 255)
     }
@@ -31,10 +35,11 @@ Kirigami.FormLayout {
             from: 0
             to: 100
             stepSize: 1
+            Kirigami.StyleHints.tickMarkStepSize: -1 // one tick for each of the hundred steps is a smear
             value: sp.editor.brightness
             onMoved: sp.editor.brightness = value
         }
-        QQC2.Label { text: sp.editor.brightness + "%"; Layout.minimumWidth: Kirigami.Units.gridUnit * 2 }
+        QQC2.Label { objectName: "brightnessValue"; text: sp.editor.brightness + "%"; Layout.minimumWidth: Kirigami.Units.gridUnit * 2 }
     }
     QQC2.CheckBox {
         objectName: "wrapBox"
@@ -139,6 +144,7 @@ Kirigami.FormLayout {
         objectName: "fontNote"
         Layout.fillWidth: true
         wrapMode: Text.Wrap
+        Layout.preferredWidth: sp.noteWidth
         color: Kirigami.Theme.disabledTextColor
         text: i18n("Size, color and spacing are drawn into the key pictures, so the words sit above the edge. The font name and the weight are still sent, but this deck draws one face at one weight.")
     }
@@ -248,6 +254,7 @@ Kirigami.FormLayout {
         Kirigami.FormData.label: i18n("Status:")
         Layout.fillWidth: true
         wrapMode: Text.Wrap
+        Layout.preferredWidth: sp.noteWidth
         text: sp.obsStatusText()
         color: sp.daemon && sp.daemon.obsStatus === "connected" ? Kirigami.Theme.positiveTextColor
              : sp.daemon && (sp.daemon.obsStatus === "authfailed" || sp.daemon.obsStatus === "waiting") ? Kirigami.Theme.negativeTextColor
@@ -308,6 +315,7 @@ Kirigami.FormLayout {
         Layout.fillWidth: true
         visible: text !== ""
         wrapMode: Text.Wrap
+        Layout.preferredWidth: sp.noteWidth
         color: Kirigami.Theme.negativeTextColor
     }
     Connections {
@@ -318,6 +326,7 @@ Kirigami.FormLayout {
     QQC2.Label {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
+        Layout.preferredWidth: sp.noteWidth
         font: Kirigami.Theme.smallFont
         opacity: 0.8
         text: i18n("In OBS, enable the server under Tools ▸ WebSocket Server Settings. The password is sent to OBS as it asks and kept in a file only you can read, never in the deck's profile. Use an address on this computer: the connection is not encrypted.")

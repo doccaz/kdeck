@@ -2067,6 +2067,22 @@ private Q_SLOTS:
     }
 
     // --- settings ---------------------------------------------------------------------------------
+    // A wrapping note with no width of its own makes the form as wide as its one long line, and what stretches goes off the edge.
+    void nothingOnTheSettingsTabReachesPastThePage()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        QTest::qWait(500); // the form lays itself out again once the tab is shown
+        auto *page = item("settingsPage");
+        QVERIFY(page);
+        const auto right = [](QQuickItem *i) { return i->mapRectToScene(QRectF(0, 0, i->width(), i->height())).right(); };
+        for (const char *name : {"brightnessSlider", "brightnessValue", "fontBox", "fontNote"}) {
+            auto *i = item(name);
+            QVERIFY2(i, name);
+            QTRY_VERIFY2(right(i) <= right(page), qPrintable(QStringLiteral("%1 ends at %2, the page at %3").arg(name).arg(right(i)).arg(right(page))));
+        }
+    }
     void brightnessIsASliderThatEditsTheProfile()
     {
         m_view = makeView();
