@@ -1,4 +1,10 @@
 -------------------------------------------------------------------
+Wed Dec 30 15:00:00 UTC 2026 - Erico Mendonca <erico.mendonca@gmail.com>
+
+- Update to 0.9.1:
+  * Fix a racy unit test that failed the Fedora 44 build
+
+-------------------------------------------------------------------
 Wed Dec 30 14:00:00 UTC 2026 - Erico Mendonca <erico.mendonca@gmail.com>
 
 - Update to 0.9.0:

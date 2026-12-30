@@ -5,6 +5,11 @@ All notable changes are listed here, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-30
+
+### Fixed
+- **The package builds on Fedora 44 again.** A test could miss a short disconnection and failed the build; the program itself is unchanged.
+
 ## [0.9.0] - 2026-12-30
 
 ### Added
