@@ -5,6 +5,8 @@ All notable changes are listed here, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-30
+
 ### Fixed
 - **The Settings tab fits its window again.** A long note made the form wider than the panel, so the brightness value and the font box ran off the
   edge. The brightness slider also no longer draws a tick for each of its hundred steps.
