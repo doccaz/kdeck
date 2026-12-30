@@ -5,6 +5,16 @@ All notable changes are listed here, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-30
+
+### Added
+- **The deck goes dark while the screen is locked.** It follows KDE's screen locker, and the light and page come back on unlock. The switch is
+  *Turn the deck off while the screen is locked* in Settings, on by default; your saved brightness is not changed.
+
+### Changed
+- **Keys do nothing while the screen is locked**, with that switch on or off, and anything half done (a macro, a text being typed, a pending long
+  press) is dropped when the screen locks.
+
 ## [0.8.0] - 2026-12-24
 
 ### Added
