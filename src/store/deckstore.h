@@ -103,7 +103,11 @@ struct Feedback {
     PressStyle press = PressHighlight;          // the key is highlighted while it is held
     TransitionStyle transition = TransitionWipe; // a new page arrives column by column
     int transitionMs = DefaultTransitionMs;      // between the columns of a wipe
-    bool operator==(const Feedback &o) const { return press == o.press && transition == o.transition && transitionMs == o.transitionMs; }
+    bool blankOnLock = true;                     // the deck goes dark while the screen is locked
+    bool operator==(const Feedback &o) const
+    {
+        return press == o.press && transition == o.transition && transitionMs == o.transitionMs && blankOnLock == o.blankOnLock;
+    }
 };
 
 struct DeckSettings {

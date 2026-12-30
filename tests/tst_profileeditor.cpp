@@ -306,6 +306,7 @@ private Q_SLOTS:
         e.setPressHighlight(false);
         e.setPageWipe(false);
         e.setTransitionMs(250);
+        e.setBlankOnLock(false);
         e.setLargeCellPicture("theme:firefox");
         e.setLargeCellTwelveHour(true);
         e.setPresetStore(PresetStore({d.path()}));
@@ -316,6 +317,7 @@ private Q_SLOTS:
         QVERIFY(!e.pressHighlight()); // how the deck answers a press is the user's too
         QVERIFY(!e.pageWipe());
         QCOMPARE(e.transitionMs(), 250);
+        QVERIFY(!e.blankOnLock());
         QCOMPARE(e.largeCellPicture(), QString("theme:firefox"));
         QVERIFY(e.largeCellTwelveHour());
     }
@@ -348,6 +350,22 @@ private Q_SLOTS:
         QCOMPARE(e.profile().feedback.transitionMs, 200);
         QCOMPARE(changed.count(), 5);
         QVERIFY(DeckStore::parseProfile(DeckStore::serializeProfile(e.profile())).ok()); // what the editor makes always validates
+    }
+    void blankingOnLockIsAnEditThatCanBeTakenBack()
+    {
+        ProfileEditor e;
+        e.setBase(baseProfile());
+        QVERIFY(e.blankOnLock());
+        QSignalSpy changed(&e, &ProfileEditor::settingsChanged);
+        e.setBlankOnLock(true);
+        QCOMPARE(changed.count(), 0);
+        e.setBlankOnLock(false);
+        QCOMPARE(changed.count(), 1);
+        QVERIFY(e.dirty());
+        QVERIFY(!e.blankOnLock());
+        QVERIFY(!e.profile().feedback.blankOnLock);
+        e.setBlankOnLock(true);
+        QVERIFY(!e.dirty());
     }
     void feedbackBackToTheDefaultsIsNotDirty()
     {

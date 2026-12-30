@@ -2215,6 +2215,19 @@ private Q_SLOTS:
         m_editor->setTransitionMs(60); // and the other way round
         QCOMPARE(step->property("value").toInt(), 60);
     }
+    void theLockSwitchIsOnTheSettingsTabAndWritesToTheEditor()
+    {
+        m_view = makeView();
+        QVERIFY(m_view);
+        click(item("settingsTab"));
+        auto *box = item("blankOnLockBox");
+        QVERIFY(box);
+        QCOMPARE(box->property("checked").toBool(), true);
+        click(box);
+        QVERIFY(!m_editor->blankOnLock());
+        m_editor->setBlankOnLock(true); // and the other way round
+        QCOMPARE(box->property("checked").toBool(), true);
+    }
     void theFontIsChosenFromTheDecksOwnFonts()
     {
         // The names are the ones Studio sends. This deck's firmware still draws a single face.

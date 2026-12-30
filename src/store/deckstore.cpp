@@ -352,6 +352,13 @@ bool parseFeedback(const QJsonObject &o, Feedback *fb, QString *err)
         }
         fb->transition = v == QLatin1String("none") ? Feedback::TransitionNone : Feedback::TransitionWipe;
     }
+    if (o.contains(QLatin1String("blankOnLock"))) {
+        if (!o[QLatin1String("blankOnLock")].isBool()) {
+            *err = QStringLiteral("blankOnLock must be true or false");
+            return false;
+        }
+        fb->blankOnLock = o[QLatin1String("blankOnLock")].toBool();
+    }
     if (o.contains(QLatin1String("transitionMs")) && !asInt(o[QLatin1String("transitionMs")], Feedback::MinTransitionMs, Feedback::MaxTransitionMs, &fb->transitionMs)) {
         *err = QStringLiteral("transitionMs must be an integer %1..%2").arg(Feedback::MinTransitionMs).arg(Feedback::MaxTransitionMs);
         return false;
@@ -366,6 +373,8 @@ void insertFeedback(QJsonObject &root, const Feedback &fb)
         root.insert(QStringLiteral("pressFeedback"), QStringLiteral("none"));
     if (fb.transition == Feedback::TransitionNone)
         root.insert(QStringLiteral("pageTransition"), QStringLiteral("none"));
+    if (!fb.blankOnLock)
+        root.insert(QStringLiteral("blankOnLock"), false);
     if (fb.transitionMs != Feedback::DefaultTransitionMs)
         root.insert(QStringLiteral("transitionMs"), fb.transitionMs);
 }

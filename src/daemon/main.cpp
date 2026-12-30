@@ -9,6 +9,7 @@
 #include "deckservice.h"
 #include "errornotifier.h"
 #include "presetstore.h"
+#include "screenlockwatcher.h"
 #include "uinputsender.h"
 
 #include <KAboutData>
@@ -212,6 +213,10 @@ int main(int argc, char **argv)
     QObject::connect(KSignalHandler::self(), &KSignalHandler::signalReceived, &app, [&](int) { app.quit(); });
     QObject::connect(&app, &QApplication::aboutToQuit, &service, &DeckService::stop);
     QObject::connect(&app, &QApplication::aboutToQuit, &tracker, &KWinTracker::stop);
+
+    // While the screen is locked the deck goes dark and its keys do nothing.
+    ScreenLockWatcher screenLock(QDBusConnection::sessionBus());
+    QObject::connect(&screenLock, &ScreenLockWatcher::lockedChanged, service.manager(), &DeckManager::setScreenLocked);
 
     service.start();
     syncTracker(); // the file was loaded by start()

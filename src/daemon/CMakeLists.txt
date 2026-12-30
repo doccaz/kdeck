@@ -4,7 +4,7 @@
 # OBS Studio's WebSocket server (obs-websocket v5, built into OBS 28+) is reached with Qt's own WebSocket client.
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS WebSockets)
 
-add_library(kdeck_daemoncore STATIC obsclient.h obsclient.cpp obssettings.h obssettings.cpp obsactions.h obsactions.cpp audioactions.h audioactions.cpp deckmanager.h deckmanager.cpp deckservice.h deckservice.cpp deckdbus.h deckdbus.cpp deckactions.h deckactions.cpp navigator.h navigator.cpp desktopnotifier.h desktopnotifier.cpp systemstats.h systemstats.cpp kwintracker.h kwintracker.cpp klipperclipboard.h klipperclipboard.cpp errornotifier.h errornotifier.cpp)
+add_library(kdeck_daemoncore STATIC obsclient.h obsclient.cpp obssettings.h obssettings.cpp obsactions.h obsactions.cpp audioactions.h audioactions.cpp deckmanager.h deckmanager.cpp deckservice.h deckservice.cpp deckdbus.h deckdbus.cpp deckactions.h deckactions.cpp navigator.h navigator.cpp desktopnotifier.h desktopnotifier.cpp systemstats.h systemstats.cpp kwintracker.h kwintracker.cpp klipperclipboard.h klipperclipboard.cpp errornotifier.h errornotifier.cpp screenlockwatcher.h screenlockwatcher.cpp)
 target_include_directories(kdeck_daemoncore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(kdeck_daemoncore PUBLIC kdeck_store kdeck_core kdeck_actions Qt6::DBus Qt6::Gui Qt6::WebSockets)
 set_target_properties(kdeck_daemoncore PROPERTIES POSITION_INDEPENDENT_CODE ON)

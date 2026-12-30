@@ -97,6 +97,7 @@ class ProfileEditor : public QObject
     Q_PROPERTY(bool pressHighlight READ pressHighlight WRITE setPressHighlight NOTIFY settingsChanged)
     Q_PROPERTY(bool pageWipe READ pageWipe WRITE setPageWipe NOTIFY settingsChanged)
     Q_PROPERTY(int transitionMs READ transitionMs WRITE setTransitionMs NOTIFY settingsChanged)
+    Q_PROPERTY(bool blankOnLock READ blankOnLock WRITE setBlankOnLock NOTIFY settingsChanged)
     Q_PROPERTY(int fontWeight READ fontWeight WRITE setFontWeight NOTIFY settingsChanged)
     Q_PROPERTY(int fontColor READ fontColor WRITE setFontColor NOTIFY settingsChanged)
     Q_PROPERTY(QString align READ align WRITE setAlign NOTIFY settingsChanged)
@@ -127,6 +128,8 @@ public:
     bool pressHighlight() const { return m_p.feedback.press == Feedback::PressHighlight; }
     bool pageWipe() const { return m_p.feedback.transition == Feedback::TransitionWipe; }
     int transitionMs() const { return m_p.feedback.transitionMs; }
+    bool blankOnLock() const { return m_p.feedback.blankOnLock; }
+    void setBlankOnLock(bool on);
     int fontWeight() const { return m_p.labelStyle.weight; }
     int fontColor() const { return m_p.labelStyle.color; }
     QString align() const { return m_p.labelStyle.align; }

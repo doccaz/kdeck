@@ -79,6 +79,16 @@ Kirigami.FormLayout {
         QQC2.ToolTip.text: i18n("Time between one column and the next. The deck draws about 30 pictures a second, so a column with three pictures never arrives faster than about a tenth of a second, whatever is set here.")
     }
 
+    QQC2.CheckBox {
+        objectName: "blankOnLockBox"
+        Kirigami.FormData.label: i18n("Screen lock:")
+        text: i18n("Turn the deck off while the screen is locked")
+        checked: sp.editor.blankOnLock
+        onClicked: sp.editor.blankOnLock = checked
+        QQC2.ToolTip.visible: hovered
+        QQC2.ToolTip.text: i18n("Unlocking brings the light back. Keys never do anything while the screen is locked, whether this is on or not.")
+    }
+
     Item { Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Labels") }
 
     QQC2.CheckBox {

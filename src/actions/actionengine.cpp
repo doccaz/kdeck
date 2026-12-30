@@ -83,6 +83,33 @@ void ActionEngine::releaseAll()
         m_sender->release(it.key());
 }
 
+void ActionEngine::abandon()
+{
+    releaseAll();
+    m_textQueue.clear();
+    if (!m_text)
+        return;
+    m_textTimer.stop();
+    switch (m_text->stage) {
+    case TextRun::Reading:
+        m_textCallTimer.stop();
+        m_text.reset();
+        return;
+    case TextRun::Writing: // our text may or may not be there yet: writing the old contents after it settles it either way
+        m_textCallTimer.stop();
+        m_clipboard->write(m_text->saved, [](bool) {});
+        m_text.reset();
+        return;
+    case TextRun::Settling:
+    case TextRun::Pasted:
+    case TextRun::Entered:
+        textRestore();
+        return;
+    default:
+        return; // already being put back
+    }
+}
+
 void ActionEngine::onKey(int index, bool pressed)
 {
     if (!pressed) { // a release always goes through

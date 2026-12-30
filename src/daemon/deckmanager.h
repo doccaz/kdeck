@@ -62,14 +62,21 @@ public:
     void setSettings(const DeckSettings &settings, Change how = Change::Edit);
     // Sends brightness and the page again, changed or not.
     void applyNow();
+    /// The screen was locked or unlocked. While it is locked no key press is passed on, and the deck is dark unless the profile
+    /// says otherwise (Feedback::blankOnLock). The configured brightness is not touched.
+    void setScreenLocked(bool locked);
+    bool isScreenLocked() const { return m_locked; }
 
 Q_SIGNALS:
+    void screenLockedChanged(bool locked);
     void stateChanged(DeckManager::State state);
     void errorOccurred(const QString &message);
     void buttonEvent(const D200::ButtonEvent &event);
     void deviceInfoReceived(const QByteArray &text);
 
 private:
+    static int lightFor(const DeckSettings &s, bool locked) { return locked && s.feedback.blankOnLock ? 0 : s.brightness; }
+    bool m_locked = false;
     void connectTo(const QString &path);
     void drop();
     // The deck's answer to a press (the key is highlighted while it is held) and to a page change (the changed keys arrive column

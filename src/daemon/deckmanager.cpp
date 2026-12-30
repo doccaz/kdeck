@@ -100,6 +100,8 @@ void DeckManager::stop()
 {
     m_running = false;
     m_timer.stop();
+    if (m_state == Connected && lightFor(m_settings, m_locked) != m_settings.brightness)
+        m_client.setBrightness(m_settings.brightness); // nobody would be left to turn the deck on again
     drop();
     m_client.stop();
 }
@@ -165,7 +167,7 @@ void DeckManager::drop()
 void DeckManager::apply()
 {
     cancelWipe(); // the whole page goes out now
-    m_client.setBrightness(m_settings.brightness);
+    m_client.setBrightness(lightFor(m_settings, m_locked));
     const auto page = DeckStore::toPageKeys(m_settings);
     if (!page.ok()) {
         Q_EMIT errorOccurred(page.error);
@@ -266,6 +268,8 @@ void DeckManager::onButton(const D200::ButtonEvent &event)
     // whatever the new page has there. A press also ends a wipe that is still arriving: the new page's actions are already in
     // force, so what the person sees must be that page, whole.
     if (event.pressed) {
+        if (m_locked)
+            return; // nothing may happen behind the lock screen (releases still pass, to finish what was begun before it)
         finishWipe();
         pressKey(event.index);
     } else {
@@ -408,8 +412,8 @@ void DeckManager::setSettings(const DeckSettings &settings, Change how)
     }
     if (m_state != Connected)
         return;
-    if (old.brightness != settings.brightness)
-        m_client.setBrightness(settings.brightness);
+    if (lightFor(old, m_locked) != lightFor(settings, m_locked))
+        m_client.setBrightness(lightFor(settings, m_locked));
     // A later 0x000B changes size and leaves the drawn face as it is. The page is uploaded again so
     // the style, including ViewParam.Font, matches what Studio sends. Firmware 5.3.1 still uses one face and one weight.
     if (styleChanged || !DeckStore::samePageContent(old, settings)) {
@@ -426,6 +430,17 @@ void DeckManager::setSettings(const DeckSettings &settings, Change how)
         else if (!uploadKeys(page.keys, styleChanged, &err))
             Q_EMIT errorOccurred(QStringLiteral("page upload failed: %1").arg(err));
     }
+}
+
+void DeckManager::setScreenLocked(bool locked)
+{
+    if (locked == m_locked)
+        return;
+    const int before = lightFor(m_settings, m_locked);
+    m_locked = locked;
+    if (m_state == Connected && before != lightFor(m_settings, m_locked))
+        m_client.setBrightness(lightFor(m_settings, m_locked));
+    Q_EMIT screenLockedChanged(locked);
 }
 
 void DeckManager::applyNow()

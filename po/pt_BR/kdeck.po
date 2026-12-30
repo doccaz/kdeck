@@ -2097,3 +2097,15 @@ msgstr "Teclas fora do layout do D200, deixadas de fora: %1."
 #: src/model/studioimport.cpp:620
 msgid "The profile could not be converted: %1"
 msgstr "Não foi possível converter o perfil: %1"
+
+#: src/kcm/ui/SettingsPage.qml
+msgid "Screen lock:"
+msgstr "Bloqueio de tela:"
+
+#: src/kcm/ui/SettingsPage.qml
+msgid "Turn the deck off while the screen is locked"
+msgstr "Desligar o deck enquanto a tela estiver bloqueada"
+
+#: src/kcm/ui/SettingsPage.qml
+msgid "Unlocking brings the light back. Keys never do anything while the screen is locked, whether this is on or not."
+msgstr "Desbloquear traz a luz de volta. As teclas nunca fazem nada enquanto a tela está bloqueada, com esta opção ligada ou não."

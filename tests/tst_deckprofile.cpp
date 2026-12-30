@@ -855,6 +855,24 @@ private Q_SLOTS:
         b.feedback.transitionMs = 150;
         QVERIFY(!(a == b));
     }
+    void blankingOnLockIsOnUnlessTheFileSaysOffAndOnlyOffIsWritten()
+    {
+        DeckProfile p = DeckStore::defaultProfile();
+        QVERIFY(p.feedback.blankOnLock);
+        QVERIFY(!DeckStore::serializeProfile(p).contains("blankOnLock"));
+        p.feedback.blankOnLock = false;
+        QVERIFY(!(p == DeckStore::defaultProfile()));
+        const QByteArray json = DeckStore::serializeProfile(p);
+        QVERIFY(json.contains("blankOnLock"));
+        const auto back = DeckStore::parseProfile(json);
+        QVERIFY2(back.ok(), qPrintable(back.error));
+        QVERIFY(!back.profile.feedback.blankOnLock);
+        QVERIFY(!back.profile.settingsFor(back.profile.start).feedback.blankOnLock);
+        QByteArray wrong = json;
+        wrong.replace("\"blankOnLock\": false", "\"blankOnLock\": 0");
+        QVERIFY(wrong != json);
+        QVERIFY(!DeckStore::parseProfile(wrong).ok());
+    }
 };
 
 QTEST_GUILESS_MAIN(TstDeckProfile)

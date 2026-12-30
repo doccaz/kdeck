@@ -1938,3 +1938,15 @@ msgstr "不在 D200 版面配置內的按鍵，已省略：%1。"
 #: src/model/studioimport.cpp:620
 msgid "The profile could not be converted: %1"
 msgstr "無法轉換設定檔：%1"
+
+#: src/kcm/ui/SettingsPage.qml
+msgid "Screen lock:"
+msgstr "螢幕鎖定："
+
+#: src/kcm/ui/SettingsPage.qml
+msgid "Turn the deck off while the screen is locked"
+msgstr "螢幕鎖定時關閉裝置顯示"
+
+#: src/kcm/ui/SettingsPage.qml
+msgid "Unlocking brings the light back. Keys never do anything while the screen is locked, whether this is on or not."
+msgstr "解鎖後顯示會恢復。螢幕鎖定期間，無論此選項是否開啟，按鍵都不會執行任何動作。"

@@ -174,6 +174,56 @@ private Q_SLOTS:
         engine = nullptr;
     }
 
+    // --- abandoning everything (the screen was locked) ------------------------------------------
+    void abandonStopsAMacroAndReleasesWhatIsHeld()
+    {
+        bind({{0, *Action::fromMacroText(QStringLiteral("a; wait 40; b"))}});
+        press(0);
+        engine->abandon();
+        const int sent = sender.events.size();
+        QTest::qWait(80);
+        QCOMPARE(sender.events.size(), sent);
+    }
+    void abandonStopsATextBeforeItIsPastedAndGivesTheClipboardBack()
+    {
+        engine->setTextTimings({60, 10, 10, 200});
+        bind({{0, textAction(QStringLiteral("secret"), true)}, {1, textAction(QStringLiteral("queued"))}});
+        press(0);
+        press(1);
+        QTRY_COMPARE(clip.contents, QStringLiteral("secret"));
+        QTest::qWait(20); // the write is acknowledged, the paste is still 40 ms away
+        engine->abandon();
+        QTRY_COMPARE(clip.contents, QStringLiteral("mine"));
+        QTest::qWait(120);
+        QVERIFY(sender.events.isEmpty()); // nothing was pasted, no Enter, and the waiting text is gone
+        QCOMPARE(clip.contents, QStringLiteral("mine"));
+        press(0); // and the engine is not stuck
+        QTRY_VERIFY(!sender.events.isEmpty());
+    }
+    void abandonBeforeTheClipboardAnswersSendsNothing()
+    {
+        bind({{0, textAction(QStringLiteral("secret"))}});
+        press(0); // the answer to the read is still on its way
+        engine->abandon();
+        QTest::qWait(60);
+        QVERIFY(sender.events.isEmpty());
+        QCOMPARE(clip.contents, QStringLiteral("mine"));
+    }
+    void abandonWhileTheTextIsGoingOnTheClipboardTakesItBackOff()
+    {
+        clip.onWrite = [this](const QString &text) {
+            if (text == QLatin1String("secret"))
+                clip.answers = false; // the write is never acknowledged
+        };
+        bind({{0, textAction(QStringLiteral("secret"))}});
+        press(0);
+        QTRY_COMPARE(clip.contents, QStringLiteral("secret"));
+        clip.answers = true;
+        engine->abandon();
+        QCOMPARE(clip.contents, QStringLiteral("mine"));
+        QVERIFY(sender.events.isEmpty());
+    }
+
     // ---- trigger: an action run as a tap, for a long or a double press ------------------------------------------
     void aTriggeredKeysActionIsATapAndNothingStaysDown()
     {

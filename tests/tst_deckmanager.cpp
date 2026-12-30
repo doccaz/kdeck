@@ -1914,6 +1914,108 @@ private Q_SLOTS:
         QCOMPARE(m.state(), DeckManager::Connected);
         QCOMPARE(w.opens, 2);
     }
+    // --- dark while the screen is locked ------------------------------------------
+    static QList<QByteArray> brightness(const FakeD200 *f) { return payloads(f->written, D200::SetBrightness); }
+    void lockingDarkensTheDeckAndUnlockingRestoresTheConfiguredBrightness()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        m.setSettings(withPage());
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        w.last()->written.clear();
+        QSignalSpy spy(&m, &DeckManager::screenLockedChanged);
+        m.setScreenLocked(true);
+        m.setScreenLocked(true); // said twice, sent once
+        QCOMPARE(brightness(w.last()), (QList<QByteArray>{"0"}));
+        QCOMPARE(spy.count(), 1);
+        m.setScreenLocked(false);
+        QCOMPARE(brightness(w.last()), (QList<QByteArray>{"0", "70"}));
+        QCOMPARE(spy.count(), 2);
+    }
+    void aBrightnessEditWhileLockedIsKeptForTheUnlock()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        DeckSettings s = withPage();
+        m.setSettings(s);
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        m.setScreenLocked(true);
+        w.last()->written.clear();
+        s.brightness = 40;
+        m.setSettings(s);
+        QVERIFY(brightness(w.last()).isEmpty());
+        m.setScreenLocked(false);
+        QCOMPARE(brightness(w.last()), (QList<QByteArray>{"40"}));
+    }
+    void aDeckPluggedInOrResentWhileLockedStaysDark()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        m.setSettings(withPage());
+        m.setScreenLocked(true);
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        QCOMPARE(brightness(w.last()), (QList<QByteArray>{"0"}));
+        m.applyNow();
+        QCOMPARE(brightness(w.last()), (QList<QByteArray>{"0", "0"}));
+    }
+    void withTheSwitchOffTheLockLeavesTheLightAloneAndTheSwitchActsAtOnce()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        DeckSettings s = withPage();
+        s.feedback.blankOnLock = false;
+        m.setSettings(s);
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        w.last()->written.clear();
+        m.setScreenLocked(true);
+        QVERIFY(brightness(w.last()).isEmpty());
+        s.feedback.blankOnLock = true;
+        m.setSettings(s);
+        QCOMPARE(brightness(w.last()), (QList<QByteArray>{"0"}));
+        s.feedback.blankOnLock = false;
+        m.setSettings(s);
+        QCOMPARE(brightness(w.last()), (QList<QByteArray>{"0", "70"}));
+    }
+    void stoppingWhileDarkRestoresTheLight()
+    {
+        World w;
+        DeckManager m(w.hooks());
+        m.setSettings(withPage());
+        w.paths = {"/dev/hidraw15"};
+        m.start();
+        m.setScreenLocked(true);
+        FakeD200 *f = w.last();
+        f->written.clear();
+        m.stop();
+        QCOMPARE(brightness(f), (QList<QByteArray>{"70"}));
+    }
+    void aPressWhileLockedIsNotPassedOnButAReleaseIs()
+    {
+        for (bool blank : {true, false}) { // the lock holds keys back whatever the light does
+            World w;
+            DeckManager m(w.hooks());
+            DeckSettings s = withPage();
+            s.feedback.blankOnLock = blank;
+            m.setSettings(s);
+            w.paths = {"/dev/hidraw15"};
+            m.start();
+            QSignalSpy keys(&m, &DeckManager::buttonEvent);
+            m.setScreenLocked(true);
+            w.last()->written.clear();
+            w.last()->inject(keyReport(0, true));
+            QCOMPARE(keys.count(), 0);
+            QVERIFY(w.last()->written.isEmpty()); // no highlight either
+            w.last()->inject(keyReport(0, false));
+            QCOMPARE(keys.count(), 1);
+            m.setScreenLocked(false);
+            w.last()->inject(keyReport(0, true));
+            QCOMPARE(keys.count(), 2);
+        }
+    }
     void stopWhileIdleIsQuiet()
     {
         World w;

@@ -56,7 +56,7 @@ UlanziTechnology/UlanziDeckPlugin-SDK (Apache-2.0). Our implementation is writte
   the zip with a random `dummy.txt` until no such byte lands at offsets 1016 + 1024*n. Must be handled and tested.
 - Not documented anywhere we found: which HID interface (ours: interface 0), whether anything must be sent before key events
   are reported (probably the first SET_BUTTONS), knob/dial events (D200 has none; D200X/Dial do).
-- Our own 0x0E / 0x0F sends (loops over 0x78-byte records, from the disassembly) are not in strmdck: unknown, other devices.
+- The 0x0E / 0x0F sends seen in the disassembly are not in strmdck; see "Sleep, lock and exit" (0x78 bytes is the stride of Studio's device list).
 
 ### Official plugin WebSocket protocol [R, Apache-2.0 SDK; host = server]
 - Host listens on `ws://127.0.0.1:3906`; plugin is launched with `argv[2]=address, argv[3]=port, argv[4]=language`
@@ -167,12 +167,48 @@ UlanziTechnology/UlanziDeckPlugin-SDK (Apache-2.0). Our implementation is writte
 | cmd | dir | meaning | confidence |
 |---|---|---|---|
 | 0x0101 (hi=lo=1) | in | key event; payload 4 bytes logged as key/position/type/status; row = pos / columns, col = pos % columns | [D], not yet seen on wire |
-| 0x?003 | in | base info reply: brightness, sleep time | [D] |
+| 0x001A | out | sleep time, ASCII decimal (see "Sleep, lock and exit") | [D]; sent to the device, no visible effect |
+| 0x0303 | in | device info; Studio answers it by pushing brightness (0x000A) and sleep time (0x001A) | [D] |
 | 0x?00B | in | lock status | [S] |
-| 0x000E, 0x000F | out | sent in loops over 0x78-byte records | [D], meaning unknown |
+| 0x000E, 0x000F | out | one empty message per connected device: 0x000F before suspend (and on two other paths), 0x000E when Studio quits | [D]; never sent by us |
 | others | out | button images via `SendZip/TempFiles.zip`, small-window data, brightness | [?] |
 
 The dispatcher special-cases position 13 (col 3, row 2): the large 2x1 cell from `device_type_source.json`.
+
+## Sleep, lock and exit (Ulanzi Studio 3.4.16)
+From the disassembly of `UlanziDeck.exe` unless marked otherwise. Addresses use image base 0x140000000.
+
+**Sleep time [D].** The settings dialog has a button group with the values **5, 15, 30, 60, 120 and 0** (ids set at `0x140150fc6`..`0x140151055`;
+`OnSetDeviceDeckSleepTime` `0x140152060`). The unit is most likely minutes (the app's texts say "5 / 15 / 30 minutes" and "never" for 0),
+but that is an inference. The value is sent as **0x001A**, ASCII decimal (`0x1401ac800`). `OnDeckFrameReceived` (`0x1401a8640`), on a
+**0x0303** device-info frame, sends the stored brightness (0x000A) and then the stored `SleepTime` (0x001A), skipping either when it is not stored.
+So the "base info" the app talks about is its own settings, pushed to the deck; no reply carrying a sleep time was found. The shipped
+`setting.json` has no `SleepTime`. Not established: whether the dialog shows these buttons for a D200 (it shows and hides widgets by device type at `0x140152940`).
+
+**Live test on the D200, firmware 5.3.1 [V, 2026-12-28, user watching].** `0x001A` = `"5"`, one report, no reply.
+1. With the daemon running (keep-alive every 5 s, no key presses, no page changes for about 7 minutes) the deck stayed lit.
+2. With the daemon stopped right after sending it again (19:05:16 to 19:12:22, nothing talking to the deck, the factory theme showing)
+   the deck stayed lit until the daemon came back (confirmed by the user).
+`0x001A` = `"0"` was sent afterwards; the value the deck had before is unknown. So no effect was seen. Not known: whether the firmware ignores
+the command, whether it never sleeps while the computer powers it, or whether it must follow the 0x0303 exchange as Studio's does (ours did not).
+
+**Screen lock, suspend and exit [D].** This looks like what Studio relies on when the computer is away.
+- **Windows lock** (`handleNativeEvent`, `0x1401be190`, `WM_WTSSESSION_CHANGE`, wParam 7): sets a "locked" flag (`+0x918`) and calls
+  `SendScreenData(true)` (`0x1401adbe0`), which passes command value **4** per device to the generic sender (`false` gives 5). 4 and 5 are let through
+  while locked. It was not traced to the wire. The app's text says its screensaver shows when the computer locks, so this is probably that.
+- **Windows unlock** (wParam 8): clears the flag and re-sends the page (`SendUnlockedData`, `0x1401aedb0`).
+- **Before suspend** (`handlePowerBroadcast`, `0x1401be410`): sends **0x000F** with no payload to each connected device (`0x1401adda0`), sets a second
+  flag (`+0x919`, cleared on resume), then `SendScreenData`, then `LockWorkStation`.
+- Also sending 0x000F: `handleScreenLocked(int)` (`0x1401be900`) when its argument is 1 (meaning of the argument and source of the call unknown) and
+  `0x1401adeb0` (caller `0x14051ae20`, not identified).
+- **Studio quitting** (destructor, `0x14019ad30`): sends **0x000E** with no payload to each device.
+
+What the deck does on 0x0004, 0x0005, 0x000E or 0x000F is unknown (that 0x000F turns the screen off would be a guess). None of them has been sent from KDeck.
+
+**Brightness 0 blanks the deck [V, 2026-12-30, user watching, firmware 5.3.1].** `0x000A` = `"0"` left the deck fully dark for 30 s, and
+`0x000A` = `"86"` brought it back. Key presses were still reported while it was dark (large cell and key 10).
+Replugged while the screen was locked, the deck lights up on its own (boot logo, then its default buttons)
+until the daemon reconnects and darkens it again.
 
 ## Plugin system [S]
 - Folder `*.ulanziPlugin/`: `manifest.json` (Name, Icon, Author, Version, UUID, CodePath, PrivateAPI, Actions[]),

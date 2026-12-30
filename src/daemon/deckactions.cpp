@@ -58,6 +58,13 @@ DeckActions::DeckActions(DeckService *service, InputSender *sender, QObject *par
             m_cycling.clear();
         }
     });
+    connect(service->manager(), &DeckManager::screenLockedChanged, this, [this](bool locked) {
+        if (!locked)
+            return;
+        m_engine.abandon(); // nothing may stay held, or go on typing into the lock screen
+        m_gestures.reset();
+        m_cycling.clear();
+    });
     connect(&m_gestures, &KeyGestures::gesture, this, &DeckActions::onGesture);
     // The times of a long and of a double press. Studio's 600 ms and a 300 ms wait are the defaults; KDECK_LONG_PRESS_MS and
     // KDECK_DOUBLE_PRESS_MS change them (for trying them out on a real deck). A value that is not a sensible number is ignored.

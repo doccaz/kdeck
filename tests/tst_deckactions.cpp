@@ -552,6 +552,48 @@ private Q_SLOTS:
         up(5);
     }
 
+    // --- the screen is locked ------------------------------------------------------------------
+    void lockingLetsGoOfAHeldKeyAndKeysDoNothingUntilUnlocked()
+    {
+        QVERIFY(DeckStore::saveProfile(dir.filePath("deck.json"), twoPageProfile()));
+        connectDevice();
+        down(3); // hold F9
+        QCOMPARE(sender.down(), (QSet<int>{KEY_F9}));
+        svc->manager()->setScreenLocked(true);
+        QVERIFY(sender.down().isEmpty());
+        up(3);
+        sender.events.clear();
+        tap(0); // a page key
+        tap(3);
+        QVERIFY(sender.events.isEmpty());
+        QCOMPARE(svc->currentPage(), QStringLiteral("a"));
+        svc->manager()->setScreenLocked(false);
+        down(3);
+        QCOMPARE(sender.down(), (QSet<int>{KEY_F9}));
+        up(3);
+    }
+    void aPressHalfWayToALongOrATapIsDroppedByTheLock()
+    {
+        startGestures();
+        down(5); // waiting to become a long press
+        svc->manager()->setScreenLocked(true);
+        QTest::qWait(LongMs + Slack);
+        up(5);
+        QTest::qWait(DoubleMs + Slack);
+        QVERIFY(sender.events.isEmpty());
+        svc->manager()->setScreenLocked(false);
+        tap(5); // the next press is a fresh one
+        QTRY_COMPARE_WITH_TIMEOUT(pressedCodes(sender.events), (QList<int>{KEY_F1}), DoubleMs + 500);
+    }
+    void aTapStillWaitingForASecondOneIsDroppedByTheLock()
+    {
+        startGestures();
+        tap(5);
+        svc->manager()->setScreenLocked(true);
+        QTest::qWait(DoubleMs + Slack);
+        QVERIFY(sender.events.isEmpty());
+    }
+
     // --- keys that cycle through their looks -----------------------------------------------------------------------
     // Page a: key 5 cycles through three looks and types F1; key 6 has looks but does not cycle; key 7 cycles and has a long press
     // (F2) and a double press (F3); key 8 is a page key (to b) that cycles; key 9 cycles with no action at all. Page b: key 8 is back.

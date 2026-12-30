@@ -1411,6 +1411,15 @@ void ProfileEditor::setTransitionMs(int ms)
     Q_EMIT settingsChanged();
     edited(-2);
 }
+
+void ProfileEditor::setBlankOnLock(bool on)
+{
+    if (on == m_p.feedback.blankOnLock)
+        return;
+    m_p.feedback.blankOnLock = on;
+    Q_EMIT settingsChanged();
+    edited(-2);
+}
 void ProfileEditor::setFontWeight(int weight)
 {
     weight = std::clamp(weight, 1, 1000);

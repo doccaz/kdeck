@@ -86,6 +86,9 @@ public:
 
     void releaseAll();
 
+    /// Stops everything that is still going on: releaseAll(), and the text being sent (the clipboard is given back) with those waiting.
+    void abandon();
+
     /// Runs an action once, as a tap, for a long or a double press (see KeyGestures): it is not tied to any key, so nothing can be
     /// held by it. A hold is run as a tap; a scroll does not repeat. An action that is not valid is ignored.
     void trigger(const Action &action);

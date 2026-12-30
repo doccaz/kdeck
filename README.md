@@ -57,6 +57,8 @@ real device) and puts the setup where a Plasma user looks for it: a page in Syst
   opens the notification test as a folder with a Back key; every page has a Home key), a notification test, and four for OBS (record and
   stream, Studio Mode, replay and clips, collections and sources). *Load* replaces your pages with one; *Add pages* puts its pages after your
   own and leaves everything else as it is (and, if you tick the box, adds a key for them on the page shown first). Profiles made with Ulanzi's own software can be imported.
+- **Dark while the screen is locked**: the deck turns off with the lock screen (a setting, on by default), and its keys do nothing
+  until you unlock.
 - **Press feedback** on the keys, a tray icon that says what the deck is doing, and desktop notifications when an action fails
   and why.
 - **Translated**: English and Brazilian Portuguese; a new language is one `.po` file ([docs/translating.md](docs/translating.md)).
@@ -231,7 +233,7 @@ Not built yet, roughly in order of how likely they are:
 
 - OBS actions as steps of a macro, a program/preview target on the scene key, and keys generated from OBS's scene list;
 - a host for Ulanzi's own plugins (`ws://127.0.0.1:3906`), only if a real plugin turns out to be wanted;
-- reading the firmware version (read-only: KDeck will never flash a deck), the sleep timeout, and other models of the same family.
+- reading the firmware version (read-only: KDeck will never flash a deck), an idle timeout of its own, and other models of the same family.
 
 ## Contributing
 
