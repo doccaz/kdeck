@@ -105,7 +105,14 @@ public:
         for (QWebSocket *s : std::as_const(m_sockets))
             s->close(code, reason);
     }
-    void stopListening() { m_server.close(); }
+    // A client is back within milliseconds of being closed. A test that looks at what being disconnected does stops the
+    // listening first, and resumes it when it wants the client back.
+    void stopListening()
+    {
+        m_port = m_server.serverPort();
+        m_server.close();
+    }
+    void resumeListening() { m_server.listen(QHostAddress::LocalHost, m_port); }
 
     int connections() const { return m_connections; }
     int clients() const { return int(m_identified.size()); }
@@ -169,6 +176,7 @@ private:
     QString m_salt, m_challenge, m_expectedAuth, m_subprotocol;
     bool m_needsAuth = false, m_silent = false;
     int m_connections = 0, m_dropNext = 0;
+    quint16 m_port = 0;
     // Declared last, so it is destroyed first: its sockets say "disconnected" while it goes, and the lambdas above use the members.
     QWebSocketServer m_server;
 };

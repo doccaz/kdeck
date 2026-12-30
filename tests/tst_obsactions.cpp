@@ -723,11 +723,13 @@ private Q_SLOTS:
         m_o.record = true;
         setUp(twoPages(), true);
         QTRY_COMPARE(look("a", 0), 1);
+        m_obs->stopListening();
         m_obs->closeAll(QWebSocketProtocol::CloseCodeGoingAway);
         QTRY_COMPARE(look("a", 0), 0);
         QCOMPARE(look("a", 1), 0);
         QCOMPARE(look("b", 0), 0);
         // and back on again, from what OBS says then (it was recording all the time)
+        m_obs->resumeListening();
         QTRY_COMPARE(look("a", 0), 1);
         QCOMPARE(look("a", 1), 1);
     }
@@ -1052,6 +1054,7 @@ private Q_SLOTS:
         QTRY_COMPARE(look("a", 0), 1);
         QCOMPARE(look("a", 1), 1);
         QCOMPARE(look("a", 5), 1);
+        m_obs->stopListening();
         m_obs->closeAll(QWebSocketProtocol::CloseCodeGoingAway); // even losing OBS leaves them
         QTRY_COMPARE(look("a", 0), 0);
         QCOMPARE(look("a", 1), 1);
@@ -1191,8 +1194,10 @@ private Q_SLOTS:
         QTRY_VERIFY(m_act->client()->connected());
         m_obs->sendEvent("CurrentSceneCollectionChanging", {{"sceneCollectionName", "Untitled"}});
         QTest::qWait(60);
+        m_obs->stopListening();
         m_obs->closeAll(QWebSocketProtocol::CloseCodeGoingAway); // OBS exits in the middle of it
         QTRY_VERIFY(!m_act->client()->connected());
+        m_obs->resumeListening();
         QTRY_VERIFY(m_act->client()->connected()); // and comes back
         QVERIFY(runOp(Action::ObsRecord).error.isEmpty());
     }
